@@ -41,7 +41,7 @@ exports.createClient = async (req, res, next) => {
             relatedItem: { itemId: client._id, itemModel: 'Client' },
             description: `New client account created for ${client.name} (${client.company})`,
             metadata: { clientName: client.name, company: client.company }
-        });
+        }, req.tenantDb);
 
         // Trigger n8n automation for new client onboarding (Optional/Legacy)
         await triggerN8nWebhook('new-client', {

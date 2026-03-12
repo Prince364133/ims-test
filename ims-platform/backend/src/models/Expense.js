@@ -2,10 +2,18 @@
 const mongoose = require('mongoose');
 
 const expenseSchema = new mongoose.Schema({
+    // Reference to company/tenant for data isolation
+    companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
+
+    // Links to other modules
+    projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', index: true },
+    clientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Client', index: true },
+    isBillable: { type: Boolean, default: false },
+
     employeeId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     title: { type: String, required: true },
     amount: { type: Number, required: true },
-    category: { type: String, enum: ['travel', 'food', 'accommodation', 'equipment', 'software', 'training', 'other'], default: 'other' },
+    category: { type: String, enum: ['travel', 'food', 'accommodation', 'equipment', 'software', 'training', 'marketing', 'office', 'other'], default: 'other' },
     date: { type: Date, required: true },
     receiptUrl: { type: String, default: '' },
     notes: { type: String, default: '' },
@@ -15,5 +23,7 @@ const expenseSchema = new mongoose.Schema({
     reviewNote: { type: String, default: '' },
 }, { timestamps: true });
 
-expenseSchema.index({ employeeId: 1, status: 1 });
-module.exports = mongoose.model('Expense', expenseSchema);
+expenseSchema.index({ companyId: 1, employeeId: 1, status: 1 });
+expenseSchema.index({ companyId: 1, projectId: 1 });
+
+module.exports = expenseSchema;

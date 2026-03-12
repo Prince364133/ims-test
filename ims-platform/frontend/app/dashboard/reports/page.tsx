@@ -9,6 +9,7 @@ import {
     Globe, Server
 } from 'lucide-react';
 import { SkeletonStatsCard, SkeletonTable } from '../../../components/Skeleton';
+import { useSettings } from '../../../lib/settings-context';
 import clsx from 'clsx';
 
 type ReportTab = 'attendance' | 'payroll' | 'projects' | 'employees' | 'expenses' | 'assets' | 'leaves' | 'goals';
@@ -56,6 +57,7 @@ function EmptyState({ icon: Icon, message }: { icon: any; message: string }) {
 }
 
 export default function ReportsPage() {
+    const { platform } = useSettings();
     const [tab, setTab] = useState<ReportTab>('attendance');
     const [loading, setLoading] = useState(true);
     const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
@@ -188,7 +190,7 @@ export default function ReportsPage() {
             <div className="page-header flex items-center justify-between">
                 <div>
                     <h1 className="page-title">Reports & Analytics</h1>
-                    <p className="page-subtitle">Detailed operational reports across your entire IMS</p>
+                    <p className="page-subtitle">Detailed operational reports across your entire {platform?.platformName || 'system'}</p>
                 </div>
                 <button className="btn-secondary flex items-center gap-2" onClick={handleExport}>
                     <Download className="w-4 h-4" /> Export CSV

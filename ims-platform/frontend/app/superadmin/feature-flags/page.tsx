@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Trash2, Power } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import saApi from '../../../lib/superadmin-api';
+import { useModal } from '../../../lib/modal-context';
 
 const CATEGORY_COLORS: Record<string, string> = {
     ai: 'text-indigo-600 bg-indigo-50 border border-indigo-100',
@@ -15,6 +16,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 export default function FeatureFlagsPage() {
+    const modal = useModal();
     const [flags, setFlags] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [showCreate, setShowCreate] = useState(false);
@@ -30,7 +32,18 @@ export default function FeatureFlagsPage() {
     useEffect(() => { load(); }, []);
 
     const toggle = async (id: string) => { await saApi.put(`/feature-flags/${id}/toggle`); load(); };
-    const del = async (id: string) => { if (!confirm('Delete flag?')) return; await saApi.delete(`/feature-flags/${id}`); toast.success('Deleted'); load(); };
+    const del = async (id: string) => {
+        const ok = await modal.confirm({
+            title: 'Delete Feature Flag?',
+            message: 'Are you sure you want to permanently delete this feature flag? This action cannot be undone.',
+            confirmText: 'Delete Flag',
+            variant: 'danger'
+        });
+        if (!ok) return;
+        await saApi.delete(`/feature-flags/${id}`);
+        toast.success('Deleted');
+        load();
+    };
     const create = async (e: React.FormEvent) => {
         e.preventDefault();
         try { await saApi.post('/feature-flags', form); toast.success('Flag created'); setShowCreate(false); setForm({ flagKey: '', label: '', description: '', category: 'general' }); load(); }

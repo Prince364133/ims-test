@@ -5,13 +5,15 @@ import api from '../../../lib/api';
 import {
     ChevronLeft, ChevronRight, Plus, X, Loader2, Calendar,
     Trash2, Circle, Video, MapPin, Link2, Users, Clock,
-    Mail, RefreshCw, ExternalLink, CheckCircle, Phone
+    Mail, RefreshCw, ExternalLink, CheckCircle, Phone, Sparkles
 } from 'lucide-react';
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../../lib/auth-context';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isToday, isSameDay, parseISO } from 'date-fns';
+import { useSettings } from '../../../lib/settings-context';
 import ConfirmModal from '../../../components/ConfirmModal';
+import MeetingSummaryModal from '../../../components/MeetingSummaryModal';
 
 const EVENT_TYPES = [
     { key: 'holiday', label: 'Holiday', color: '#ef4444' },
@@ -22,26 +24,19 @@ const EVENT_TYPES = [
     { key: 'other', label: 'Other', color: '#6b7280' },
 ];
 
-const PLATFORMS = [
-    { key: 'google_meet', label: 'Google Meet', icon: <Video className="w-3.5 h-3.5 text-emerald-500" />, placeholder: 'https://meet.google.com/...' },
-    { key: 'zoom', label: 'Zoom', icon: <Video className="w-3.5 h-3.5 text-blue-500" />, placeholder: 'https://zoom.us/j/...' },
-    { key: 'teams', label: 'Microsoft Teams', icon: <Video className="w-3.5 h-3.5 text-purple-500" />, placeholder: 'https://teams.microsoft.com/...' },
-    { key: 'in_person', label: 'In Person', icon: <MapPin className="w-3.5 h-3.5 text-amber-500" />, placeholder: '' },
-    { key: 'phone', label: 'Phone Call', icon: <Phone className="w-3.5 h-3.5 text-indigo-500" />, placeholder: '' },
-    { key: 'other', label: 'Other', icon: <Calendar className="w-3.5 h-3.5 text-gray-500" />, placeholder: '' },
-];
+// PLATFORMS moved inside CalendarPage
 
 function getEventColor(type: string) {
     return EVENT_TYPES.find(e => e.key === type)?.color || '#6b7280';
 }
 
-function PlatformBadge({ platform }: { platform: string }) {
+function PlatformBadge({ platform, PLATFORMS }: { platform: string; PLATFORMS: any[] }) {
     const p = PLATFORMS.find(x => x.key === platform);
     return p ? <span className="text-xs">{p.icon} {p.label}</span> : null;
 }
 
 // ── Add Event Modal ──────────────────────────────────────────────────────────
-function AddEventModal({ date, onClose, onSuccess }: { date: Date; onClose: () => void; onSuccess: () => void }) {
+function AddEventModal({ date, onClose, onSuccess, user, PLATFORMS }: { date: Date; onClose: () => void; onSuccess: () => void; user: any; PLATFORMS: any[] }) {
     const [form, setForm] = useState({
         title: '',
         description: '',
@@ -73,7 +68,8 @@ function AddEventModal({ date, onClose, onSuccess }: { date: Date; onClose: () =
 
     const isMeeting = form.type === 'meeting';
     const selectedPlatform = PLATFORMS.find(p => p.key === meeting.platform);
-    const needsLink = ['google_meet', 'zoom', 'teams', 'other'].includes(meeting.platform);
+    const isNative = meeting.platform === 'platform_meeting';
+    const needsLink = ['google_meet', 'zoom', 'teams', 'others'].includes(meeting.platform);
     const needsLocation = meeting.platform === 'in_person';
 
     useEffect(() => {
@@ -107,11 +103,13 @@ function AddEventModal({ date, onClose, onSuccess }: { date: Date; onClose: () =
             const payload: any = { ...form };
 
             if (isMeeting) {
+                const roomId = isNative ? `ims-${user?.companyId}-meeting-${Date.now()}` : '';
                 payload.meeting = {
                     startTime: meeting.startTime,
                     endTime: meeting.endTime,
                     platform: meeting.platform,
-                    meetingLink: meeting.meetingLink || null,
+                    roomId: roomId || null,
+                    meetingLink: isNative ? `${window.location.origin}/dashboard/meeting/${roomId}` : (meeting.meetingLink || null),
                     location: meeting.location || null,
                     agenda: meeting.agenda || null,
                     attendees: meeting.attendeeIds,
@@ -387,7 +385,19 @@ function AddEventModal({ date, onClose, onSuccess }: { date: Date; onClose: () =
 
 // ── Calendar Page ────────────────────────────────────────────────────────────
 export default function CalendarPage() {
+    const { platform } = useSettings();
     const { user } = useAuth();
+
+    const PLATFORMS = [
+        { key: 'google_meet', label: 'Google Meet', icon: <Video className="w-3.5 h-3.5 text-emerald-500" />, placeholder: 'https://meet.google.com/...' },
+        { key: 'zoom', label: 'Zoom', icon: <Video className="w-3.5 h-3.5 text-blue-500" />, placeholder: 'https://zoom.us/j/...' },
+        { key: 'teams', label: 'Microsoft Teams', icon: <Video className="w-3.5 h-3.5 text-purple-500" />, placeholder: 'https://teams.microsoft.com/...' },
+        { key: 'platform_meeting', label: `Platform Meeting (${platform?.platformName || 'Native'})`, icon: <Video className="w-3.5 h-3.5 text-indigo-500" />, placeholder: 'Auto-generated room' },
+        { key: 'in_person', label: 'In Person', icon: <MapPin className="w-3.5 h-3.5 text-amber-500" />, placeholder: '' },
+        { key: 'phone', label: 'Phone Call', icon: <Phone className="w-3.5 h-3.5 text-indigo-500" />, placeholder: '' },
+        { key: 'others', label: 'Others', icon: <Calendar className="w-3.5 h-3.5 text-gray-500" />, placeholder: '' },
+    ];
+
     const [currentDate, setCurrentDate] = useState(new Date());
     const [events, setEvents] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
@@ -397,6 +407,7 @@ export default function CalendarPage() {
     const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
     const [deleting, setDeleting] = useState(false);
     const [resendingId, setResendingId] = useState<string | null>(null);
+    const [showSummaryRoomId, setShowSummaryRoomId] = useState<string | null>(null);
     const isAdmin = user?.role === 'admin';
 
     const year = currentDate.getFullYear();
@@ -467,7 +478,20 @@ export default function CalendarPage() {
     return (
         <div>
             {showAddModal && selectedDate && (
-                <AddEventModal date={selectedDate} onClose={() => setShowAddModal(false)} onSuccess={loadEvents} />
+                <AddEventModal
+                    date={selectedDate}
+                    user={user}
+                    onClose={() => setShowAddModal(false)}
+                    onSuccess={loadEvents}
+                    PLATFORMS={PLATFORMS}
+                />
+            )}
+
+            {showSummaryRoomId && (
+                <MeetingSummaryModal
+                    roomId={showSummaryRoomId}
+                    onClose={() => setShowSummaryRoomId(null)}
+                />
             )}
 
             <div className="page-header flex items-center justify-between">
@@ -605,7 +629,7 @@ export default function CalendarPage() {
                                                             </p>
                                                         )}
                                                         <p className="text-xs text-gray-600 flex items-center gap-1">
-                                                            <PlatformBadge platform={ev.meeting.platform} />
+                                                            <PlatformBadge platform={ev.meeting.platform} PLATFORMS={PLATFORMS} />
                                                         </p>
                                                         {ev.meeting.meetingLink && (
                                                             <a href={ev.meeting.meetingLink} target="_blank" rel="noopener noreferrer"
@@ -636,6 +660,17 @@ export default function CalendarPage() {
                                                                 <span className="text-xs text-gray-400">{ev.meeting.attendees.length} attendee{ev.meeting.attendees.length !== 1 ? 's' : ''}</span>
                                                             </div>
                                                         )}
+
+                                                        {ev.meeting.roomId && (
+                                                            <button
+                                                                onClick={() => setShowSummaryRoomId(ev.meeting.roomId)}
+                                                                className="w-full flex items-center justify-center gap-2 mt-2 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 text-[11px] font-black uppercase tracking-wider hover:bg-indigo-600 hover:text-white hover:shadow-md transition-all duration-300 transform active:scale-95"
+                                                            >
+                                                                <Sparkles className="w-3.5 h-3.5" />
+                                                                View AI Summary
+                                                            </button>
+                                                        )}
+
                                                         {ev.meeting.agenda && (
                                                             <details className="text-xs">
                                                                 <summary className="cursor-pointer text-gray-500 hover:text-gray-700">View Agenda</summary>

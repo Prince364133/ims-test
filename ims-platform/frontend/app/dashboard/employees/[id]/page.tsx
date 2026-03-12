@@ -270,7 +270,7 @@ export default function EmployeeProfilePage() {
                         <div className="grid grid-cols-1 gap-4">
                             {[
                                 { icon: Building2, label: 'Department', value: emp.department || 'General' },
-                                { icon: Hash, label: 'Employee ID', value: emp.employeeId || 'IMS-EMP-PENDING' },
+                                { icon: Hash, label: 'Employee ID', value: emp.employeeId || 'EMP-PENDING' },
                                 { icon: Calendar, label: 'Join Date', value: emp.joinDate ? format(new Date(emp.joinDate), 'MMMM do, yyyy') : 'Joining Date TBD' },
                                 { icon: Clock, label: 'Leave Balance', value: `${emp.leaveBalance || 0} Days Available` },
                             ].map((item, i) => (

@@ -8,7 +8,7 @@ const taskSchema = new mongoose.Schema(
         description: { type: String, default: '' },
         status: {
             type: String,
-            enum: ['todo', 'in_progress', 'review', 'done'],
+            enum: ['todo', 'in_progress', 'in_review', 'review', 'done'],
             default: 'todo',
         },
         priority: {
@@ -17,6 +17,11 @@ const taskSchema = new mongoose.Schema(
             default: 'medium',
         },
         dueDate: { type: Date },
+        estimatedHours: { type: Number, default: 0 },
+        isOverdueNotified: { type: Boolean, default: false },
+        completedOnTime: { type: Boolean, default: null }, // null = not yet done
+        completedAt: { type: Date, default: null },
+        pointAwarded: { type: Boolean, default: false }, // prevent double-award
 
         // ── Relations ──────────────────────────────────────────────────────────────
         projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
@@ -34,6 +39,7 @@ const taskSchema = new mongoose.Schema(
 
 taskSchema.index({ projectId: 1, status: 1 });
 taskSchema.index({ assigneeId: 1, status: 1 });
+taskSchema.index({ priority: 1, status: 1 });
 taskSchema.index({ dueDate: 1 });
 
 taskSchema.pre(/^find/, function (next) {
@@ -41,4 +47,5 @@ taskSchema.pre(/^find/, function (next) {
     next();
 });
 
-module.exports = mongoose.model('Task', taskSchema);
+module.exports = taskSchema;
+

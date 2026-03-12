@@ -11,7 +11,13 @@ const milestoneSchema = new mongoose.Schema({
     completedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     order: { type: Number, default: 0 },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    // Auto-invoicing fields
+    autoInvoice: { type: Boolean, default: false },
+    invoiceAmount: { type: Number, default: 0 },
+    invoiceDescription: { type: String, default: '' },
+    invoiceId: { type: mongoose.Schema.Types.ObjectId, ref: 'Invoice' },
 }, { timestamps: true });
 
 milestoneSchema.index({ projectId: 1, order: 1 });
-module.exports = mongoose.model('Milestone', milestoneSchema);
+module.exports = milestoneSchema;
+

@@ -13,12 +13,15 @@ const documentSchema = new mongoose.Schema(
         fileSize: { type: Number, default: 0 }, // bytes
         folder: {
             type: String,
-            enum: ['employees', 'projects', 'contracts', 'reports', 'general'],
+            enum: ['employees', 'projects', 'contracts', 'reports', 'finance', 'receipts', 'invoices', 'bills', 'general'],
             default: 'general',
         },
+        category: { type: String, default: 'General' }, // AI classified category
+        tags: [{ type: String, trim: true }],           // Enhanced search tags
+        isConfidential: { type: Boolean, default: false }, // RBAC access control
         uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
         relatedId: { type: mongoose.Schema.Types.ObjectId, default: null },
-        relatedModel: { type: String, default: '' }, // 'Project', 'Task', 'User', etc.
+        relatedModel: { type: String, default: '' }, // 'Project', 'Task', 'User', 'VendorBill', etc.
         description: { type: String, default: '' },
         taggedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], // Users tagged in the document
         deletedAt: { type: Date, default: null },
@@ -34,4 +37,5 @@ documentSchema.pre(/^find/, function (next) {
     next();
 });
 
-module.exports = mongoose.model('Document', documentSchema);
+module.exports = documentSchema;
+

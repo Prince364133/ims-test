@@ -15,4 +15,5 @@ const leaveSchema = new mongoose.Schema({
     days: { type: Number, default: 1 },
 }, { timestamps: true });
 
-module.exports = mongoose.model('Leave', leaveSchema);
+module.exports = leaveSchema;
+

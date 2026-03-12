@@ -41,11 +41,16 @@ export default function DatabasesPage() {
                     <div key={db._id} className="bg-white border-2 border-slate-50 rounded-[2.5rem] p-7 flex items-center justify-between gap-6 transition-all hover:border-sky-500/30 hover:shadow-2xl hover:shadow-sky-100/40 relative overflow-hidden group">
                         <div className="absolute top-0 right-0 w-32 h-32 bg-sky-50 rounded-full -mr-16 -mt-16 opacity-0 group-hover:opacity-40 transition-all duration-700" />
                         <div className="flex items-start gap-5 relative z-10">
-                            <div className="w-16 h-16 rounded-[1.5rem] bg-emerald-50 border border-emerald-100 flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-110 transition-transform">
-                                <Database className="w-7 h-7 text-emerald-600" />
+                            <div className={`w-16 h-16 rounded-[1.5rem] ${db.isSystem ? 'bg-sky-50 border-sky-100' : 'bg-emerald-50 border-emerald-100'} border flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-110 transition-transform`}>
+                                <Database className={`w-7 h-7 ${db.isSystem ? 'text-sky-600' : 'text-emerald-600'}`} />
                             </div>
                             <div>
-                                <p className="text-lg font-black text-slate-900 tracking-tight group-hover:text-sky-600 transition-colors uppercase">{db.companyName}</p>
+                                <div className="flex items-center gap-3">
+                                    <p className="text-lg font-black text-slate-900 tracking-tight group-hover:text-sky-600 transition-colors uppercase">{db.companyName}</p>
+                                    {db.isSystem && (
+                                        <span className="px-2 py-0.5 bg-sky-100 text-sky-700 text-[8px] font-black uppercase tracking-widest rounded-md border border-sky-200">System Core</span>
+                                    )}
+                                </div>
                                 <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-0.5">{db.adminEmail}</p>
                                 <div className="mt-3 flex items-center gap-2">
                                     <code className="text-[10px] text-slate-500 font-black bg-slate-50 border border-slate-200 px-3 py-1 rounded-lg tracking-wider">{db.maskedUri || 'ENDPOINT_NOT_CONFIGURED'}</code>

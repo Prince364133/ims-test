@@ -44,3 +44,12 @@ exports.refund = async (req, res) => {
         res.json({ message: 'Subscription marked as refunded', subscription: sub });
     } catch { res.status(500).json({ error: 'Failed to process refund' }); }
 };
+
+exports.getHistoryByCompany = async (req, res) => {
+    try {
+        const subscriptions = await Subscription.find({ companyId: req.params.id })
+            .populate('planId', 'planName price currency')
+            .sort({ createdAt: -1 });
+        res.json({ subscriptions });
+    } catch { res.status(500).json({ error: 'Failed to fetch company subscription history' }); }
+};

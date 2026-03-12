@@ -7,15 +7,20 @@ import {
     ArrowLeft, FolderKanban, Plus, Users, Calendar, Tag,
     CheckSquare, Paperclip, Edit2, Loader2, MoreHorizontal,
     Clock, AlertCircle, CheckCircle2, Play, Eye, MessageSquare, Sparkles,
-    Globe, ExternalLink, Building2
+    Globe, ExternalLink, Building2, Trash2
 } from 'lucide-react';
 import clsx from 'clsx';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import FileUploadModal from '../../../../components/FileUploadModal';
 import UserSelectionModal from '../../../../components/UserSelectionModal';
+import CreateTaskModal from '../../../../components/CreateTaskModal';
+import EditProjectModal from '../../../../components/EditProjectModal';
+import TaskDetailModal from '../../../../components/TaskDetailModal';
+import ConfirmModal from '../../../../components/ConfirmModal';
 import { useAuth } from '../../../../lib/auth-context';
 import toast from 'react-hot-toast';
+import FavoriteButton from '../../../../components/FavoriteButton';
 
 const STATUS_COLORS: Record<string, string> = {
     planning: 'badge-gray',
@@ -46,18 +51,30 @@ export default function ProjectDetailPage() {
     const [files, setFiles] = useState<any[]>([]);
     const [notes, setNotes] = useState<any[]>([]);
     const [milestones, setMilestones] = useState<any[]>([]);
+    const [invoices, setInvoices] = useState<any[]>([]);
     const [newNote, setNewNote] = useState('');
     const [submittingNote, setSubmittingNote] = useState(false);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'files' | 'notes' | 'milestones'>('overview');
     const [showUpload, setShowUpload] = useState(false);
     const [showAI, setShowAI] = useState(false);
+    const [showAddTask, setShowAddTask] = useState(false);
+    const [showEditProject, setShowEditProject] = useState(false);
     const [showMembersModal, setShowMembersModal] = useState(false);
     const [showClientsModal, setShowClientsModal] = useState(false);
     const [updatingSelection, setUpdatingSelection] = useState(false);
     const [showMilestoneForm, setShowMilestoneForm] = useState(false);
+    const [selectedMilestone, setSelectedMilestone] = useState<any>(null);
+    const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
     const [aiInsight, setAiInsight] = useState('');
     const [loadingAI, setLoadingAI] = useState(false);
+    const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
+    const [confirmModal, setConfirmModal] = useState<{isOpen: boolean, type: 'milestone' | 'note', id: string | null, title: string, message: string}>({
+        isOpen: false, type: 'milestone', id: null, title: '', message: ''
+    });
+    const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+    const [editNoteContent, setEditNoteContent] = useState('');
+    const [savingNoteId, setSavingNoteId] = useState<string | null>(null);
 
     useEffect(() => {
         if (id === 'create') {
@@ -70,14 +87,27 @@ export default function ProjectDetailPage() {
             api.get(`/api/projects/${id}/tasks`),
             api.get('/api/files', { params: { relatedId: id, relatedModel: 'Project' } }),
             api.get(`/api/projects/${id}/notes`).catch(() => ({ data: { notes: [] } })),
-            api.get(`/api/milestones/project/${id}`).catch(() => ({ data: { milestones: [] } }))
+            api.get(`/api/milestones/project/${id}`).catch(() => ({ data: { milestones: [] } })),
+            api.get('/api/invoices', { params: { projectId: id } }).catch(() => ({ data: { invoices: [] } }))
         ])
-            .then(([pRes, tRes, fRes, nRes, mRes]) => {
-                setProject(pRes.data.project);
+            .then(([pRes, tRes, fRes, nRes, mRes, iRes]) => {
+                const projectData = pRes.data.project;
+                setProject(projectData);
                 setTasks(tRes.data.tasks);
                 setFiles(fRes.data.files);
                 setNotes(nRes.data.notes || []);
                 setMilestones(mRes.data.milestones || []);
+                setInvoices(iRes.data.invoices || []);
+
+                // Track Visit (Phase 6)
+                api.post('/api/user-preferences/recent', {
+                    recordId: id,
+                    type: 'Project',
+                    label: projectData.name,
+                    href: `/dashboard/projects/${id}`
+                }).then(() => {
+                    window.dispatchEvent(new CustomEvent('recentItemsUpdated'));
+                }).catch(err => console.error('Recent tracking error:', err));
             })
             .finally(() => setLoading(false));
     }, [id]);
@@ -92,8 +122,9 @@ export default function ProjectDetailPage() {
             const { data } = await api.post(`/api/projects/${id}/notes`, { content: newNote });
             setNotes([data.note, ...notes]);
             setNewNote('');
-        } catch (error) {
+        } catch (error: any) {
             console.error('Failed to add note', error);
+            toast.error(error?.response?.data?.error || 'Failed to add note');
         } finally {
             setSubmittingNote(false);
         }
@@ -138,6 +169,99 @@ export default function ProjectDetailPage() {
             setAiInsight("Failed to generate AI insights.");
         } finally {
             setLoadingAI(false);
+        }
+    };
+
+    const handleDragStart = (e: React.DragEvent, taskId: string) => {
+        setDraggingTaskId(taskId);
+        e.dataTransfer.setData('taskId', taskId);
+        e.dataTransfer.effectAllowed = 'move';
+    };
+
+    const handleDragOver = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+    };
+
+    const handleDrop = async (e: React.DragEvent, newStatus: string) => {
+        e.preventDefault();
+        const taskId = e.dataTransfer.getData('taskId') || draggingTaskId;
+        if (!taskId) return;
+
+        const taskToMove = tasks.find(t => t._id === taskId);
+        if (!taskToMove || taskToMove.status === newStatus) return;
+
+        // Optimistic Update
+        const oldTasks = [...tasks];
+        setTasks(prev => prev.map(t => t._id === taskId ? { ...t, status: newStatus } : t));
+
+        try {
+            await api.put(`/api/tasks/${taskId}`, { status: newStatus });
+            toast.success(`Task moved to ${newStatus.replace('_', ' ')}`);
+        } catch (error) {
+            setTasks(oldTasks);
+            toast.error('Failed to update task status');
+        } finally {
+            setDraggingTaskId(null);
+        }
+    };
+
+    const handleDeleteMilestone = (mId: string) => {
+        setConfirmModal({
+            isOpen: true,
+            type: 'milestone',
+            id: mId,
+            title: 'Delete Milestone',
+            message: 'Are you sure you want to delete this milestone? This action cannot be undone.'
+        });
+    };
+
+    const confirmDeleteMilestone = async (mId: string) => {
+        try {
+            await api.delete(`/api/milestones/${mId}`);
+            setMilestones(prev => prev.filter(m => m._id !== mId));
+            toast.success('Milestone deleted');
+        } catch (error) {
+            toast.error('Failed to delete milestone');
+        } finally {
+            setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        }
+    };
+
+    const handleDeleteNoteClick = (noteId: string) => {
+        setConfirmModal({
+            isOpen: true,
+            type: 'note',
+            id: noteId,
+            title: 'Delete Note',
+            message: 'Are you sure you want to delete this note?'
+        });
+    };
+
+    const confirmDeleteNote = async (noteId: string) => {
+        try {
+            await api.delete(`/api/projects/${id}/notes/${noteId}`);
+            setNotes(prev => prev.filter(n => n._id !== noteId));
+            toast.success('Note deleted');
+        } catch (error) {
+            toast.error('Failed to delete note');
+        } finally {
+            setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        }
+    };
+
+    const handleUpdateNote = async (noteId: string) => {
+        if (!editNoteContent.trim()) return;
+        setSavingNoteId(noteId);
+        try {
+            const { data } = await api.put(`/api/projects/${id}/notes/${noteId}`, { content: editNoteContent });
+            setNotes(prev => prev.map(n => n._id === noteId ? data.note : n));
+            setEditingNoteId(null);
+            toast.success('Note updated');
+        } catch (error) {
+            toast.error('Failed to update note');
+        } finally {
+            setSavingNoteId(null);
         }
     };
 
@@ -207,7 +331,12 @@ export default function ProjectDetailPage() {
                             <Sparkles className="w-4 h-4" /> AI Insights
                         </button>
                         {(user?.role === 'admin' || user?.role === 'manager') && (
-                            <button className="btn-primary"><Edit2 className="w-4 h-4" />Edit</button>
+                            <button 
+                                onClick={() => setShowEditProject(true)}
+                                className="btn-primary"
+                            >
+                                <Edit2 className="w-4 h-4" />Edit
+                            </button>
                         )}
                     </div>
                 </div>
@@ -276,25 +405,69 @@ export default function ProjectDetailPage() {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {/* Stats */}
                     <div className="lg:col-span-2 space-y-4">
-                        {/* Kanban-lite summary */}
+                        {/* Financial Summary */}
                         <div className="card p-5">
-                            <h3 className="font-semibold text-gray-900 mb-4">Task Breakdown</h3>
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                {Object.entries(TASK_STATUS_CONFIG).map(([status, cfg]) => {
-                                    const Icon = cfg.icon;
-                                    const count = tasksByStatus[status]?.length || 0;
-                                    return (
-                                        <div key={status} className={clsx('rounded-xl border p-3 text-center', cfg.cls)}>
-                                            <Icon className="w-5 h-5 mx-auto mb-1 opacity-60" />
-                                            <p className="text-2xl font-bold text-gray-900">{count}</p>
-                                            <p className="text-xs text-gray-500 mt-0.5">{cfg.label}</p>
-                                        </div>
-                                    );
-                                })}
+                            <h3 className="font-semibold text-gray-900 mb-4 flex items-center justify-between">
+                                <span>Financial Summary</span>
+                                <Building2 className="w-4 h-4 text-gray-400" />
+                            </h3>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div className="bg-gray-50 rounded-xl p-4">
+                                    <p className="text-xs text-gray-500 mb-1">Total Budget</p>
+                                    <p className="text-xl font-bold text-gray-900">₹{project.budget?.toLocaleString() || 0}</p>
+                                </div>
+                                <div className="bg-green-50 rounded-xl p-4 border border-green-100">
+                                    <p className="text-xs text-green-600 mb-1">Total Invoiced</p>
+                                    <p className="text-xl font-bold text-green-700">₹{invoices.reduce((s, i) => s + (i.totalAmount || 0), 0).toLocaleString()}</p>
+                                </div>
+                                <div className="bg-amber-50 rounded-xl p-4 border border-amber-100">
+                                    <p className="text-xs text-amber-600 mb-1">Pending Milestones</p>
+                                    <p className="text-xl font-bold text-amber-700">₹{milestones.filter(m => !m.completed).reduce((s, m) => s + (m.invoiceAmount || 0), 0).toLocaleString()}</p>
+                                </div>
                             </div>
                         </div>
 
-                        {/* Recent tasks */}
+                        {/* Task Breakdown */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            {Object.entries(TASK_STATUS_CONFIG).map(([status, cfg]) => {
+                                const Icon = cfg.icon;
+                                const count = tasksByStatus[status]?.length || 0;
+                                return (
+                                    <div key={status} className={clsx('rounded-xl border p-3 text-center', cfg.cls)}>
+                                        <Icon className="w-5 h-5 mx-auto mb-1 opacity-60" />
+                                        <p className="text-2xl font-bold text-gray-900">{count}</p>
+                                        <p className="text-xs text-gray-500 mt-0.5">{cfg.label}</p>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Recent tasks & Overdue tasks */}
+                    <div className="space-y-4">
+                        {tasks.filter(t => t.status !== 'done' && new Date(t.dueDate) < new Date()).length > 0 && (
+                            <div className="card p-5 border-rose-100 bg-rose-50/30">
+                                <h3 className="font-semibold text-rose-900 mb-3 flex items-center gap-2">
+                                    <AlertCircle className="w-5 h-5 text-rose-500" />
+                                    Overdue Tasks
+                                </h3>
+                                <div className="space-y-2">
+                                    {tasks.filter(t => t.status !== 'done' && new Date(t.dueDate) < new Date()).slice(0, 5).map((task) => {
+                                        return (
+                                            <div key={task._id} onClick={() => setSelectedTaskId(task._id)} className="flex items-center gap-3 py-2 border-b border-rose-100 last:border-0 cursor-pointer hover:bg-rose-50/50 rounded-lg px-2 transition-colors">
+                                                <div className="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0" />
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-sm font-semibold text-rose-900 truncate">{task.title}</p>
+                                                    <p className="text-xs text-rose-600/70 truncate">Due: {format(new Date(task.dueDate), 'MMM d, yyyy')}</p>
+                                                </div>
+                                                <span className="text-xs font-bold text-rose-700 bg-rose-100 px-2 py-1 rounded-md">View / Reassign</span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
                         {tasks.slice(0, 5).length > 0 && (
                             <div className="card p-5">
                                 <div className="flex items-center justify-between mb-3">
@@ -306,7 +479,7 @@ export default function ProjectDetailPage() {
                                         const cfg = TASK_STATUS_CONFIG[task.status] || TASK_STATUS_CONFIG.todo;
                                         const Icon = cfg.icon;
                                         return (
-                                            <div key={task._id} className="flex items-center gap-3 py-2 border-b border-gray-50 last:border-0">
+                                            <div key={task._id} onClick={() => setSelectedTaskId(task._id)} className="flex items-center gap-3 py-2 border-b border-gray-50 last:border-0 cursor-pointer hover:bg-gray-50 rounded-lg px-2 transition-colors">
                                                 <Icon className="w-4 h-4 text-gray-400 flex-shrink-0" />
                                                 <p className="flex-1 text-sm text-gray-700 truncate">{task.title}</p>
                                                 <span className={clsx('badge', PRIORITY_COLORS[task.priority] || 'badge-gray')}>{task.priority}</span>
@@ -318,8 +491,41 @@ export default function ProjectDetailPage() {
                         )}
                     </div>
 
-                    {/* Sidebar: Members + Tags */}
+
+                    {/* Sidebar: CRM Link + Members + Tags */}
                     <div className="space-y-4">
+                        {/* CRM Link (Phase 12 Integration) */}
+                        {project.opportunityId && (
+                            <div className="card p-5 border-indigo-100 bg-indigo-50/30">
+                                <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                                    <Sparkles className="w-4 h-4 text-indigo-500" />
+                                    CRM Context
+                                </h3>
+                                <div className="space-y-3">
+                                    <div className="bg-white p-3 rounded-xl border border-indigo-100 shadow-sm">
+                                        <p className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider mb-1">Origin Opportunity</p>
+                                        <p className="text-sm font-semibold text-gray-900 truncate">{typeof project.opportunityId === 'object' ? project.opportunityId.title : 'Linked Deal'}</p>
+                                        <Link
+                                            href={`/dashboard/sales/opportunities?id=${typeof project.opportunityId === 'object' ? project.opportunityId._id : project.opportunityId}`}
+                                            className="text-xs text-indigo-600 hover:underline flex items-center gap-1 mt-2"
+                                        >
+                                            View Sales Pipeline <ExternalLink className="w-3 h-3" />
+                                        </Link>
+                                    </div>
+                                    {project.accountId && (
+                                        <div className="flex items-center gap-3 px-1">
+                                            <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">
+                                                <Building2 className="w-4 h-4 text-indigo-600" />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-xs text-gray-500">Account</p>
+                                                <p className="text-sm font-medium text-gray-900 truncate">{typeof project.accountId === 'object' ? (project.accountId as any).companyName : 'Linked Account'}</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                         <div className="card p-5">
                             <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
                                 <Users className="w-4 h-4 text-indigo-500" />
@@ -331,7 +537,7 @@ export default function ProjectDetailPage() {
                                         <div className="flex items-center gap-3 min-w-0 flex-1">
                                             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center flex-shrink-0">
                                                 {m.photoUrl
-                                                    ? <img src={m.photoUrl} className="w-full h-full rounded-full object-cover" />
+                                                    ? <img src={m.photoUrl} className="w-full h-full rounded-full object-cover" alt="" />
                                                     : <span className="text-white text-xs font-bold">{m.name?.[0]?.toUpperCase()}</span>
                                                 }
                                             </div>
@@ -408,22 +614,41 @@ export default function ProjectDetailPage() {
                     <div className="flex items-center justify-between mb-4">
                         <p className="text-sm text-gray-500">{tasks.length} tasks total</p>
                         {(user?.role === 'admin' || user?.role === 'manager') && (
-                            <button className="btn-primary"><Plus className="w-4 h-4" />Add Task</button>
+                            <button 
+                                onClick={() => setShowAddTask(true)}
+                                className="btn-primary"
+                            >
+                                <Plus className="w-4 h-4" />Add Task
+                            </button>
                         )}
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
                         {Object.entries(TASK_STATUS_CONFIG).map(([status, cfg]) => {
                             const Icon = cfg.icon;
                             return (
-                                <div key={status} className="card overflow-hidden">
+                                <div 
+                                    key={status} 
+                                    className="card overflow-hidden"
+                                    onDragOver={handleDragOver}
+                                    onDrop={(e) => handleDrop(e, status)}
+                                >
                                     <div className={clsx('px-4 py-3 border-b flex items-center gap-2', cfg.cls)}>
                                         <Icon className="w-4 h-4 opacity-70" />
                                         <span className="text-sm font-semibold text-gray-700">{cfg.label}</span>
                                         <span className="ml-auto text-xs text-gray-400 bg-white/60 px-1.5 py-0.5 rounded-full">{tasksByStatus[status]?.length || 0}</span>
                                     </div>
-                                    <div className="p-2 space-y-1.5 min-h-[80px]">
+                                    <div className="p-2 space-y-1.5 min-h-[120px]">
                                         {tasksByStatus[status]?.map((task) => (
-                                            <div key={task._id} className="bg-gray-50 hover:bg-indigo-50 rounded-lg px-3 py-2.5 cursor-pointer transition-colors group">
+                                            <div 
+                                                key={task._id} 
+                                                draggable
+                                                onDragStart={(e) => handleDragStart(e, task._id)}
+                                                onClick={() => setSelectedTaskId(task._id)}
+                                                className={clsx(
+                                                    "bg-gray-50 hover:bg-indigo-50 rounded-lg px-3 py-2.5 cursor-pointer transition-all group border border-transparent hover:border-indigo-200 shadow-sm hover:shadow",
+                                                    draggingTaskId === task._id && "opacity-40 scale-95"
+                                                )}
+                                            >
                                                 <p className="text-sm text-gray-800 font-medium group-hover:text-indigo-700 transition-colors">{task.title}</p>
                                                 <div className="flex items-center justify-between mt-1.5">
                                                     <span className={clsx('badge text-[10px]', PRIORITY_COLORS[task.priority] || 'badge-gray')}>{task.priority}</span>
@@ -435,9 +660,14 @@ export default function ProjectDetailPage() {
                                                 </div>
                                             </div>
                                         ))}
-                                        <button className="w-full text-xs text-gray-300 hover:text-indigo-500 py-1.5 flex items-center justify-center gap-1 transition-colors">
-                                            <Plus className="w-3 h-3" /> Add
-                                        </button>
+                                        {(user?.role === 'admin' || user?.role === 'manager') && (
+                                            <button 
+                                                onClick={() => setShowAddTask(true)}
+                                                className="w-full text-xs text-gray-400 hover:text-indigo-500 py-3 flex items-center justify-center gap-1 transition-colors border-2 border-dashed border-transparent hover:border-indigo-200 rounded-lg"
+                                            >
+                                                <Plus className="w-3 h-3" /> Add Task
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             );
@@ -511,7 +741,7 @@ export default function ProjectDetailPage() {
                             <p className="text-gray-500 italic py-4">No notes have been added to this project yet.</p>
                         ) : (
                             notes.map((note) => (
-                                <div key={note._id} className="bg-white p-4 rounded-xl border shadow-sm">
+                                <div key={note._id} className="bg-white p-4 rounded-xl border shadow-sm group">
                                     <div className="flex justify-between items-start mb-2">
                                         <div className="flex items-center gap-2">
                                             <div className="w-6 h-6 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-xs">
@@ -520,9 +750,44 @@ export default function ProjectDetailPage() {
                                             <span className="font-medium text-sm text-gray-900">{note.createdBy?.name}</span>
                                             <span className="text-xs text-gray-500 capitalize px-2 py-0.5 bg-gray-100 rounded-full">{note.createdBy?.role}</span>
                                         </div>
-                                        <span className="text-xs text-gray-400">{format(new Date(note.createdAt), 'MMM d, yyyy h:mm a')}</span>
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-xs text-gray-400">{format(new Date(note.createdAt), 'MMM d, yyyy h:mm a')}</span>
+                                            {(user?.role === 'admin' || user?.id === note.createdBy?._id || (user as any)._id === note.createdBy?._id) && (
+                                                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <button
+                                                        onClick={() => { setEditingNoteId(note._id); setEditNoteContent(note.content); }}
+                                                        className="text-gray-400 hover:text-indigo-600 transition-colors p-1"
+                                                    >
+                                                        <Edit2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleDeleteNoteClick(note._id)}
+                                                        className="text-gray-400 hover:text-red-600 transition-colors p-1"
+                                                    >
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
-                                    <p className="text-gray-700 text-sm whitespace-pre-wrap">{note.content}</p>
+                                    {editingNoteId === note._id ? (
+                                        <div className="mt-3">
+                                            <textarea
+                                                className="input block w-full resize-y text-sm mb-2"
+                                                rows={3}
+                                                value={editNoteContent}
+                                                onChange={(e) => setEditNoteContent(e.target.value)}
+                                            />
+                                            <div className="flex justify-end gap-2">
+                                                <button onClick={() => setEditingNoteId(null)} className="btn-secondary text-xs px-3 py-1.5" disabled={savingNoteId === note._id}>Cancel</button>
+                                                <button onClick={() => handleUpdateNote(note._id)} className="btn-primary text-xs px-3 py-1.5" disabled={savingNoteId === note._id}>
+                                                    {savingNoteId === note._id ? <Loader2 className="w-3.5 h-3.5 animate-spin"/> : 'Save'}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <p className="text-gray-700 text-sm whitespace-pre-wrap">{note.content}</p>
+                                    )}
                                 </div>
                             ))
                         )}
@@ -536,7 +801,7 @@ export default function ProjectDetailPage() {
                     <div className="flex items-center justify-between mb-6">
                         <p className="text-sm text-gray-500">{milestones.length} milestones</p>
                         {(user?.role === 'admin' || user?.role === 'manager') && (
-                            <button className="btn-primary" onClick={() => {/* Handle Add Milestone */ }}>
+                            <button className="btn-primary" onClick={() => setShowMilestoneForm(true)}>
                                 <Plus className="w-4 h-4" /> Add Milestone
                             </button>
                         )}
@@ -560,33 +825,75 @@ export default function ProjectDetailPage() {
                                     </div>
 
                                     {/* Card */}
-                                    <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] card p-5 hover:shadow-md hover:border-indigo-100 transition-all cursor-pointer group-odd:ml-auto">
-                                        <div className="flex justify-between items-start mb-2">
-                                            <h4 className={clsx("font-bold text-lg", m.completed ? "text-gray-400 line-through" : "text-gray-900")}>{m.title}</h4>
-                                            <button
-                                                onClick={async () => {
-                                                    try {
-                                                        const { data } = await api.patch(`/api/milestones/${m._id}/toggle`);
-                                                        setMilestones(prev => prev.map(old => old._id === m._id ? data.milestone : old));
-                                                    } catch (e) { }
-                                                }}
-                                                className={clsx(
-                                                    "px-3 py-1 text-xs rounded-full font-semibold border transition-colors",
-                                                    m.completed ? "border-green-200 text-green-600 bg-green-50 hover:bg-green-100" : "border-gray-200 text-gray-600 hover:bg-gray-50 bg-white"
+                                        <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] card p-5 hover:shadow-md hover:border-indigo-100 transition-all group-odd:ml-auto relative group/card">
+                                            <div className="flex justify-between items-start mb-2">
+                                                <h4 className={clsx("font-bold text-lg", m.completed ? "text-gray-400 line-through" : "text-gray-900")}>{m.title}</h4>
+                                                <div className="flex items-center gap-2">
+                                                    {(user?.role === 'admin' || user?.role === 'manager') && (
+                                                        <div className="flex items-center gap-1 opacity-0 group-hover/card:opacity-100 transition-opacity">
+                                                            <button 
+                                                                onClick={(e) => { e.stopPropagation(); setSelectedMilestone(m); }}
+                                                                className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                                                                title="Edit Milestone"
+                                                            >
+                                                                <Edit2 className="w-3.5 h-3.5" />
+                                                            </button>
+                                                            <button 
+                                                                onClick={(e) => { e.stopPropagation(); handleDeleteMilestone(m._id); }}
+                                                                className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                                                title="Delete Milestone"
+                                                            >
+                                                                <Trash2 className="w-3.5 h-3.5" />
+                                                            </button>
+                                                            <div className="w-px h-4 bg-gray-100 mx-1" />
+                                                        </div>
+                                                    )}
+                                                    <button
+                                                        onClick={async () => {
+                                                            try {
+                                                                const { data } = await api.patch(`/api/milestones/${m._id}/toggle`);
+                                                                setMilestones(prev => prev.map(old => old._id === m._id ? data.milestone : old));
+                                                                if (data.milestone.invoiceId) {
+                                                                    const { data: iData } = await api.get('/api/invoices', { params: { projectId: id } });
+                                                                    setInvoices(iData.invoices);
+                                                                    toast.success('Milestone completed and invoice generated!');
+                                                                } else {
+                                                                    toast.success(m.completed ? 'Milestone marked as pending' : 'Milestone completed!');
+                                                                }
+                                                            } catch (e) {
+                                                                toast.error('Failed to update milestone');
+                                                            }
+                                                        }}
+                                                        className={clsx(
+                                                            "px-3 py-1 text-xs rounded-full font-semibold border transition-colors",
+                                                            m.completed ? "border-green-200 text-green-600 bg-green-50 hover:bg-green-100" : "border-gray-200 text-gray-600 hover:bg-gray-50 bg-white"
+                                                        )}
+                                                    >
+                                                        {m.completed ? 'Completed' : 'Mark Done'}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <p className="text-gray-500 text-sm mb-4">{m.description}</p>
+                                            <div className="flex items-center gap-4 text-xs font-semibold">
+                                                <span className={clsx("flex items-center gap-1", m.completed ? "text-gray-400" :
+                                                    (new Date(m.dueDate) < new Date() ? "text-red-500" : "text-indigo-600"))}>
+                                                    <Calendar className="w-3.5 h-3.5" />
+                                                    {format(new Date(m.dueDate), 'MMM d, yyyy')}
+                                                </span>
+                                                {m.autoInvoice && (
+                                                    <span className="flex items-center gap-1 text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
+                                                        <Sparkles className="w-3 h-3" />
+                                                        Auto-Invoice: ₹{m.invoiceAmount?.toLocaleString()}
+                                                    </span>
                                                 )}
-                                            >
-                                                {m.completed ? 'Completed' : 'Mark Done'}
-                                            </button>
+                                                {m.invoiceId && (
+                                                    <Link href="/dashboard/invoices" className="flex items-center gap-1 text-green-600 hover:underline">
+                                                        <CheckCircle2 className="w-3 h-3" />
+                                                        Invoiced
+                                                    </Link>
+                                                )}
+                                            </div>
                                         </div>
-                                        <p className="text-gray-500 text-sm mb-4">{m.description}</p>
-                                        <div className="flex items-center gap-4 text-xs font-semibold">
-                                            <span className={clsx("flex items-center gap-1", m.completed ? "text-gray-400" :
-                                                (new Date(m.dueDate) < new Date() ? "text-red-500" : "text-indigo-600"))}>
-                                                <Calendar className="w-3.5 h-3.5" />
-                                                {format(new Date(m.dueDate), 'MMM d, yyyy')}
-                                            </span>
-                                        </div>
-                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -594,6 +901,7 @@ export default function ProjectDetailPage() {
                 </div>
             )}
 
+            {/* Modals */}
             {showUpload && (
                 <FileUploadModal
                     relatedId={id}
@@ -637,12 +945,27 @@ export default function ProjectDetailPage() {
                 </div>
             )}
 
-            {showMilestoneForm && (
-                <AddMilestoneModal
+            {(showMilestoneForm || selectedMilestone) && (
+                <MilestoneModal
                     projectId={id}
-                    onClose={() => setShowMilestoneForm(false)}
+                    milestone={selectedMilestone}
+                    onClose={() => {
+                        setShowMilestoneForm(false);
+                        setSelectedMilestone(null);
+                    }}
                     onSuccess={(m: any) => {
-                        setMilestones(prev => [...prev, m].sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()));
+                        if (selectedMilestone) {
+                            setMilestones(prev => 
+                                prev.map(old => old._id === m._id ? m : old)
+                                    .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
+                            );
+                            toast.success('Milestone updated');
+                        } else {
+                            setMilestones(prev => 
+                                [...prev, m].sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
+                            );
+                            toast.success('Milestone added');
+                        }
                     }}
                 />
             )}
@@ -663,6 +986,52 @@ export default function ProjectDetailPage() {
                 type="client"
                 currentIds={project.clientIds?.map((c: any) => c._id) || []}
                 onSelect={handleUpdateClients}
+            />
+
+            {showAddTask && (
+                <CreateTaskModal
+                    projectId={id}
+                    onClose={() => setShowAddTask(false)}
+                    onSuccess={(newTask) => {
+                        setTasks(prev => [newTask, ...prev]);
+                        toast.success('Task added successfully');
+                    }}
+                />
+            )}
+
+            {showEditProject && (
+                <EditProjectModal
+                    project={project}
+                    onClose={() => setShowEditProject(false)}
+                    onSuccess={(updatedProject) => {
+                        setProject(updatedProject);
+                        toast.success('Project updated successfully');
+                    }}
+                />
+            )}
+
+            {selectedTaskId && (
+                <TaskDetailModal
+                    taskId={selectedTaskId}
+                    onClose={() => setSelectedTaskId(null)}
+                    onUpdated={(updatedTask) => {
+                        setTasks(prev => prev.map(t => t._id === updatedTask._id ? updatedTask : t));
+                    }}
+                    onDeleted={(deletedId) => {
+                        setTasks(prev => prev.filter(t => t._id !== deletedId));
+                    }}
+                />
+            )}
+
+            <ConfirmModal
+                isOpen={confirmModal.isOpen}
+                title={confirmModal.title}
+                message={confirmModal.message}
+                onConfirm={() => {
+                    if (confirmModal.type === 'milestone' && confirmModal.id) confirmDeleteMilestone(confirmModal.id);
+                    if (confirmModal.type === 'note' && confirmModal.id) confirmDeleteNote(confirmModal.id);
+                }}
+                onCancel={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
             />
         </div>
     );
@@ -699,19 +1068,34 @@ function FileCard({ file }: { file: any }) {
     );
 }
 
-function AddMilestoneModal({ projectId, onClose, onSuccess }: any) {
-    const [form, setForm] = useState({ title: '', description: '', dueDate: '', order: 1 });
+function MilestoneModal({ projectId, milestone, onClose, onSuccess }: any) {
+    const isEdit = !!milestone;
+    const [form, setForm] = useState({
+        title: milestone?.title || '',
+        description: milestone?.description || '',
+        dueDate: milestone?.dueDate ? new Date(milestone.dueDate).toISOString().split('T')[0] : '',
+        order: milestone?.order || 1,
+        autoInvoice: milestone?.autoInvoice || false,
+        invoiceAmount: milestone?.invoiceAmount || 0,
+        invoiceDescription: milestone?.invoiceDescription || ''
+    });
     const [loading, setLoading] = useState(false);
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
         setLoading(true);
         try {
-            const { data } = await api.post(`/api/milestones/project/${projectId}`, form);
-            onSuccess(data.milestone);
+            if (isEdit) {
+                const { data } = await api.put(`/api/milestones/${milestone._id}`, form);
+                onSuccess(data.milestone);
+            } else {
+                const { data } = await api.post(`/api/milestones/project/${projectId}`, form);
+                onSuccess(data.milestone);
+            }
             onClose();
         } catch (error) {
             console.error(error);
+            toast.error(isEdit ? 'Failed to update milestone' : 'Failed to create milestone');
         } finally {
             setLoading(false);
         }
@@ -721,7 +1105,7 @@ function AddMilestoneModal({ projectId, onClose, onSuccess }: any) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-in fade-in duration-200">
             <div className="bg-white rounded-2xl shadow-xl w-full max-w-md animate-in zoom-in-95 duration-200">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-                    <h2 className="text-lg font-semibold text-gray-900">New Project Milestone</h2>
+                    <h2 className="text-lg font-semibold text-gray-900">{isEdit ? 'Edit Milestone' : 'New Project Milestone'}</h2>
                     <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
                         ✕
                     </button>
@@ -739,10 +1123,53 @@ function AddMilestoneModal({ projectId, onClose, onSuccess }: any) {
                         <label className="label">Target Date *</label>
                         <input type="date" required value={form.dueDate} onChange={e => setForm(p => ({ ...p, dueDate: e.target.value }))} className="input" />
                     </div>
-                    <div className="flex justify-end gap-3 pt-4">
+
+                    <div className="pt-2 border-t border-gray-50 mt-4">
+                        <label className="flex items-center gap-3 cursor-pointer group">
+                            <input
+                                type="checkbox"
+                                className="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500"
+                                checked={form.autoInvoice}
+                                onChange={e => setForm(p => ({ ...p, autoInvoice: e.target.checked }))}
+                            />
+                            <div className="flex-1">
+                                <p className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                                    Enable Auto-Invoicing <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+                                </p>
+                                <p className="text-xs text-gray-500">Generate a draft invoice when completed</p>
+                            </div>
+                        </label>
+                    </div>
+
+                    {form.autoInvoice && (
+                        <div className="space-y-4 animate-in slide-in-from-top-2 duration-200">
+                            <div>
+                                <label className="label">Invoice Amount (₹)</label>
+                                <input
+                                    type="number"
+                                    required={form.autoInvoice}
+                                    value={form.invoiceAmount}
+                                    onChange={e => setForm(p => ({ ...p, invoiceAmount: Number(e.target.value) }))}
+                                    className="input font-mono font-bold text-indigo-600"
+                                    placeholder="0.00"
+                                />
+                            </div>
+                            <div>
+                                <label className="label">Invoice Description (Optional)</label>
+                                <input
+                                    value={form.invoiceDescription}
+                                    onChange={e => setForm(p => ({ ...p, invoiceDescription: e.target.value }))}
+                                    className="input"
+                                    placeholder="e.g., First milestone payment"
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="flex justify-end gap-3 pt-4 border-t border-gray-50">
                         <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
                         <button type="submit" disabled={loading} className="btn-primary">
-                            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Create Milestone'}
+                            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : (isEdit ? 'Save Changes' : 'Create Milestone')}
                         </button>
                     </div>
                 </form>

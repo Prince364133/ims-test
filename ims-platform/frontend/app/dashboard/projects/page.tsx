@@ -2,9 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import api from '../../../lib/api';
-import { FolderKanban, Plus, Search } from 'lucide-react';
+import { FolderKanban, Plus, Search, Eye, PlusCircle, Archive, Trash2, Edit } from 'lucide-react';
 import { SkeletonCard } from '../../../components/Skeleton';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import ContextActions from '../../../components/dashboard/ContextActions';
+import ConfirmModal from '../../../components/ConfirmModal';
+import toast from 'react-hot-toast';
 import clsx from 'clsx';
 import CreateProjectModal from '../../../components/CreateProjectModal';
 
@@ -28,6 +32,10 @@ export default function ProjectsPage() {
     const [search, setSearch] = useState('');
     const [status, setStatus] = useState('');
     const [showCreate, setShowCreate] = useState(false);
+    const [projectToArchive, setProjectToArchive] = useState<any>(null);
+    const [projectToDelete, setProjectToDelete] = useState<any>(null);
+    const [isActionLoading, setIsActionLoading] = useState(false);
+    const router = useRouter();
 
     const fetchProjects = async () => {
         setLoading(true);
@@ -36,6 +44,36 @@ export default function ProjectsPage() {
             setProjects(data.projects);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleArchive = async () => {
+        if (!projectToArchive) return;
+        setIsActionLoading(true);
+        try {
+            await api.patch(`/api/projects/${projectToArchive._id}`, { status: 'on_hold' });
+            toast.success('Project archived');
+            fetchProjects();
+        } catch (err: any) {
+            toast.error(err.response?.data?.error || 'Failed to archive project');
+        } finally {
+            setIsActionLoading(false);
+            setProjectToArchive(null);
+        }
+    };
+
+    const handleDelete = async () => {
+        if (!projectToDelete) return;
+        setIsActionLoading(true);
+        try {
+            await api.delete(`/api/projects/${projectToDelete._id}`);
+            toast.success('Project deleted');
+            fetchProjects();
+        } catch (err: any) {
+            toast.error(err.response?.data?.error || 'Failed to delete project');
+        } finally {
+            setIsActionLoading(false);
+            setProjectToDelete(null);
         }
     };
 
@@ -94,65 +132,120 @@ export default function ProjectsPage() {
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     {projects.map((project) => (
-                        <Link key={project._id} href={`/dashboard/projects/${project._id}`} className="card p-5 hover:shadow-md transition-all cursor-pointer group block">
-                            <div className="flex items-start justify-between mb-3">
-                                <h3 className="font-semibold text-gray-900 group-hover:text-indigo-700 transition-colors">{project.name}</h3>
-                                <span className={clsx('badge', STATUS_COLORS[project.status] || 'badge-gray')}>
-                                    {project.status?.replace('_', ' ')}
-                                </span>
-                            </div>
-                            <p className="text-sm text-gray-500 mb-4 line-clamp-2">{project.description}</p>
+                        <div key={project._id} className="card p-5 hover:shadow-md transition-all group relative overflow-hidden flex flex-col justify-between">
+                            <div onClick={() => router.push(`/dashboard/projects/${project._id}`)} className="cursor-pointer flex-1">
+                                <div className="flex items-start justify-between mb-3">
+                                    <h3 className="font-semibold text-gray-900 group-hover:text-indigo-700 transition-colors line-clamp-1">{project.name}</h3>
+                                    <span className={clsx('badge', STATUS_COLORS[project.status] || 'badge-gray')}>
+                                        {project.status?.replace('_', ' ')}
+                                    </span>
+                                </div>
+                                <p className="text-sm text-gray-500 mb-4 line-clamp-2">{project.description}</p>
 
-                            {/* Progress bar */}
-                            <div className="mb-3">
-                                <div className="flex justify-between text-xs text-gray-400 mb-1">
-                                    <span>Progress</span>
-                                    <span>{project.progress || 0}%</span>
+                                {/* Progress bar */}
+                                <div className="mb-3">
+                                    <div className="flex justify-between text-xs text-gray-400 mb-1">
+                                        <span>Progress</span>
+                                        <span>{project.progress || 0}%</span>
+                                    </div>
+                                    <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                                        <div
+                                            className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all"
+                                            style={{ width: `${project.progress || 0}%` }}
+                                        />
+                                    </div>
                                 </div>
-                                <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                                    <div
-                                        className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all"
-                                        style={{ width: `${project.progress || 0}%` }}
-                                    />
+
+                                <div className="flex items-center justify-between mb-4">
+                                    <span className={clsx('badge', PRIORITY_COLORS[project.priority] || 'badge-gray')}>
+                                        {project.priority}
+                                    </span>
+                                    <div className="flex -space-x-2">
+                                        {(project.memberIds || []).slice(0, 3).map((m: any) => (
+                                            <div key={m._id} className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 border-2 border-white flex items-center justify-center">
+                                                <span className="text-white text-xs font-bold">{m.name?.[0]?.toUpperCase()}</span>
+                                            </div>
+                                        ))}
+                                        {(project.memberIds || []).length > 3 && (
+                                            <div className="w-7 h-7 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center">
+                                                <span className="text-gray-500 text-xs">+{project.memberIds.length - 3}</span>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
 
-                            <div className="flex items-center justify-between">
-                                <span className={clsx('badge', PRIORITY_COLORS[project.priority] || 'badge-gray')}>
-                                    {project.priority}
-                                </span>
-                                <div className="flex -space-x-2">
-                                    {(project.memberIds || []).slice(0, 3).map((m: any) => (
-                                        <div key={m._id} className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 border-2 border-white flex items-center justify-center">
-                                            <span className="text-white text-xs font-bold">{m.name?.[0]?.toUpperCase()}</span>
-                                        </div>
-                                    ))}
-                                    {(project.memberIds || []).length > 3 && (
-                                        <div className="w-7 h-7 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center">
-                                            <span className="text-gray-500 text-xs">+{project.memberIds.length - 3}</span>
-                                        </div>
-                                    )}
-                                </div>
+                            <div className="pt-4 border-t border-gray-50 flex justify-end">
+                                <ContextActions
+                                    actions={[
+                                        {
+                                            label: 'Open',
+                                            icon: Eye,
+                                            onClick: () => router.push(`/dashboard/projects/${project._id}`),
+                                            variant: 'primary'
+                                        },
+                                        {
+                                            label: 'Add Task',
+                                            icon: PlusCircle,
+                                            onClick: () => router.push(`/dashboard/tasks?create=true&projectId=${project._id}&projectName=${encodeURIComponent(project.name)}`)
+                                        },
+                                        {
+                                            label: 'Archive',
+                                            icon: Archive,
+                                            onClick: () => setProjectToArchive(project)
+                                        },
+                                        {
+                                            label: 'Delete',
+                                            icon: Trash2,
+                                            onClick: () => setProjectToDelete(project),
+                                            variant: 'danger'
+                                        }
+                                    ]}
+                                />
                             </div>
-                        </Link>
+                        </div>
                     ))}
                 </div>
             )}
 
-            {!loading && projects.length === 0 && (
-                <div className="text-center py-20">
-                    <FolderKanban className="w-12 h-12 text-gray-200 mx-auto mb-3" />
-                    <p className="text-gray-400 font-medium">No projects found</p>
-                    <p className="text-gray-300 text-sm mt-1">Try adjusting filters or create a new project</p>
-                </div>
-            )}
+            {
+                !loading && projects.length === 0 && (
+                    <div className="text-center py-20">
+                        <FolderKanban className="w-12 h-12 text-gray-200 mx-auto mb-3" />
+                        <p className="text-gray-400 font-medium">No projects found</p>
+                        <p className="text-gray-300 text-sm mt-1">Try adjusting filters or create a new project</p>
+                    </div>
+                )
+            }
 
-            {showCreate && (
-                <CreateProjectModal
-                    onClose={() => setShowCreate(false)}
-                    onSuccess={(p) => setProjects(prev => [p, ...prev])}
-                />
-            )}
-        </div>
+            {
+                showCreate && (
+                    <CreateProjectModal
+                        onClose={() => setShowCreate(false)}
+                        onSuccess={(p) => setProjects(prev => [p, ...prev])}
+                    />
+                )
+            }
+
+            <ConfirmModal
+                isOpen={!!projectToArchive}
+                title="Archive Project"
+                message={`Are you sure you want to archive "${projectToArchive?.name}"?`}
+                onConfirm={handleArchive}
+                onCancel={() => setProjectToArchive(null)}
+                loading={isActionLoading}
+            />
+
+            <ConfirmModal
+                isOpen={!!projectToDelete}
+                title="Delete Project"
+                message={`Are you sure you want to delete "${projectToDelete?.name}"? This will also delete all associated tasks.`}
+                confirmText="Delete"
+                onConfirm={handleDelete}
+                onCancel={() => setProjectToDelete(null)}
+                loading={isActionLoading}
+                variant="danger"
+            />
+        </div >
     );
 }

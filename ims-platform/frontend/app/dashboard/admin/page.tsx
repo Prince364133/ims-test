@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useAuth } from '../../../lib/auth-context';
-import api from '../../../lib/api';
+import { useAuth } from '@/lib/auth-context';
+import api from '@/lib/api';
 import {
     Loader2, AlertCircle, TrendingUp, DollarSign, Users,
     FolderKanban, CheckSquare, Target, Activity, Building2, Sparkles
@@ -13,6 +13,7 @@ import {
 } from 'recharts';
 import clsx from 'clsx';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 
 export default function CEODashboard() {
     const { user, isLoading: authLoading } = useAuth();
@@ -80,16 +81,7 @@ export default function CEODashboard() {
             .finally(() => setInsightsLoading(false));
     }, []);
 
-    // Revenue stays illustrative (no financial backend)
-    const REVENUE_DATA = [
-        { name: 'Jan', rev: 40000, cost: 24000 },
-        { name: 'Feb', rev: 30000, cost: 13980 },
-        { name: 'Mar', rev: 20000, cost: 9800 },
-        { name: 'Apr', rev: 27800, cost: 3908 },
-        { name: 'May', rev: 18900, cost: 4800 },
-        { name: 'Jun', rev: 23900, cost: 3800 },
-        { name: 'Jul', rev: 34900, cost: 4300 },
-    ];
+
 
     const TEAM_VELOCITY = taskVelocity.length > 0 ? taskVelocity : [
         { name: 'To Do', completed: 0, added: 0 },
@@ -124,8 +116,8 @@ export default function CEODashboard() {
                 </div>
                 <div className="relative z-10 hidden sm:flex items-center gap-4">
                     <div className="bg-white/10 px-4 py-2 rounded-xl backdrop-blur-md border border-white/10">
-                        <p className="text-xs text-indigo-200 uppercase font-bold tracking-wider mb-1">Total Assets</p>
-                        <p className="text-xl font-black">₹ {(ceoInsights?.financialTrajectory?.reduce((acc: number, curr: any) => acc + curr.rev, 0)).toLocaleString() || '0'}</p>
+                        <p className="text-xs text-indigo-200 uppercase font-bold tracking-wider mb-1">YTD Revenue</p>
+                        <p className="text-xl font-black">₹ {(ceoInsights?.financialTrajectory?.reduce((acc: number, curr: any) => acc + curr.rev, 0) || 0).toLocaleString()}</p>
                     </div>
                 </div>
             </div>
@@ -218,6 +210,13 @@ export default function CEODashboard() {
                             <div className="flex items-center gap-2 text-indigo-600/60">
                                 <Loader2 className="w-4 h-4 animate-spin" /> Generating insights...
                             </div>
+                        ) : insights.toLowerCase().includes('unavailable') || insights.toLowerCase().includes('configure') ? (
+                            <span className="text-indigo-700/70">
+                                AI Insights currently unavailable.{' '}
+                                <Link href="/dashboard/settings/global-configs" className="text-indigo-600 underline font-semibold hover:text-indigo-800 transition-colors">
+                                    Configure your AI provider in Settings →
+                                </Link>
+                            </span>
                         ) : (
                             insights
                         )}

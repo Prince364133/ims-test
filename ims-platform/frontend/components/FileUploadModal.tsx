@@ -5,6 +5,7 @@ import { Upload, X, FileIcon, ImageIcon, AlertCircle, CheckCircle, Loader2 } fro
 import api from '../lib/api';
 import clsx from 'clsx';
 import Link from 'next/link';
+import toast from 'react-hot-toast';
 
 interface Props {
     relatedId: string;
@@ -123,7 +124,7 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
             onSuccess(data.document);
             onClose();
         } catch (err: any) {
-            alert(err?.response?.data?.error || 'Failed to add link');
+            toast.error(err?.response?.data?.error || 'Failed to add link');
         } finally {
             setIsSavingLink(false);
         }
@@ -134,7 +135,7 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
     const isUploading = items.some(i => i.status === 'uploading');
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
             <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
 
             <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 z-10 overflow-hidden">
@@ -149,20 +150,6 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                     <div className="flex flex-col items-center justify-center py-16">
                         <Loader2 className="w-8 h-8 animate-spin text-indigo-500 mb-3" />
                         <p className="text-sm text-gray-500">Checking configuration...</p>
-                    </div>
-                ) : !driveConfigured ? (
-                    <div className="flex flex-col items-center justify-center py-12 text-center px-2">
-                        <div className="w-16 h-16 rounded-full bg-amber-50 flex items-center justify-center mb-5">
-                            <AlertCircle className="w-8 h-8 text-amber-500" />
-                        </div>
-                        <h3 className="text-lg font-bold text-gray-900 mb-2">Google Drive Not Configured</h3>
-                        <p className="text-gray-500 text-sm mb-6 max-w-sm">
-                            For security and centralized storage, all file uploads must go directly to Google Drive.
-                            Please configure Google Drive in the system settings first.
-                        </p>
-                        <Link href="/dashboard/settings" onClick={onClose} className="w-full flex justify-center py-2.5 px-4 bg-indigo-600 text-white rounded-xl font-semibold shadow-sm hover:bg-indigo-700 transition">
-                            Configure Google Drive
-                        </Link>
                     </div>
                 ) : (
                     <>
@@ -189,6 +176,21 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                         </div>
 
                         {activeTab === 'upload' ? (
+                            !driveConfigured ? (
+                                <div className="flex flex-col items-center justify-center py-6 text-center px-2">
+                                    <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center mb-4">
+                                        <AlertCircle className="w-6 h-6 text-amber-500" />
+                                    </div>
+                                    <h3 className="text-base font-bold text-gray-900 mb-2">Google Drive Not Configured</h3>
+                                    <p className="text-gray-500 text-xs mb-4 max-w-sm">
+                                        For security and centralized storage, all file uploads must go directly to Google Drive.
+                                        Please configure Google Drive in the system settings first.
+                                    </p>
+                                    <Link href="/dashboard/settings" onClick={onClose} className="w-full flex justify-center py-2 px-4 bg-indigo-600 text-white rounded-lg font-semibold shadow-sm hover:bg-indigo-700 transition text-sm">
+                                        Configure Google Drive
+                                    </Link>
+                                </div>
+                            ) : (
                             <>
                                 {/* Drop zone */}
                                 <div
@@ -274,6 +276,7 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                                     )}
                                 </div>
                             </>
+                            )
                         ) : (
                             <form onSubmit={handleAddLink} className="space-y-4">
                                 <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl mb-2">

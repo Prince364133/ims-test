@@ -22,6 +22,7 @@ export default function AddEmployeeModal({ onClose, onSuccess, editUser }: Props
         name: editUser?.name || '',
         email: editUser?.email || '',
         password: '',
+        employeeId: editUser?.employeeId || '',
         roles: editUser?.roles || (editUser?.role ? [editUser.role] : ['employee']),
         department: editUser?.department || '',
         position: editUser?.position || '',
@@ -102,6 +103,15 @@ export default function AddEmployeeModal({ onClose, onSuccess, editUser }: Props
                                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                                 <input value={form.email} onChange={set('email')} type="email" placeholder="john@company.com" className="input pl-9" required disabled={isEdit} />
                             </div>
+                        </div>
+                    </div>
+
+                    {/* Employee ID */}
+                    <div>
+                        <label className="label">Employee ID (Optional)</label>
+                        <div className="relative">
+                            <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                            <input value={form.employeeId} onChange={set('employeeId')} placeholder="EMP-0001" className="input pl-9" />
                         </div>
                     </div>
 

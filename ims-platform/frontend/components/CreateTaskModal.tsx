@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import api from '../lib/api';
 import { X, CheckSquare, AlignLeft, FolderKanban, User, Flag, Calendar, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import clsx from 'clsx';
 
 interface Props {
     onClose: () => void;
@@ -33,8 +34,16 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
         api.get('/api/users', { params: { limit: 100 } }).then(({ data }) => setEmployees(data.users || []));
     }, []);
 
-    const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-        setForm(prev => ({ ...prev, [k]: e.target.value }));
+    const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+        setForm(prev => {
+            const next = { ...prev, [k]: e.target.value };
+            // If project changes, reset assignee if they are no longer in the project
+            if (k === 'projectId') {
+                next.assigneeId = '';
+            }
+            return next;
+        });
+    };
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
@@ -51,6 +60,13 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
             setLoading(false);
         }
     }
+
+    const selectedProject = projects.find(p => p._id === form.projectId);
+
+    // Filter available assignees: if project is selected, only show project members. Else show all employees.
+    const availableAssignees = selectedProject 
+        ? selectedProject.memberIds || []
+        : employees;
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
@@ -85,21 +101,47 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
-                        <div>
-                            <label className="label">Project</label>
-                            <select value={form.projectId} onChange={set('projectId')} className="select">
-                                <option value="">No project</option>
-                                {projects.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
-                            </select>
-                        </div>
-                        <div>
+                        {!projectId && (
+                            <div>
+                                <label className="label">Project</label>
+                                <select value={form.projectId} onChange={set('projectId')} className="select">
+                                    <option value="">No project</option>
+                                    {projects.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
+                                </select>
+                            </div>
+                        )}
+                        <div className={clsx(!projectId ? "col-span-1" : "col-span-2")}>
                             <label className="label">Assignee</label>
                             <select value={form.assigneeId} onChange={set('assigneeId')} className="select">
                                 <option value="">Unassigned</option>
-                                {employees.map(u => <option key={u._id} value={u._id}>{u.name}</option>)}
+                                {availableAssignees.map((u: any) => <option key={u._id} value={u._id}>{u.name}</option>)}
                             </select>
                         </div>
                     </div>
+
+                    {/* Show Project Summary when a project is selected */}
+                    {selectedProject && (
+                        <div className="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100">
+                            <div className="flex items-center justify-between mb-2 border-b border-indigo-100/50 pb-2">
+                                <div className="font-semibold text-sm text-indigo-900 flex items-center gap-2">
+                                    <FolderKanban className="w-4 h-4 text-indigo-500" />
+                                    {selectedProject.name}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white text-indigo-600 border border-indigo-200">
+                                        {selectedProject.status.replace('_', ' ')}
+                                    </span>
+                                    <span className="text-xs font-medium text-indigo-700">{selectedProject.progress || 0}%</span>
+                                </div>
+                            </div>
+                            <p className="text-xs text-indigo-700/80 line-clamp-2 leading-relaxed">
+                                {selectedProject.description || 'No description provided for this project.'}
+                            </p>
+                            <div className="mt-2 text-[10px] text-indigo-600/70 font-medium">
+                                Assignee selection is limited to {availableAssignees.length} project member(s).
+                            </div>
+                        </div>
+                    )}
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
@@ -116,11 +158,24 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
                         </div>
                     </div>
 
-                    <div>
-                        <label className="label">Due Date</label>
-                        <div className="relative">
-                            <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                            <input value={form.dueDate} onChange={set('dueDate')} type="date" className="input pl-9" />
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <label className="label">Due Date</label>
+                            <div className="relative">
+                                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                <input value={form.dueDate} onChange={set('dueDate')} type="date" className="input pl-9" />
+                            </div>
+                        </div>
+                        <div>
+                            <label className="label">Est. Hours</label>
+                            <input 
+                                value={form.estimatedHours || ''} 
+                                onChange={set('estimatedHours')} 
+                                type="number" 
+                                min="0" 
+                                placeholder="e.g. 5" 
+                                className="input" 
+                            />
                         </div>
                     </div>
                 </form>

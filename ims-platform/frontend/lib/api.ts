@@ -6,18 +6,56 @@ if (!API_URL) {
     console.warn('NEXT_PUBLIC_API_URL is not defined. API calls may fail.');
 }
 
+const getBaseURL = () => {
+    if (typeof window === 'undefined') return process.env.NEXT_PUBLIC_API_URL;
+
+    const hostname = window.location.hostname;
+    const parts = hostname.split('.');
+    const isLocalhost = hostname.includes('localhost') || hostname.includes('127.0.0.1');
+    const subdomain = isLocalhost
+        ? (parts.length > 1 && parts[parts.length - 1].split(':')[0] === 'localhost' ? parts[0] : null)
+        : (parts.length > 2 ? parts[0] : null);
+
+    const isSubdomain = !!subdomain && !['www', 'ims', 'api', 'admin', 'app', 'localhost'].includes(subdomain);
+
+    if (isSubdomain) {
+        const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+        try {
+            const url = new URL(apiBase);
+            const port = url.port ? `:${url.port}` : '';
+            // For localhost, we want subdomain.localhost:5000
+            const domain = url.hostname === 'localhost' ? `${subdomain}.localhost` : `${subdomain}.${url.hostname.replace('api.', '')}`;
+            return `${url.protocol}//${domain}${port}`;
+        } catch (e) {
+            return apiBase;
+        }
+    }
+    return process.env.NEXT_PUBLIC_API_URL;
+};
+
 const api = axios.create({
-    baseURL: API_URL,
-    timeout: 15000,
+    baseURL: getBaseURL(),
+    timeout: 15 * 1000,
     headers: { 'Content-Type': 'application/json' },
 });
 
+// Helper to get token from storage or cookies (subdomain sharing)
+const getAuthToken = () => {
+    if (typeof window === 'undefined') return null;
+
+    // 1. Try localStorage
+    const localToken = localStorage.getItem('platform_auth_token');
+    if (localToken) return localToken;
+
+    // 2. Try cookie (backup for subdomains)
+    const matches = document.cookie.match(/(^| )platform_auth_token=([^;]+)/);
+    return matches ? matches[2] : null;
+};
+
 // Request interceptor: attach latest token
 api.interceptors.request.use((config) => {
-    if (typeof window !== 'undefined') {
-        const token = localStorage.getItem('ims_token');
-        if (token) config.headers.Authorization = `Bearer ${token}`;
-    }
+    const token = getAuthToken();
+    if (token) config.headers.Authorization = `Bearer ${token}`;
     return config;
 });
 
@@ -33,19 +71,29 @@ api.interceptors.response.use(
         ) {
             original._retry = true;
             try {
-                const refreshToken = localStorage.getItem('ims_refresh');
+                const refreshToken = localStorage.getItem('platform_refresh_token');
                 if (!refreshToken) throw new Error('No refresh token');
                 const { data } = await axios.post(
                     `${process.env.NEXT_PUBLIC_API_URL}/api/auth/refresh`,
                     { refreshToken }
                 );
-                localStorage.setItem('ims_token', data.token);
+                localStorage.setItem('platform_auth_token', data.token);
                 original.headers.Authorization = `Bearer ${data.token}`;
                 return api(original);
             } catch {
-                localStorage.removeItem('ims_token');
-                localStorage.removeItem('ims_refresh');
-                if (window.location.pathname !== '/login') {
+                localStorage.removeItem('platform_auth_token');
+                localStorage.removeItem('platform_refresh_token');
+
+                // Clear cookie for middleware
+                if (typeof window !== 'undefined') {
+                    const hostname = window.location.hostname;
+                    const cookieDomain = hostname.includes('localhost') ? '.localhost' : `.${hostname.split('.').slice(-2).join('.')}`;
+                    document.cookie = `platform_auth_token=; path=/; max-age=0; Domain=${cookieDomain}`;
+                }
+
+                if (window.location.pathname !== '/login' &&
+                    window.location.pathname !== '/signup' &&
+                    !window.location.pathname.startsWith('/superadmin')) {
                     window.location.href = '/login';
                 }
             }

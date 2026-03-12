@@ -9,14 +9,15 @@ const automationLogSchema = new mongoose.Schema(
             required: true,
             index: true,
             enum: [
-                'project_assigned', 'project_deadline', 'project_completed', 'project_status_changed',
+                'project_assigned', 'project_deadline', 'project_completed', 'project_status_changed', 'project_archived',
                 'task_assigned', 'task_reminder', 'task_completed', 'task_overdue', 'task_escalated',
                 'meeting_scheduled', 'meeting_reminder', 'meeting_rescheduled',
-                'client_created', 'client_project_update', 'document_shared',
+                'client_created', 'client_converted', 'client_project_update', 'document_shared',
                 'document_uploaded', 'document_signed', 'contract_uploaded',
                 'employee_added', 'employee_assigned_dept', 'salary_generated',
                 'attendance_late', 'attendance_absence',
-                'job_application_received', 'candidate_shortlisted', 'interview_scheduled'
+                'job_application_received', 'candidate_shortlisted', 'interview_scheduled',
+                'invoice_created', 'invoice_sent', 'opportunity_deleted'
             ]
         },
         triggeredBy: {
@@ -53,4 +54,5 @@ const automationLogSchema = new mongoose.Schema(
 
 automationLogSchema.index({ eventType: 1, timestamp: -1 });
 
-module.exports = mongoose.model('AutomationLog', automationLogSchema, 'automation_logs');
+module.exports = automationLogSchema;
+

@@ -1,9 +1,8 @@
 'use strict';
 
-const Review = require('../models/Review');
-
 exports.getReviews = async (req, res, next) => {
     try {
+        const Review = req.tenantDb.model('Review');
         const { employeeId, managerId, status } = req.query;
         let query = {};
 
@@ -29,6 +28,7 @@ exports.getReviews = async (req, res, next) => {
 
 exports.getReviewById = async (req, res, next) => {
     try {
+        const Review = req.tenantDb.model('Review');
         const review = await Review.findById(req.params.id)
             .populate('employeeId', 'name department')
             .populate('managerId', 'name');
@@ -44,6 +44,7 @@ exports.getReviewById = async (req, res, next) => {
 
 exports.createReview = async (req, res, next) => {
     try {
+        const Review = req.tenantDb.model('Review');
         if (!['admin', 'hr', 'manager'].includes(req.user.role)) {
             return res.status(403).json({ error: 'Not authorized' });
         }
@@ -66,6 +67,7 @@ exports.createReview = async (req, res, next) => {
 
 exports.submitSelfEvaluation = async (req, res, next) => {
     try {
+        const Review = req.tenantDb.model('Review');
         const review = await Review.findById(req.params.id);
         if (!review) return res.status(404).json({ error: 'Review not found' });
         if (review.employeeId.toString() !== req.user._id.toString()) {
@@ -86,6 +88,7 @@ exports.submitSelfEvaluation = async (req, res, next) => {
 
 exports.submitManagerEvaluation = async (req, res, next) => {
     try {
+        const Review = req.tenantDb.model('Review');
         const review = await Review.findById(req.params.id);
         if (!review) return res.status(404).json({ error: 'Review not found' });
 
@@ -109,6 +112,7 @@ exports.submitManagerEvaluation = async (req, res, next) => {
 
 exports.deleteReview = async (req, res, next) => {
     try {
+        const Review = req.tenantDb.model('Review');
         await Review.findByIdAndDelete(req.params.id);
         res.json({ success: true });
     } catch (error) { next(error); }

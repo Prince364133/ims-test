@@ -1,10 +1,16 @@
-const Asset = require('../models/Asset');
-const User = require('../models/User');
+'use strict';
 
 // GET all assets with filtering
 exports.getAssets = async (req, res, next) => {
+    console.log(`[AssetController] getAssets called. tenantDb: ${!!req.tenantDb}`);
     try {
+        if (!req.tenantDb) {
+            console.error('[AssetController] req.tenantDb is MISSING in getAssets');
+            return res.status(500).json({ error: 'Tenant database connection missing' });
+        }
+        const Asset = req.tenantDb.model('Asset');
         const { type, status, search } = req.query;
+// ...
         let query = {};
 
         if (type) query.type = type;
@@ -26,7 +32,14 @@ exports.getAssets = async (req, res, next) => {
 
 // GET asset stats for dashboard
 exports.getAssetStats = async (req, res, next) => {
+    console.log(`[AssetController] getAssetStats called. tenantDb: ${!!req.tenantDb}`);
     try {
+        if (!req.tenantDb) {
+            console.error('[AssetController] req.tenantDb is MISSING in getAssetStats');
+            return res.status(500).json({ error: 'Tenant database connection missing' });
+        }
+        const Asset = req.tenantDb.model('Asset');
+
         const stats = await Asset.aggregate([
             {
                 $group: {
@@ -49,6 +62,7 @@ exports.getAssetStats = async (req, res, next) => {
 // GET single asset
 exports.getAssetById = async (req, res, next) => {
     try {
+        const Asset = req.tenantDb.model('Asset');
         const asset = await Asset.findById(req.params.id).populate('owner', 'name');
         if (!asset) return res.status(404).json({ error: 'Asset not found' });
         res.json({ asset });
@@ -58,6 +72,7 @@ exports.getAssetById = async (req, res, next) => {
 // CREATE asset
 exports.createAsset = async (req, res, next) => {
     try {
+        const Asset = req.tenantDb.model('Asset');
         const asset = await Asset.create({
             ...req.body,
             createdBy: req.user._id
@@ -69,6 +84,7 @@ exports.createAsset = async (req, res, next) => {
 // UPDATE asset
 exports.updateAsset = async (req, res, next) => {
     try {
+        const Asset = req.tenantDb.model('Asset');
         const asset = await Asset.findByIdAndUpdate(
             req.params.id,
             { ...req.body, updatedAt: Date.now() },
@@ -82,6 +98,7 @@ exports.updateAsset = async (req, res, next) => {
 // DELETE asset
 exports.deleteAsset = async (req, res, next) => {
     try {
+        const Asset = req.tenantDb.model('Asset');
         const asset = await Asset.findByIdAndDelete(req.params.id);
         if (!asset) return res.status(404).json({ error: 'Asset not found' });
         res.json({ success: true, message: 'Asset deleted successfully' });

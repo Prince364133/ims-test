@@ -12,16 +12,23 @@ const calendarEventSchema = new mongoose.Schema({
     color: { type: String, default: '#4f46e5' },
     isCompanyWide: { type: Boolean, default: false },
 
+    // ── CRM Linking ─────────────────────────────────────────────────────────
+    relatedTo: {
+        entityType: { type: String, enum: ['Lead', 'Opportunity', 'Account', null], default: null },
+        entityId: { type: mongoose.Schema.Types.ObjectId, default: null }
+    },
+
     // ── Meeting-specific fields ───────────────────────────────────────────────
     meeting: {
         startTime: { type: String, default: null },      // e.g. "10:00"
         endTime: { type: String, default: null },        // e.g. "11:00"
         platform: {
             type: String,
-            enum: ['google_meet', 'zoom', 'teams', 'in_person', 'phone', 'other'],
-            default: 'google_meet'
+            enum: ['google_meet', 'zoom', 'teams', 'in_person', 'platform_meeting', 'others'],
+            default: 'others'
         },
-        meetingLink: { type: String, default: null },    // Google Meet / Zoom URL
+        roomId: { type: String, default: '' },
+        meetingLink: { type: String, default: '' },    // Google Meet / Zoom URL
         location: { type: String, default: null },       // for in-person
         agenda: { type: String, default: null },         // bullet-point agenda
         attendees: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], // internal users
@@ -32,4 +39,5 @@ const calendarEventSchema = new mongoose.Schema({
     },
 }, { timestamps: true });
 
-module.exports = mongoose.model('CalendarEvent', calendarEventSchema);
+module.exports = calendarEventSchema;
+

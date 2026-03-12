@@ -10,9 +10,14 @@ export interface SubscriptionStatus {
     isExpired: boolean;
     isWarning: boolean;
     isTrialing: boolean;
-    status: string;
+    status: 'trial' | 'active' | 'expired' | 'mandate_pending' | 'paused';
     paymentsEnabled: boolean;
     currency: string;
+    dataDeletionDate: string | null;
+    mandateStatus: 'pending' | 'authorized' | 'failed';
+    autopayEnabled: boolean;
+    autopayFailCount: number;
+    nextChargeDate: string | null;
     loading: boolean;
     refresh: () => void;
 }
@@ -25,9 +30,14 @@ export function useSubscription(): SubscriptionStatus {
         isExpired: false,
         isWarning: false,
         isTrialing: false,
-        status: 'active',
+        status: 'trial',
         paymentsEnabled: false,
         currency: 'INR',
+        dataDeletionDate: null,
+        mandateStatus: 'pending',
+        autopayEnabled: false,
+        autopayFailCount: 0,
+        nextChargeDate: null,
     });
     const [loading, setLoading] = useState(true);
 

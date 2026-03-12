@@ -9,7 +9,7 @@ async function listUsers() {
     try {
         await mongoose.connect(MONGO_URI);
         const Company = require('./src/models/superadmin/Company');
-        const company = await Company.findOne({ adminEmail: 'saaviksolutions@gmail.com' });
+        const company = await Company.findOne({ adminEmail: 'qa@instaura.live' });
 
         if (!company || !company.mongoUri) {
             console.log('Company not found or no URI');

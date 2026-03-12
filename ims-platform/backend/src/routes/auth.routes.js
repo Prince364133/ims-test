@@ -6,19 +6,22 @@ const { protect } = require('../middleware/auth');
 const {
     register, login, logout, refreshToken,
     getMe, changePassword,
-    setupMFA, enableMFA, verifyMFA,
+    setupMFA, enableMFA,
+    completeWorkspaceSetup,
+    findWorkspaces
 } = require('../controllers/auth.controller');
 
 router.post('/register', register);
 router.post('/login', login);
+router.get('/find-workspaces', findWorkspaces);
 router.post('/logout', protect, logout);
 router.post('/refresh', refreshToken);
 router.get('/me', protect, getMe);
 router.put('/change-password', protect, changePassword);
+router.put('/complete-workspace-setup', completeWorkspaceSetup);
 
 // MFA
 router.post('/mfa/setup', protect, setupMFA);
 router.post('/mfa/enable', protect, enableMFA);
-router.post('/mfa/verify', verifyMFA);
 
 module.exports = router;

@@ -55,9 +55,53 @@ exports.deleteCompany = async (req, res) => {
     try {
         const { confirm } = req.body;
         if (confirm !== 'DELETE') return res.status(400).json({ error: 'Please type DELETE to confirm' });
-        await Company.findByIdAndDelete(req.params.id);
-        res.json({ message: 'Company deleted permanently' });
-    } catch (err) { res.status(500).json({ error: 'Failed to delete company' }); }
+
+        // Use LifecycleService for comprehensive cleanup (Users, Mappings, Subscriptions, Tenant DB)
+        await LifecycleService.performFullDelete(req.params.id);
+
+        res.json({ message: 'Company and all associated data deleted permanently' });
+    } catch (err) {
+        console.error('[Company Controller] Delete failed:', err.message);
+        res.status(500).json({ error: `Failed to delete company: ${err.message}` });
+    }
+};
+
+exports.bulkDelete = async (req, res) => {
+    try {
+        const { companyIds, confirm } = req.body;
+        if (confirm !== 'DELETE') return res.status(400).json({ error: 'Please type DELETE to confirm' });
+        if (!Array.isArray(companyIds) || companyIds.length === 0) {
+            return res.status(400).json({ error: 'No companies selected' });
+        }
+
+        const results = { success: [], failed: [], total: companyIds.length };
+        
+        console.log(`[Company Controller] Starting bulk delete for ${companyIds.length} companies...`);
+
+        // We process sequentially to avoid overloading the system during DB drops
+        for (const id of companyIds) {
+            try {
+                await LifecycleService.performFullDelete(id);
+                results.success.push(id);
+                console.log(`[Company Controller] Bulk delete success for: ${id}`);
+            } catch (err) {
+                console.error(`[Company Controller] Bulk delete failed for ${id}:`, err.message);
+                results.failed.push({ id, error: err.message });
+            }
+        }
+
+        const successCount = results.success.length;
+        const failCount = results.failed.length;
+
+        // Return 200 even if some failed, so the frontend can show partial results
+        res.json({ 
+            message: `Processed ${companyIds.length} companies: ${successCount} deleted, ${failCount} failed.`,
+            results,
+            success: successCount > 0
+        });
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to process bulk deletion' });
+    }
 };
 
 exports.resetAdminPassword = async (req, res) => {
@@ -72,12 +116,16 @@ exports.resetAdminPassword = async (req, res) => {
     } catch (err) { res.status(500).json({ error: 'Failed to reset password' }); }
 };
 
+const LifecycleService = require('../../services/superadmin/lifecycle.service');
+
 exports.create = async (req, res) => {
     try {
-        const company = await Company.create(req.body);
+        let company = await Company.create(req.body);
+        // Initialize Lifecycle fields (Trial Dates, Status)
+        company = await LifecycleService.handleOnboarding(company);
         res.status(201).json({ company });
     } catch (err) {
-        if (err.code === 11000) return res.status(400).json({ error: 'Company with this email already exists' });
+        if (err.code === 11000) return res.status(400).json({ error: 'Company with this email or name already exists' });
         res.status(500).json({ error: 'Failed to create company' });
     }
 };

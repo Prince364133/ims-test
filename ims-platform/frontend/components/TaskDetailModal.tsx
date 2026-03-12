@@ -11,6 +11,7 @@ import { format } from 'date-fns';
 import FileUploadModal from './FileUploadModal';
 import ConfirmModal from './ConfirmModal';
 import { useAuth } from '../lib/auth-context';
+import TimeProgressBar from './TimeProgressBar';
 
 interface Props {
     taskId: string;
@@ -172,14 +173,60 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                             >+ Add file</button>
                                         )}
                                     </div>
-                                    {task?.attachments?.length === 0 && (
+                                    {(!task?.attachments || task.attachments.length === 0) ? (
                                         <p className="text-xs text-gray-400 italic">No attachments yet</p>
+                                    ) : (
+                                        <div className="grid gap-2">
+                                            {task.attachments.map((file: any) => (
+                                                <a
+                                                    key={file._id}
+                                                    href={file.fileUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 hover:border-indigo-100 hover:bg-indigo-50/30 transition-all group"
+                                                >
+                                                    <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center flex-shrink-0">
+                                                        <Paperclip className="w-4 h-4 text-indigo-600" />
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="text-sm font-medium text-gray-900 truncate group-hover:text-indigo-700 transition-colors">
+                                                            {file.name}
+                                                        </p>
+                                                        <p className="text-[10px] text-gray-400">
+                                                            {file.fileSize ? `${(file.fileSize / 1024 / 1024).toFixed(2)} MB • ` : ''}
+                                                            {format(new Date(file.createdAt), 'MMM d, yyyy')}
+                                                        </p>
+                                                    </div>
+                                                </a>
+                                            ))}
+                                        </div>
                                     )}
                                 </div>
                             </div>
 
                             {/* Sidebar: Meta fields */}
                             <div className="w-full lg:w-64 p-6 space-y-5 flex-shrink-0">
+
+                                {/* Project Summary (if associated) */}
+                                {task?.projectId && (
+                                    <div className="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100">
+                                        <div className="flex items-center justify-between mb-2 border-b border-indigo-100/50 pb-2">
+                                            <div className="font-semibold text-sm text-indigo-900 flex items-center gap-2 truncate">
+                                                <FolderKanban className="w-4 h-4 text-indigo-500 flex-shrink-0" />
+                                                <span className="truncate">{task.projectId.name}</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white text-indigo-600 border border-indigo-200">
+                                                {task.projectId.status?.replace('_', ' ') || 'Unknown'}
+                                            </span>
+                                            <span className="text-xs font-medium text-indigo-700">{task.projectId.progress || 0}%</span>
+                                        </div>
+                                        <p className="text-xs text-indigo-700/80 line-clamp-2 leading-relaxed">
+                                            {task.projectId.description || 'No description provided.'}
+                                        </p>
+                                    </div>
+                                )}
 
                                 {/* Status */}
                                 <div>
@@ -234,9 +281,11 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                             className="select w-full text-sm"
                                         >
                                             <option value="">Unassigned</option>
-                                            {members.map(m => (
-                                                <option key={m._id} value={m._id}>{m.name}</option>
-                                            ))}
+                                            {members
+                                                .filter(m => !task?.projectId || task.projectId.memberIds?.includes(m._id))
+                                                .map(m => (
+                                                    <option key={m._id} value={m._id}>{m.name}</option>
+                                                ))}
                                         </select>
                                     ) : (
                                         <div className="text-sm font-medium">
@@ -295,6 +344,20 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                         Created {format(new Date(task.createdAt), 'MMM d, yyyy')}
                                     </div>
                                 )}
+
+                                {/* Time Progress Bar */}
+                                {task?.dueDate && (
+                                    <div className="pt-3 border-t border-gray-50">
+                                        <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-2">Time Remaining</label>
+                                        <TimeProgressBar
+                                            createdAt={task.createdAt}
+                                            dueDate={task.dueDate}
+                                            estimatedHours={task.estimatedHours}
+                                            status={status}
+                                            completedOnTime={task.completedOnTime}
+                                        />
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -333,7 +396,12 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                     relatedId={task._id}
                     relatedModel="Task"
                     onClose={() => setShowUpload(false)}
-                    onSuccess={() => { }}
+                    onSuccess={(file) => {
+                        setTask((prev: any) => ({
+                            ...prev,
+                            attachments: [file, ...(prev?.attachments || [])]
+                        }));
+                    }}
                 />
             )}
 

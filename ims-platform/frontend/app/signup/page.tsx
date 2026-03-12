@@ -5,10 +5,13 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { Eye, EyeOff, Lock, Mail, Loader2, User, ChevronRight, Info, Globe, Building2, Database } from 'lucide-react';
+import { useSettings } from '../../lib/settings-context';
 
 function SignupForm() {
     const router = useRouter();
     const searchParams = useSearchParams();
+    const { platform } = useSettings();
+    const [step, setStep] = useState(1);
 
     // Step 1: Admin & Company Registration States
     const [companyName, setCompanyName] = useState('');
@@ -73,8 +76,8 @@ function SignupForm() {
             });
             const data = await res.json();
             if (res.ok) {
-                toast.success('Database connected and system seeded successfully! Please login.');
-                router.push('/login');
+                toast.success('Database connected successfully! Let\'s setup your workspace.');
+                router.push(`/workspace-setup?onboardingToken=${data.onboardingToken}`);
             } else {
                 toast.error(data.error || 'Connection failed');
             }
@@ -92,9 +95,15 @@ function SignupForm() {
             <div className="sm:mx-auto sm:w-full sm:max-w-[480px] relative z-10 space-y-8">
                 <div className="text-center">
                     <div className="inline-flex justify-center mb-6">
-                        <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center shadow-md">
-                            <span className="text-white font-black text-4xl">I</span>
-                        </div>
+                        {platform?.platformLogo ? (
+                            <img src={platform.platformLogo} alt={platform.platformName} className="w-20 h-20 object-contain" />
+                        ) : (
+                            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center shadow-md">
+                                <span className="text-white font-black text-4xl">
+                                    {(platform?.platformName || 'Platform').charAt(0).toUpperCase()}
+                                </span>
+                            </div>
+                        )}
                     </div>
                     <h2 className="text-3xl font-bold tracking-tight text-gray-900">
                         {isConfigStep ? 'Database Configuration' : 'Create Workspace'}
@@ -102,7 +111,7 @@ function SignupForm() {
                     <p className="mt-3 text-sm text-gray-500 font-medium">
                         {isConfigStep
                             ? 'Connect your dedicated MongoDB Atlas cluster'
-                            : 'Initialize your internal management system'
+                            : `Initialize your ${platform?.platformName || 'management system'}`
                         }
                     </p>
                 </div>
@@ -325,8 +334,8 @@ function SignupForm() {
                                     <p>1. Under Security in the left sidebar, click <strong>Database Access</strong>.</p>
                                     <p>2. Click <span className="inline-block bg-green-500 text-white px-2 py-0.5 rounded text-xs">Add New Database User</span>.</p>
                                     <p>3. Select <strong>Password</strong> for the authentication method.</p>
-                                    <p>4. Type a Username (e.g., <code>ims_admin</code>) and a strong Password.</p>
-                                    <p>5. Click <strong>Add User</strong>. <span className="text-amber-600 font-medium">Use these exact credentials in our IMS form.</span></p>
+                                    <p>4. Type a Username (e.g., <code>db_admin</code>) and a strong Password.</p>
+                                    <p>5. Click <strong>Add User</strong>. <span className="text-amber-600 font-medium">Use these exact credentials in our {platform?.platformName || 'system'} form.</span></p>
                                 </div>
                             </div>
 
@@ -340,7 +349,7 @@ function SignupForm() {
                                     <p>1. Go to <a href="https://cloud.mongodb.com/v2/console/security/network" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline font-semibold">Network Access</a> (under Security in the left sidebar).</p>
                                     <p>2. Click <span className="inline-block bg-green-500 text-white px-2 py-0.5 rounded text-xs">Add IP Address</span>.</p>
                                     <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg my-2">
-                                        <p className="font-semibold text-amber-900">Important: To allow connections from the IMS system, you must allow access from anywhere.</p>
+                                        <p className="font-semibold text-amber-900">Important: To allow connections from the {platform?.platformName || 'system'}, you must allow access from anywhere.</p>
                                         <p className="mt-1">Click the <strong>"Allow Access from Anywhere"</strong> button. This will automatically fill the IP Address field with exactly: <code className="bg-white border text-red-600 border-amber-300 px-1.5 py-0.5 rounded">0.0.0.0/0</code></p>
                                     </div>
                                     <p>3. Click <strong>Confirm</strong>. <span className="text-gray-500 italic">Wait about 30-60 seconds for the status to change from "Pending" to "Active".</span></p>
@@ -360,7 +369,7 @@ function SignupForm() {
                                     <p>4. You will see a connection string that looks like this:<br />
                                         <code className="block mt-1 p-2 bg-gray-100 rounded border text-xs break-all text-gray-800">mongodb+srv://&lt;username&gt;:&lt;password&gt;@<span className="bg-blue-200 text-blue-900 px-1 rounded font-bold">cluster.xyz.mongodb.net</span>/?retryWrites=true&w=majority</code>
                                     </p>
-                                    <p>5. Copy the connection string and paste it straight into the <strong>Cluster URL</strong> field in the IMS form.</p>
+                                    <p>5. Copy the connection string and paste it straight into the <strong>Cluster URL</strong> field in the {platform?.platformName || 'system'} form.</p>
                                 </div>
                             </div>
                         </div>

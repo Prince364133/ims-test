@@ -13,14 +13,26 @@ const EmailService = require('../services/email.service');
 
 exports.register = async (req, res, next) => {
     try {
-        const { name, email, password, role, roles } = req.body;
+        const { name, email, password, role, roles, department, position } = req.body;
         if (!name || !email || !password) {
             return res.status(400).json({ error: 'Name, email, and password are required' });
+        }
+
+        if (!req.tenantDb) {
+            return res.status(400).json({ error: 'Workspace context missing. Cannot register user.' });
         }
 
         const TenantUser = req.tenantDb.model('User');
         const exists = await TenantUser.findOne({ email: email.toLowerCase() });
         if (exists) return res.status(409).json({ error: 'Email already registered in this workspace' });
+
+        // User Requirement: ADMIN SHOULD AND WILL ONLY BELONG TO ONE COMPANY
+        // Check if this email is an admin/owner of ANY company in the system
+        const Company = require('../models/superadmin/Company');
+        const globalAdmin = await Company.findOne({ adminEmail: email.toLowerCase() });
+        if (globalAdmin && globalAdmin._id.toString() !== req.company?._id?.toString()) {
+            return res.status(403).json({ error: 'This email is registered as an administrator of another workspace and cannot be added to this one.' });
+        }
 
         // Check if ANY admin exists in this workspace
         const adminExists = await TenantUser.exists({ roles: 'admin' });
@@ -63,12 +75,13 @@ exports.register = async (req, res, next) => {
             }
         }
 
-        const user = await TenantUser.create({ name, email, password, roles: safeRoles, employeeId });
+        const user = await TenantUser.create({ name, email, password, roles: safeRoles, employeeId, department, position });
 
         // Map User in the System Database for Central Login
         const TenantUserMapping = require('../models/superadmin/TenantUserMapping');
+        // CVE-2 Fix: Use both email and companyId in the filter to handle multi-workspace users correctly
         await TenantUserMapping.findOneAndUpdate(
-            { email: user.email.toLowerCase() },
+            { email: user.email.toLowerCase(), companyId: req.company._id },
             { companyId: req.company._id },
             { upsert: true }
         );
@@ -84,7 +97,7 @@ exports.register = async (req, res, next) => {
             targetUser: user._id,
             relatedItem: { itemId: user._id, itemModel: 'User' },
             description: `Welcome to the team, ${user.name}! Your account is ready.`,
-            metadata: { password } // Send temporary password for email template
+            metadata: { hasTemporaryPassword: !!password } // Don't send raw password to logs
         }, req.tenantDb); // Pass tenantDb to automation
 
         if (req.user) {
@@ -92,7 +105,7 @@ exports.register = async (req, res, next) => {
             const { getIo } = require('../sockets');
             const Settings = req.tenantDb.model('Settings');
             const settings = await Settings.findOne();
-            const companyName = settings?.companyName || 'Internal Management System';
+            const companyName = settings?.companyName || req.company?.name || 'Your Company';
             const subject = encodeURIComponent(`Welcome to ${companyName}`);
             const body = encodeURIComponent(`Hi ${user.name},\n\nYour account has been created.\nEmail: ${user.email}\nPassword: ${password}\n\nLogin at: ${process.env.CLIENT_URL}`);
             const actionUrl = `mailto:${user.email}?subject=${subject}&body=${body}`;
@@ -131,7 +144,32 @@ exports.register = async (req, res, next) => {
         }
 
         await logAction(user._id, 'REGISTER', 'user', user._id, {}, req);
-        res.status(201).json({ token, refreshToken, user: sanitizeUser(user) });
+        res.status(201).json({ token, refreshToken, user: sanitizeUser(user, req.company._id) });
+    } catch (err) { next(err); }
+};
+
+// ─── Find Workspaces by Email ────────────────────────────────────────────────
+exports.findWorkspaces = async (req, res, next) => {
+    try {
+        const { email } = req.query;
+        if (!email) return res.status(400).json({ error: 'Email is required' });
+
+        const TenantMapping = require('../models/superadmin/TenantUserMapping');
+        const mappings = await TenantMapping.find({ email: email.toLowerCase() })
+            .populate({
+                path: 'companyId',
+                select: 'companyName slug logoUrl brandColor address contactNumber email'
+            });
+
+        const workspaces = mappings.map(m => ({
+            name: m.companyId.companyName,
+            slug: m.companyId.slug,
+            logo: m.companyId.logoUrl,
+            brandColor: m.companyId.brandColor,
+            _id: m.companyId._id
+        })).filter(w => w.slug); // Only return those with a slug
+
+        res.json({ workspaces });
     } catch (err) { next(err); }
 };
 
@@ -143,45 +181,78 @@ exports.login = async (req, res, next) => {
             return res.status(400).json({ error: 'Email and password are required' });
         }
 
-        // 1. Identify Tenant (Company) from System Database
-        const TenantMapping = require('../models/superadmin/TenantUserMapping');
-        let mapping = await TenantMapping.findOne({ email: email.toLowerCase() })
-            .populate({ path: 'companyId', select: '+adminPasswordHash' });
-        let company = mapping ? mapping.companyId : null;
+        // 1. Identify Tenant (Company)
+        // CVE-6 Fix: If req.company is already set by subdomain detection (tenant-db middleware),
+        // use it directly. This prevents cross-tenant login confusion.
+        let company = req.company || null;
 
-        // Fallback: If no mapping is found, check if they are an unconfigured admin in the Company registry
+        if (!company) {
+            // Fallback: look up via TenantUserMapping (main domain login)
+            const TenantMapping = require('../models/superadmin/TenantUserMapping');
+            const mapping = await TenantMapping.findOne({ email: email.toLowerCase() })
+                .populate({ path: 'companyId', select: '+adminPasswordHash' });
+            company = mapping ? mapping.companyId : null;
+        }
+
+        // Final fallback: check if unconfigured admin in Company registry
         if (!company) {
             const Company = require('../models/superadmin/Company');
             const unconfiguredCompany = await Company.findOne({ adminEmail: email.toLowerCase() }).select('+adminPasswordHash');
 
             if (unconfiguredCompany) {
-                // Verify their password against the System DB hash
                 const isMatch = await bcrypt.compare(password, unconfiguredCompany.adminPasswordHash);
                 if (isMatch) {
                     if (!unconfiguredCompany.databaseConfigured) {
                         return res.status(403).json({
-                            error: 'Account registered but database not configured.',
+                            error: 'Your workspace setup is incomplete. Please complete your registration or contact support.',
                             setupToken: unconfiguredCompany.metadata?.setupToken
                         });
                     }
-                    company = unconfiguredCompany; // Fallback assignment if somehow mapped but DB configured
+                    company = unconfiguredCompany;
                 }
             }
         }
 
         if (!company) {
-            return res.status(401).json({ error: 'Email not registered. Please sign up or contact your administrator.' });
+            return next({ status: 401, message: 'We couldn\'t find an account with that email. Please sign up or contact your administrator.' });
         }
+
+        // Set req.company for the error handler
+        req.company = company;
 
         if (!company.databaseConfigured) {
             return res.status(403).json({
-                error: 'Account registered but database not configured.',
+                error: 'Your workspace setup is incomplete. Please complete your registration or contact support.',
                 setupToken: company.metadata?.setupToken
             });
         }
 
+        // --- NEW: Onboarding Gate ---
+        if (!company.isOnboardingComplete) {
+            let onboardingToken = company.metadata?.onboardingToken;
+
+            // Auto-generate token if missing
+            if (!onboardingToken) {
+                const crypto = require('crypto');
+                onboardingToken = crypto.randomBytes(32).toString('hex');
+                company.metadata = {
+                    ...(company.metadata || {}),
+                    onboardingToken
+                };
+                company.markModified('metadata');
+                await company.save();
+                console.log(`[Auth] Generated missing onboardingToken for ${company.companyName}`);
+            }
+
+            return res.status(403).json({
+                error: 'Your workspace requires setup. Redirecting to onboarding...',
+                onboardingRequired: true,
+                onboardingToken: onboardingToken
+            });
+        }
+
         if (company.isSuspended) {
-            return res.status(403).json({ error: `Company suspended: ${company.suspendedReason}` });
+            return res.status(403).json({ error: `Your workspace has been suspended: ${company.suspendedReason}. Please contact billing support.` });
         }
 
         // 2. Obtain Dynamic Connection for this specific Tenant
@@ -193,27 +264,48 @@ exports.login = async (req, res, next) => {
         const user = await TenantUser.findOne({ email: email.toLowerCase() })
             .select('+password +mfaSecret +mfaEnabled +refreshTokens');
 
-        if (!user || !(await user.matchPassword(password))) {
-            // AUTO-REPAIR: If this is the primary admin and password matches superadmin but not tenant
-            if (company.adminEmail === email.toLowerCase()) {
-                const isMatchSuper = await bcrypt.compare(password, company.adminPasswordHash);
-                if (isMatchSuper && user) {
-                    // Sync the hash to tenant DB
-                    user.password = company.adminPasswordHash;
-                    await user.save({ validateBeforeSave: false });
-                    console.log(`[Auth] Auto-repaired admin password hash for ${email}`);
-                    // Proceed with same 'user' object now that it's updated (but wait, user.matchPassword(password) might still fail due to memory state?)
-                    // Actually, matchPassword uses the same logic. Let's just proceed since we know it matches.
-                } else {
-                    return res.status(401).json({ error: 'Invalid email or password' });
-                }
-            } else {
-                return res.status(401).json({ error: 'Invalid email or password' });
+        let isMatch = false;
+        if (user && user.password && typeof user.matchPassword === 'function') {
+            try {
+                isMatch = await user.matchPassword(password);
+            } catch (err) {
+                console.error(`[Auth] matchPassword error for ${email}:`, err.message);
+                isMatch = false;
             }
         }
 
+        if (!user || !isMatch) {
+            // AUTO-REPAIR: If this is the primary admin and password matches system DB hash but doesn't match/exist in tenant DB
+            if (company.adminEmail === email.toLowerCase()) {
+                const isMatchSuper = await bcrypt.compare(password, company.adminPasswordHash);
+
+                if (isMatchSuper) {
+                    if (user) {
+                        // Repair existing user
+                        user.password = company.adminPasswordHash;
+                        await user.save({ validateBeforeSave: false });
+                        console.log(`[Auth] Auto-repaired admin password in tenant DB for ${email}`);
+                        // Proceed since we confirmed the password matches the system DB
+                    } else {
+                        // Admin found in system but MISSING in tenant DB
+                        console.warn(`[Auth] Admin found in system DB but missing in tenant DB for ${email}`);
+                        return next({ status: 500, message: 'Your user record is missing from your workspace. Please contact support.' });
+                    }
+                } else {
+                    return next({ status: 401, message: 'Incorrect email or password. Please try again.' });
+                }
+            } else {
+                return next({ status: 401, message: 'Incorrect email or password. Please try again.' });
+            }
+        }
+
+        // Set temporary role hint for error handler if we found the user
+        if (user) {
+            req.user = { role: user.role || (user.roles && user.roles[0]) };
+        }
+
         if (!user.isActive) {
-            return res.status(401).json({ error: 'Account deactivated. Contact admin.' });
+            return next({ status: 401, message: 'Your account has been deactivated. Please contact your workspace administrator.' });
         }
 
         // MFA check
@@ -221,8 +313,9 @@ exports.login = async (req, res, next) => {
             if (!mfaToken) {
                 return res.status(200).json({ mfaRequired: true, userId: user._id });
             }
+            // Use totp from otplib (already imported at the top)
             const valid = totp.check(mfaToken, user.mfaSecret);
-            if (!valid) return res.status(401).json({ error: 'Invalid MFA token' });
+            if (!valid) return next({ status: 401, message: 'The MFA code you entered is invalid. Please try again.' });
         }
 
         // 4. Generate Tokens binding the user AND the Company
@@ -232,11 +325,27 @@ exports.login = async (req, res, next) => {
         // Store refresh token hashed in Tenant DB
         const hashed = await bcrypt.hash(refreshToken, 8);
         user.refreshTokens = [...(user.refreshTokens || []).slice(-4), hashed]; // keep last 5
+
         await user.save({ validateBeforeSave: false });
 
         await logAction(user._id, 'LOGIN', 'user', user._id, {}, req);
-        res.json({ token: accessToken, refreshToken, user: sanitizeUser(user) });
-    } catch (err) { next(err); }
+
+        res.json({
+            token: accessToken,
+            refreshToken,
+            user: sanitizeUser(user, company._id),
+            company: {
+                _id: company._id,
+                slug: company.slug || null,  // ← CVE-6: Return slug for post-login redirect
+                databaseConfigured: company.databaseConfigured,
+                isSuspended: company.isSuspended,
+                suspendedReason: company.suspendedReason,
+            }
+        });
+    } catch (err) {
+        console.error(`[Auth] Login Error:`, err);
+        next(err);
+    }
 };
 
 // ─── Logout ───────────────────────────────────────────────────────────────────
@@ -272,7 +381,7 @@ exports.refreshToken = async (req, res, next) => {
         try {
             decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
         } catch {
-            return res.status(401).json({ error: 'Invalid or expired refresh token' });
+            return next({ status: 401, message: 'Invalid or expired refresh token' });
         }
 
         const companyId = decoded.companyId;
@@ -289,14 +398,17 @@ exports.refreshToken = async (req, res, next) => {
         const User = tenantDb.model('User');
 
         const user = await User.findById(decoded.id).select('+refreshTokens');
-        if (!user) return res.status(401).json({ error: 'User not found' });
+        if (!user) return next({ status: 401, message: 'User not found' });
+
+        req.user = user;
+        req.company = company;
 
         // Validate stored tokens
         const isValid = await Promise.any(
             (user.refreshTokens || []).map((h) => bcrypt.compare(refreshToken, h))
         ).catch(() => false);
 
-        if (!isValid) return res.status(401).json({ error: 'Refresh token not recognized' });
+        if (!isValid) return next({ status: 401, message: 'Refresh token not recognized' });
 
         const newAccessToken = signAccessToken(user._id, company._id);
         res.json({ token: newAccessToken });
@@ -305,7 +417,17 @@ exports.refreshToken = async (req, res, next) => {
 
 // ─── Get Me ───────────────────────────────────────────────────────────────────
 exports.getMe = async (req, res) => {
-    res.json({ user: sanitizeUser(req.user) });
+    const Company = require('../models/superadmin/Company');
+    const company = await Company.findById(req.user.companyId || req.company?._id);
+    res.json({
+        user: sanitizeUser(req.user, req.user.companyId || req.company?._id),
+        company: company ? {
+            _id: company._id,
+            databaseConfigured: company.databaseConfigured,
+            isSuspended: company.isSuspended,
+            suspendedReason: company.suspendedReason,
+        } : null
+    });
 };
 
 // ─── Change Password ──────────────────────────────────────────────────────────
@@ -319,7 +441,7 @@ exports.changePassword = async (req, res, next) => {
         const User = req.tenantDb.model('User');
         const user = await User.findById(req.user._id).select('+password');
         const ok = await user.matchPassword(currentPassword);
-        if (!ok) return res.status(401).json({ error: 'Current password is incorrect' });
+        if (!ok) return next({ status: 401, message: 'Current password is incorrect' });
 
         user.password = newPassword;
         await user.save();
@@ -334,7 +456,7 @@ exports.setupMFA = async (req, res, next) => {
     try {
         const Settings = req.tenantDb.model('Settings');
         const settings = await Settings.findOne();
-        const companyName = settings?.companyName || 'Internal Management System';
+        const companyName = settings?.companyName || req.company?.name || 'Your Company';
         const secret = totp.generateSecret();
         const uri = totp.keyuri(req.user.email, companyName, secret);
         const qrCode = await qrcode.toDataURL(uri);
@@ -379,11 +501,94 @@ exports.verifyMFA = async (req, res, next) => {
     } catch (err) { next(err); }
 };
 
+// ─── Complete Workspace Setup (New Company Onboarding) ────────────────────────
+exports.completeWorkspaceSetup = async (req, res, next) => {
+    try {
+        const { companyType, teamSize, enabledApps, enabledModules } = req.body;
+        const onboardingTokenHeader = req.headers['x-onboarding-token'];
+
+        let user = req.user;
+        let companyId = req.companyId || req.company?._id;
+
+        // If no authenticated user session, try to authorize via onboarding token
+        if (!user && onboardingTokenHeader) {
+            if (!req.company || req.company.metadata?.onboardingToken !== onboardingTokenHeader) {
+                return res.status(403).json({ error: 'Invalid or expired onboarding token' });
+            }
+
+            // Find the primary admin in the tenant DB
+            const User = req.tenantDb.model('User');
+            user = await User.findOne({ role: 'admin' });
+            companyId = req.company._id;
+        }
+
+        if (!user) {
+            return res.status(401).json({ error: 'Authentication required to complete setup' });
+        }
+
+        // 1. Update CompanyConfig
+        const CompanyConfig = req.tenantDb.model('CompanyConfig');
+        let config = await CompanyConfig.findOne();
+        if (!config) {
+            config = new CompanyConfig();
+        }
+
+        if (companyType) config.companyType = companyType;
+        if (teamSize) config.teamSize = teamSize;
+        if (enabledApps && Array.isArray(enabledApps)) config.enabledApps = enabledApps;
+        if (enabledModules && Array.isArray(enabledModules)) config.enabledModules = enabledModules;
+
+        await config.save();
+
+        // 2. Update User flag
+        const User = req.tenantDb.model('User');
+        const updatedUser = await User.findByIdAndUpdate(
+            user._id,
+            { isFirstLogin: false },
+            { new: true }
+        );
+
+        if (!updatedUser) {
+            return res.status(404).json({ error: 'Admin user not found in workspace' });
+        }
+
+        // 3. Update Company status in System DB
+        const Company = require('../models/superadmin/Company');
+        await Company.findByIdAndUpdate(companyId, {
+            isOnboardingComplete: true,
+            'metadata.onboardingToken': null // clear token
+        });
+
+        // Clear Redis cache so subsequent API calls recognize onboarding is complete
+        const { redis } = require('../config/redis');
+        if (redis) {
+            try {
+                await redis.del(`company:${companyId.toString()}`);
+            } catch (err) {
+                console.warn('[Redis] Failed to invalidate company cache:', err.message);
+            }
+        }
+
+        // 4. Log action
+        await logAction(user._id, 'WORKSPACE_SETUP_COMPLETED', 'system', user._id, { companyType, teamSize, enabledApps }, req);
+
+        res.json({
+            success: true,
+            message: 'Workspace configuration completed successfully. You can now log in.',
+            user: sanitizeUser(updatedUser, companyId),
+            config
+        });
+    } catch (err) { next(err); }
+};
+
 // ─── Helper ───────────────────────────────────────────────────────────────────
-function sanitizeUser(user) {
+function sanitizeUser(user, companyId) {
     const u = user.toObject ? user.toObject() : { ...user };
     delete u.password;
     delete u.mfaSecret;
     delete u.refreshTokens;
+    if (companyId) u.companyId = companyId;
     return u;
 }
+
+module.exports = exports;

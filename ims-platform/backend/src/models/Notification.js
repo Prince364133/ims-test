@@ -11,7 +11,8 @@ const notificationSchema = new mongoose.Schema(
                 'project_assigned', 'task_assigned', 'task_updated', 'task_completed',
                 'message_received', 'attendance_marked', 'salary_generated',
                 'leave_approved', 'leave_rejected', 'system_alert', 'client_update',
-                'email_pending'
+                'email_pending', 'invoice_created', 'invoice_sent', 'client_converted',
+                'project_archived', 'opportunity_deleted'
             ],
             required: true,
         },
@@ -27,5 +28,8 @@ const notificationSchema = new mongoose.Schema(
 );
 
 notificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });
+// TTL Index: Auto-delete notifications older than 60 days
+notificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: 5184000 });
 
-module.exports = mongoose.model('Notification', notificationSchema);
+module.exports = notificationSchema;
+

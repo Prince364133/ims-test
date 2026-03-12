@@ -62,7 +62,7 @@ exports.createProject = async (req, res, next) => {
                     relatedItem: { itemId: project._id, itemModel: 'Project' },
                     description: `You were assigned to the project: ${project.name}`,
                     metadata: { projectName: project.name }
-                });
+                }, req.tenantDb);
             }
         }
 
@@ -86,6 +86,8 @@ exports.getProjectById = async (req, res, next) => {
             .populate('ownerId', 'name email photoUrl')
             .populate('clientIds', 'name company email phone')
             .populate('memberIds', 'name email photoUrl role position')
+            .populate('opportunityId', 'title stage value')
+            .populate('accountId', 'companyName industry website')
             .lean();
         if (!project) return res.status(404).json({ error: 'Project not found' });
         res.json({ project });
@@ -118,7 +120,7 @@ exports.updateProject = async (req, res, next) => {
                 relatedItem: { itemId: project._id, itemModel: 'Project' },
                 description: `Project status changed to ${req.body.status}`,
                 metadata: { projectName: project.name, newStatus: req.body.status }
-            });
+            }, req.tenantDb);
         }
 
         await logAction(req.user._id, 'UPDATE_PROJECT', 'project', project._id, {}, req);
@@ -212,5 +214,47 @@ exports.createProjectNote = async (req, res, next) => {
 
         await logAction(req.user._id, 'CREATE_NOTE', 'project', req.params.id, {}, req);
         res.status(201).json({ note });
+    } catch (err) { next(err); }
+};
+
+exports.updateProjectNote = async (req, res, next) => {
+    try {
+        let Note;
+        try { Note = req.tenantDb.model('Note'); } catch (e) { return res.status(400).json({ error: 'Notes feature not supported' }); }
+
+        const note = await Note.findById(req.params.noteId);
+        if (!note) return res.status(404).json({ error: 'Note not found' });
+
+        // Check ownership or admin
+        if (note.createdBy.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+            return res.status(403).json({ error: 'Not authorized to edit this note' });
+        }
+
+        note.content = req.body.content;
+        await note.save();
+        await note.populate('createdBy', 'name email photoUrl role');
+
+        await logAction(req.user._id, 'UPDATE_NOTE', 'project', req.params.id, {}, req);
+        res.json({ note });
+    } catch (err) { next(err); }
+};
+
+exports.deleteProjectNote = async (req, res, next) => {
+    try {
+        let Note;
+        try { Note = req.tenantDb.model('Note'); } catch (e) { return res.status(400).json({ error: 'Notes feature not supported' }); }
+
+        const note = await Note.findById(req.params.noteId);
+        if (!note) return res.status(404).json({ error: 'Note not found' });
+
+        // Check ownership or admin
+        if (note.createdBy.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+            return res.status(403).json({ error: 'Not authorized to delete this note' });
+        }
+
+        await note.deleteOne();
+
+        await logAction(req.user._id, 'DELETE_NOTE', 'project', req.params.id, {}, req);
+        res.json({ message: 'Note deleted successfully' });
     } catch (err) { next(err); }
 };

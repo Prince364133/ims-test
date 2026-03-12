@@ -3,27 +3,11 @@
 const multer = require('multer');
 const { uploadToCloudinary } = require('../config/cloudinary');
 const googleDriveService = require('../services/google-drive.service');
-const Settings = require('../models/Settings');
 const fs = require('fs');
 const path = require('path');
 
 // In-memory storage — we primarily upload to cloud
 const storage = multer.memoryStorage();
-
-// Disk storage for fallback
-const diskStorage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        const uploadDir = path.join(process.cwd(), 'uploads');
-        if (!fs.existsSync(uploadDir)) {
-            fs.mkdirSync(uploadDir, { recursive: true });
-        }
-        cb(null, uploadDir);
-    },
-    filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-        cb(null, uniqueSuffix + '-' + file.originalname);
-    },
-});
 
 const upload = multer({
     storage,
@@ -45,16 +29,26 @@ const upload = multer({
     },
 });
 
+/**
+ * Middleware to handle file uploads to preferred storage mode
+ * Multi-tenant aware: fetches settings from req.tenantDb
+ */
 function handleUpload(folder = 'general') {
     return async (req, res, next) => {
         if (!req.file) return next();
 
+        // Ensure tenantDb is present
+        if (!req.tenantDb) {
+            console.error('[Upload Middleware] tenantDb not found. Check if tenant-db middleware is correctly applied.');
+            return res.status(500).json({ error: 'Tenant context missing for upload' });
+        }
+
         try {
+            const Settings = req.tenantDb.model('Settings');
             const settings = await Settings.findOne({}).lean();
-            const preferredMode = settings?.storageMode || 'google_drive'; // Default to Google Drive as requested
+            const preferredMode = settings?.storageMode || 'google_drive';
 
             let result = null;
-            let errorOccurred = false;
 
             // Attempt Preferred Storage
             if (preferredMode === 'google_drive') {
@@ -62,15 +56,15 @@ function handleUpload(folder = 'general') {
                     const driveResult = await googleDriveService.uploadFile(req.file.buffer, {
                         name: req.file.originalname,
                         mimeType: req.file.mimetype,
-                    });
+                    }, settings);
+
                     result = {
                         fileUrl: driveResult.webViewLink || driveResult.webContentLink,
                         fileId: driveResult.id,
                         storageType: 'google_drive'
                     };
                 } catch (err) {
-                    console.warn('Google Drive upload failed, trying fallback:', err.message);
-                    errorOccurred = true;
+                    console.warn('[Upload Middleware] Google Drive upload failed, falling back:', err.message);
                 }
             } else if (preferredMode === 'cloudinary') {
                 try {
@@ -89,12 +83,11 @@ function handleUpload(folder = 'general') {
                         storageType: 'cloudinary'
                     };
                 } catch (err) {
-                    console.warn('Cloudinary upload failed, trying fallback:', err.message);
-                    errorOccurred = true;
+                    console.warn('[Upload Middleware] Cloudinary upload failed, falling back:', err.message);
                 }
             }
 
-            // Fallback to Local Storage if preferred failed or not configured
+            // Fallback to Local Storage if preferred failed
             if (!result) {
                 const uploadDir = path.join(process.cwd(), 'uploads');
                 if (!fs.existsSync(uploadDir)) {
@@ -123,7 +116,7 @@ function handleUpload(folder = 'general') {
             req.storageResult = result;
             next();
         } catch (err) {
-            console.error('Upload middleware error:', err);
+            console.error('[Upload Middleware] Fatal error:', err);
             next(err);
         }
     };

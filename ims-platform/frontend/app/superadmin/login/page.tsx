@@ -78,7 +78,7 @@ export default function SuperAdminLoginPage() {
                                     type="email"
                                     value={email}
                                     onChange={e => setEmail(e.target.value)}
-                                    placeholder="admin@instaura.com"
+                                    placeholder="admin@yourdomain.com"
                                     className="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-12 pr-4 py-4 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500/50 text-sm transition-all font-medium"
                                     autoFocus
                                 />
@@ -120,7 +120,7 @@ export default function SuperAdminLoginPage() {
 
                     <div className="mt-10 pt-6 border-t border-slate-100 text-center">
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                            Powered by Instaura IMS Engine v2.0
+                            Platform Admin Console
                         </p>
                     </div>
                 </div>

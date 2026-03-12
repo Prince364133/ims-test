@@ -1,11 +1,16 @@
 'use strict';
 
 const mongoose = require('mongoose');
+const { encrypt, decrypt } = require('../utils/crypto');
 
 const companyConfigSchema = new mongoose.Schema(
     {
+        // Onboarding Setup Details
+        companyType: { type: String, default: 'General' },
+        teamSize: { type: String, default: '' },
+
         // Branding
-        companyName: { type: String, default: 'Internal Management System' },
+        companyName: { type: String, default: '' },
         companyLogo: { type: String, default: '' },
         emailLogo: { type: String, default: '' },
         tagline: { type: String, default: 'Precision in Management' },
@@ -59,8 +64,58 @@ const companyConfigSchema = new mongoose.Schema(
             linkedin: { type: String, default: '' },
             instagram: { type: String, default: '' },
         },
+
+        // Analytics Settings
+        plausibleApiKey: { type: String, default: '' },
+        plausibleSiteId: { type: String, default: '' },
+
+        // Tenant Payment Integration Settings
+        tenantPaymentConfig: {
+            activeProvider: { type: String, enum: ['razorpay', 'stripe', 'cashfree', 'manual'], default: 'manual' },
+            razorpay: {
+                keyId: { type: String, set: encrypt, get: decrypt, default: '' },
+                keySecret: { type: String, set: encrypt, get: decrypt, default: '' },
+                webhookSecret: { type: String, set: encrypt, get: decrypt, default: '' },
+            },
+            stripe: {
+                publicKey: { type: String, set: encrypt, get: decrypt, default: '' },
+                secretKey: { type: String, set: encrypt, get: decrypt, default: '' },
+                webhookSecret: { type: String, set: encrypt, get: decrypt, default: '' },
+            },
+            reminderSettings: {
+                enabled: { type: Boolean, default: false },
+                schedule: { type: [Number], default: [3, 1, -7] } // 3 days before, 1 day before, 7 days after
+            }
+        },
+
+        // Enabled Apps/Modules
+        enabledApps: {
+            type: [String],
+            default: ['crm', 'projects', 'hr', 'finance', 'assets', 'insights', 'tools']
+        },
+        enabledModules: {
+            type: [String],
+            default: [
+                'leads', 'contacts', 'accounts', 'clients', // CRM
+                'projects', 'tasks', // Projects
+                'employees', 'attendance', // HR
+                'invoices', 'finance-overview', // Finance
+                'assets', // Assets
+                'analytics', 'reports', // Insights
+                'chat', 'calendar', 'ai-assistant' // Tools
+            ]
+        },
+        // Attendance Settings
+        standardStartTime: { type: String, default: '09:00' }, // HH:MM
+        standardEndTime: { type: String, default: '18:00' },   // HH:MM
+        gracePeriod: { type: Number, default: 15 }, // in minutes
     },
-    { timestamps: true }
+    {
+        timestamps: true,
+        toJSON: { getters: true },
+        toObject: { getters: true }
+    }
 );
 
-module.exports = mongoose.model('CompanyConfig', companyConfigSchema);
+module.exports = companyConfigSchema;
+

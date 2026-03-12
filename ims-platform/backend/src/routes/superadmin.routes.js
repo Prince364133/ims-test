@@ -46,6 +46,7 @@ router.get('/companies/:id', companyCtrl.getOne);
 router.put('/companies/:id/suspend', companyCtrl.suspend);
 router.put('/companies/:id/unsuspend', companyCtrl.unsuspend);
 router.delete('/companies/:id', companyCtrl.deleteCompany);
+router.post('/companies/bulk-delete', companyCtrl.bulkDelete);
 router.post('/companies/:id/reset-password', companyCtrl.resetAdminPassword);
 
 // Users
@@ -70,6 +71,7 @@ router.get('/coupons/validate/:code', couponCtrl.validate);
 
 // Subscriptions
 router.get('/subscriptions', subscriptionCtrl.list);
+router.get('/subscriptions/company/:id', subscriptionCtrl.getHistoryByCompany);
 router.put('/subscriptions/:id/cancel', subscriptionCtrl.cancel);
 router.put('/subscriptions/:id/renew', subscriptionCtrl.forceRenew);
 router.post('/subscriptions/:id/refund', subscriptionCtrl.refund);
@@ -83,6 +85,7 @@ router.post('/payments/test', paymentCtrl.testConnection);
 router.get('/settings', settingsCtrl.get);
 router.put('/settings', settingsCtrl.update);
 router.post('/settings/toggle-maintenance', settingsCtrl.toggleMaintenance);
+router.post('/settings/test-db', settingsCtrl.testDbConnection);
 
 // Feature Flags
 router.get('/feature-flags', featureFlagCtrl.list);

@@ -13,6 +13,7 @@ import {
 } from 'recharts';
 import { useSettings } from '../../lib/settings-context';
 import Link from 'next/link';
+import EmployeeDashboard from '../../components/dashboard/EmployeeDashboard';
 
 interface DashboardStats {
     employees: { total: number; active: number };
@@ -66,6 +67,12 @@ export default function DashboardPage() {
     const [chartData, setChartData] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+
+    // Non-admins see their own personal dashboard
+    const isAdmin = user?.role === 'admin' || user?.roles?.includes('admin');
+    if (!isAdmin) {
+        return <EmployeeDashboard userName={user?.name} />;
+    }
 
     const unconfiguredServices = [
         { label: 'Email Automation', key: 'email', isConfigured: settings?.lastEmailTestStatus === 'success' },
@@ -146,7 +153,7 @@ export default function DashboardPage() {
                                 </p>
                             </div>
                         </div>
-                        <Link href="/dashboard/settings" className="btn-primary whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 shadow-indigo-200">
+                        <Link href="/dashboard/settings/global-configs" className="btn-primary whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 shadow-indigo-200">
                             Configure Now
                         </Link>
                     </div>

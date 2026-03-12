@@ -19,12 +19,15 @@ const projectSchema = new mongoose.Schema(
         deadline: { type: Date },
         startDate: { type: Date, default: Date.now },
         progress: { type: Number, default: 0, min: 0, max: 100 },
+        budget: { type: Number, default: 0, min: 0 },
         tags: [{ type: String, trim: true }],
 
         // ── Relations ──────────────────────────────────────────────────────────────
         ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
         clientIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Client' }],
         memberIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+        opportunityId: { type: mongoose.Schema.Types.ObjectId, ref: 'Opportunity', default: null },
+        accountId: { type: mongoose.Schema.Types.ObjectId, ref: 'Account', default: null },
 
         // ── Files ──────────────────────────────────────────────────────────────────
         attachmentUrls: [{ type: String }],
@@ -39,6 +42,7 @@ projectSchema.index({ ownerId: 1, deletedAt: 1 });
 projectSchema.index({ status: 1 });
 projectSchema.index({ clientIds: 1 });
 projectSchema.index({ memberIds: 1 });
+projectSchema.index({ status: 1, deadline: 1 });
 projectSchema.index({ name: 'text', description: 'text' });
 
 projectSchema.pre(/^find/, function (next) {
@@ -46,4 +50,5 @@ projectSchema.pre(/^find/, function (next) {
     next();
 });
 
-module.exports = mongoose.model('Project', projectSchema);
+module.exports = projectSchema;
+

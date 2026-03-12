@@ -26,7 +26,7 @@ async function main() {
     await mongoose.connect(MONGO_URI);
     console.log('✅ Connected to MongoDB (Cluster0)');
 
-    const email = process.env.SA_EMAIL || 'superadmin@instaura.live';
+    const email = process.env.SA_EMAIL || 'superadmin@platform.com';
     const password = process.env.SA_PASSWORD || 'SuperAdmin@2025!';
     const name = process.env.SA_NAME || 'Platform Owner';
 

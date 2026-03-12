@@ -23,8 +23,6 @@ const chatSchema = new mongoose.Schema(
 chatSchema.index({ members: 1 });
 chatSchema.index({ lastActivity: -1 });
 
-const Chat = mongoose.model('Chat', chatSchema);
-
 // ── Message ───────────────────────────────────────────────────────────────────
 const messageSchema = new mongoose.Schema(
     {
@@ -57,6 +55,4 @@ const messageSchema = new mongoose.Schema(
 
 messageSchema.index({ chatId: 1, createdAt: -1 });
 
-const Message = mongoose.model('Message', messageSchema);
-
-module.exports = { Chat, Message };
+module.exports = { Chat: chatSchema, Message: messageSchema };

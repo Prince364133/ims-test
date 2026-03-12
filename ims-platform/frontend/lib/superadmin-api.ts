@@ -2,7 +2,7 @@ import axios from 'axios';
 
 const saApi = axios.create({
     baseURL: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/superadmin`,
-    timeout: 15000,
+    timeout: 30000,
 });
 
 saApi.interceptors.request.use((config) => {

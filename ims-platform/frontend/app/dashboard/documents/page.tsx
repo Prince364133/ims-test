@@ -6,7 +6,7 @@ import {
     FileText, Upload, Search, Loader2, Plus, Download, Trash2,
     File, FolderOpen, Image, Video, X, ExternalLink, Eye,
     Tags, Mail, LayoutTemplate, Link2, Users, CheckCircle,
-    AlertCircle, FileIcon, ImageIcon, ChevronDown, Bot
+    AlertCircle, FileIcon, ImageIcon, ChevronDown, Bot, ShieldAlert
 } from 'lucide-react';
 import clsx from 'clsx';
 import Link from 'next/link';
@@ -32,6 +32,10 @@ const CATEGORIES = [
     { key: 'contract', label: 'Contracts' },
     { key: 'offer_letter', label: 'Offer Letters' },
     { key: 'payslip', label: 'Payslips' },
+    { key: 'finance', label: 'Financial' },
+    { key: 'receipts', label: 'Receipts' },
+    { key: 'invoices', label: 'Invoices' },
+    { key: 'bills', label: 'Bills' },
     { key: 'policy', label: 'Policies' },
     { key: 'report', label: 'Reports' },
     { key: 'other', label: 'Other' },
@@ -41,6 +45,10 @@ const TYPE_COLORS: Record<string, string> = {
     contract: 'bg-blue-50 text-blue-700 border-blue-100',
     offer_letter: 'bg-purple-50 text-purple-700 border-purple-100',
     payslip: 'bg-green-50 text-green-700 border-green-100',
+    finance: 'bg-indigo-50 text-indigo-700 border-indigo-100',
+    receipts: 'bg-emerald-50 text-emerald-700 border-emerald-100',
+    invoices: 'bg-violet-50 text-violet-700 border-violet-100',
+    bills: 'bg-orange-50 text-orange-700 border-orange-100',
     policy: 'bg-amber-50 text-amber-700 border-amber-100',
     report: 'bg-rose-50 text-rose-700 border-rose-100',
     other: 'bg-gray-50 text-gray-600 border-gray-100',
@@ -144,6 +152,8 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
     const [userSearch, setUserSearch] = useState('');
     const [loadingUsers, setLoadingUsers] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [tagsInput, setTagsInput] = useState('');
+    const [isConfidential, setIsConfidential] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
 
     const [settingsLoading, setSettingsLoading] = useState(true);
@@ -217,7 +227,12 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
                 const form = new FormData();
                 form.append('file', items[i].file);
                 form.append('name', items[i].file.name);
-                form.append('type', docType);
+                form.append('folder', docType);
+                form.append('isConfidential', isConfidential.toString());
+                if (tagsInput) {
+                    const tags = tagsInput.split(',').map(t => t.trim()).filter(Boolean);
+                    form.append('tags', JSON.stringify(tags));
+                }
                 form.append('sendEmail', sendEmail.toString());
                 if (taggedUsers.length > 0) form.append('taggedUsers', JSON.stringify(taggedUsers.map(u => u._id)));
 
@@ -246,7 +261,9 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
             await api.post('/api/files/link', {
                 name: linkName,
                 fileUrl: linkUrl,
-                type: linkType,
+                folder: linkType,
+                isConfidential,
+                tags: tagsInput.split(',').map(t => t.trim()).filter(Boolean),
                 sendEmail,
                 taggedUsers: taggedUsers.map(u => u._id),
             });
@@ -293,7 +310,7 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
                                 For security and centralized storage, all file uploads must go directly to Google Drive.
                                 Please configure Google Drive in the system settings first.
                             </p>
-                            <Link href="/dashboard/settings" onClick={onClose} className="btn-primary">
+                            <Link href="/dashboard/settings/global-configs" onClick={onClose} className="btn-primary">
                                 Configure Google Drive
                             </Link>
                         </div>
@@ -361,13 +378,45 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
                                     )}
 
                                     {/* Type selector */}
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="label">Category</label>
+                                            <select value={docType} onChange={e => setDocType(e.target.value)} className="select">
+                                                {CATEGORIES.filter(c => c.key !== 'all').map(t => (
+                                                    <option key={t.key} value={t.key}>{t.label}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="label">Confidentiality</label>
+                                            <div className="flex items-center gap-3 h-[42px] px-3 bg-gray-50 border border-gray-200 rounded-xl">
+                                                <input
+                                                    type="checkbox"
+                                                    id="isConfidential"
+                                                    checked={isConfidential}
+                                                    onChange={e => setIsConfidential(e.target.checked)}
+                                                    className="w-4 h-4 text-indigo-600 rounded border-gray-300"
+                                                />
+                                                <label htmlFor="isConfidential" className="text-sm font-medium text-gray-700 cursor-pointer flex items-center gap-2">
+                                                    <ShieldAlert className={clsx("w-4 h-4", isConfidential ? "text-amber-500" : "text-gray-400")} />
+                                                    Confidential
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Tags input */}
                                     <div>
-                                        <label className="label">Document Category</label>
-                                        <select value={docType} onChange={e => setDocType(e.target.value)} className="select">
-                                            {['contract', 'offer_letter', 'payslip', 'policy', 'report', 'other'].map(t => (
-                                                <option key={t} value={t}>{t.replace('_', ' ').replace(/^\w/, c => c.toUpperCase())}</option>
-                                            ))}
-                                        </select>
+                                        <label className="label">Tags (comma separated)</label>
+                                        <div className="relative">
+                                            <Tags className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                            <input
+                                                value={tagsInput}
+                                                onChange={e => setTagsInput(e.target.value)}
+                                                placeholder="e.g. invoice, tax-2024, urgent"
+                                                className="input pl-10"
+                                            />
+                                        </div>
                                     </div>
                                 </div>
                             ) : (
@@ -386,13 +435,43 @@ function UploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (
                                         <label className="label">File URL *</label>
                                         <input value={linkUrl} onChange={e => setLinkUrl(e.target.value)} className="input" placeholder="https://drive.google.com/..." type="url" required />
                                     </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="label">Category</label>
+                                            <select value={linkType} onChange={e => setLinkType(e.target.value)} className="select">
+                                                {CATEGORIES.filter(c => c.key !== 'all').map(t => (
+                                                    <option key={t.key} value={t.key}>{t.label}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="label">Confidentiality</label>
+                                            <div className="flex items-center gap-3 h-[42px] px-3 bg-gray-50 border border-gray-200 rounded-xl">
+                                                <input
+                                                    type="checkbox"
+                                                    id="isConfidentialLink"
+                                                    checked={isConfidential}
+                                                    onChange={e => setIsConfidential(e.target.checked)}
+                                                    className="w-4 h-4 text-indigo-600 rounded border-gray-300"
+                                                />
+                                                <label htmlFor="isConfidentialLink" className="text-sm font-medium text-gray-700 cursor-pointer flex items-center gap-2">
+                                                    <ShieldAlert className={clsx("w-4 h-4", isConfidential ? "text-amber-500" : "text-gray-400")} />
+                                                    Confidential
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
                                     <div>
-                                        <label className="label">Category</label>
-                                        <select value={linkType} onChange={e => setLinkType(e.target.value)} className="select">
-                                            {['contract', 'offer_letter', 'payslip', 'policy', 'report', 'other'].map(t => (
-                                                <option key={t} value={t}>{t.replace('_', ' ').replace(/^\w/, c => c.toUpperCase())}</option>
-                                            ))}
-                                        </select>
+                                        <label className="label">Tags (comma separated)</label>
+                                        <div className="relative">
+                                            <Tags className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                            <input
+                                                value={tagsInput}
+                                                onChange={e => setTagsInput(e.target.value)}
+                                                placeholder="e.g. drive, quarterly-report"
+                                                className="input pl-10"
+                                            />
+                                        </div>
                                     </div>
                                 </form>
                             )}
@@ -556,8 +635,8 @@ export default function DocumentsPage() {
         } catch { toast.error('Failed to delete'); }
     }
 
-    const filtered = docs.filter(d => activeCategory === 'all' || d.type === activeCategory);
-    const isAdminHr = user?.role === 'admin' || user?.role === 'hr';
+    const filtered = docs.filter(d => activeCategory === 'all' || (d as any).folder === activeCategory);
+    const isAdminHrFinance = user?.roles?.some((r: string) => ['admin', 'hr', 'finance'].includes(r)) || ['admin', 'hr', 'finance'].includes(user?.role || '');
 
     return (
         <div className="min-h-full">
@@ -595,9 +674,9 @@ export default function DocumentsPage() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
                     {[
                         { label: 'Total Documents', value: docs.length, color: 'text-indigo-600', bg: 'bg-indigo-50' },
-                        { label: 'Contracts', value: docs.filter(d => d.type === 'contract').length, color: 'text-blue-600', bg: 'bg-blue-50' },
-                        { label: 'Policies', value: docs.filter(d => d.type === 'policy').length, color: 'text-amber-600', bg: 'bg-amber-50' },
-                        { label: 'Reports', value: docs.filter(d => d.type === 'report').length, color: 'text-rose-600', bg: 'bg-rose-50' },
+                        { label: 'Contracts', value: docs.filter(d => (d as any).folder === 'contract').length, color: 'text-blue-600', bg: 'bg-blue-50' },
+                        { label: 'Financial', value: docs.filter(d => ['finance', 'receipts', 'invoices', 'bills'].includes((d as any).folder)).length, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+                        { label: 'Reports', value: docs.filter(d => (d as any).folder === 'report').length, color: 'text-rose-600', bg: 'bg-rose-50' },
                     ].map(s => (
                         <div key={s.label} className={clsx('rounded-xl p-4 flex items-center gap-3', s.bg)}>
                             <div>
@@ -628,7 +707,7 @@ export default function DocumentsPage() {
                             {cat.label}
                             {cat.key !== 'all' && (
                                 <span className="ml-1.5 opacity-60 text-[10px]">
-                                    ({docs.filter(d => d.type === cat.key).length})
+                                    ({docs.filter(d => (d as any).folder === cat.key).length})
                                 </span>
                             )}
                         </button>
@@ -680,8 +759,13 @@ export default function DocumentsPage() {
                                         <p className="font-semibold text-gray-900 truncate leading-snug">{doc.title || doc.name}</p>
                                         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                                             <span className={clsx('text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border', typeBadge)}>
-                                                {(doc.type || 'other').replace('_', ' ')}
+                                                {((doc as any).folder || 'other').replace('_', ' ')}
                                             </span>
+                                            {(doc as any).isConfidential && (
+                                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border bg-red-50 text-red-600 border-red-100 flex items-center gap-1">
+                                                    <ShieldAlert className="w-2.5 h-2.5" /> Confidential
+                                                </span>
+                                            )}
                                             <span className="text-xs text-gray-400">
                                                 {new Date(doc.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                                             </span>
@@ -689,12 +773,21 @@ export default function DocumentsPage() {
                                     </div>
                                 </div>
 
+                                {/* Tags */}
+                                {((doc as any).tags && (doc as any).tags.length > 0) && (
+                                    <div className="flex flex-wrap gap-1 mt-3">
+                                        {(doc as any).tags.map((tag: string, i: number) => (
+                                            <span key={i} className="px-2 py-0.5 bg-gray-100 text-gray-600 text-[10px] rounded-md font-medium">#{tag}</span>
+                                        ))}
+                                    </div>
+                                )}
+
                                 {/* Tagged users */}
                                 {doc.taggedUsers && doc.taggedUsers.length > 0 && (
-                                    <div className="flex items-center gap-1.5 mt-3 px-3 py-2 bg-indigo-50 rounded-lg">
-                                        <Tags className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
-                                        <p className="text-xs text-indigo-600 font-medium truncate">
-                                            Tagged: {doc.taggedUsers.map((u: any) => u.name || u).join(', ')}
+                                    <div className="flex items-center gap-1.5 mt-2 px-3 py-1.5 bg-indigo-50/50 rounded-lg">
+                                        <Users className="w-3 h-3 text-indigo-400 flex-shrink-0" />
+                                        <p className="text-[10px] text-indigo-600 font-medium truncate">
+                                            {doc.taggedUsers.map((u: any) => u.name || u).join(', ')}
                                         </p>
                                     </div>
                                 )}
@@ -720,7 +813,7 @@ export default function DocumentsPage() {
                                     >
                                         <Bot className="w-4 h-4" />
                                     </button>
-                                    {isAdminHr && (
+                                    {isAdminHrFinance && (
                                         <button onClick={() => setDeleteDoc(doc)} className="ml-auto p-2 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-100" title="Delete">
                                             <Trash2 className="w-4 h-4" />
                                         </button>

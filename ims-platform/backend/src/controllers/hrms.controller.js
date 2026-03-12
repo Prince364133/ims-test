@@ -11,6 +11,13 @@ const { format, startOfMonth, endOfMonth } = require('../utils/dateHelpers');
 
 exports.getDashboard = async (req, res, next) => {
     try {
+        const User = req.tenantDb.model('User');
+        const Project = req.tenantDb.model('Project');
+        const Task = req.tenantDb.model('Task');
+        const Attendance = req.tenantDb.model('Attendance');
+        const Salary = req.tenantDb.model('Salary');
+        const Client = req.tenantDb.model('Client');
+
         const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
         const thisMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
 
@@ -61,6 +68,7 @@ exports.getDashboard = async (req, res, next) => {
 
 exports.getAttendanceReport = async (req, res, next) => {
     try {
+        const Attendance = req.tenantDb.model('Attendance');
         const { month } = req.query;
         if (!month) return res.status(400).json({ error: 'month param required (YYYY-MM)' });
 
@@ -81,6 +89,7 @@ exports.getAttendanceReport = async (req, res, next) => {
 
 exports.getSalaryReport = async (req, res, next) => {
     try {
+        const Salary = req.tenantDb.model('Salary');
         const { month } = req.query;
         if (!month) return res.status(400).json({ error: 'month param required (YYYY-MM)' });
 
@@ -97,26 +106,49 @@ exports.getSalaryReport = async (req, res, next) => {
 
 exports.getWeeklyTrends = async (req, res, next) => {
     try {
+        const Project = req.tenantDb.model('Project');
+        const Task = req.tenantDb.model('Task');
+
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+        sevenDaysAgo.setHours(0, 0, 0, 0);
+
+        const [projectResults, taskResults] = await Promise.all([
+            Project.aggregate([
+                { $match: { updatedAt: { $gte: sevenDaysAgo } } },
+                {
+                    $group: {
+                        _id: { $dateToString: { format: "%Y-%m-%d", date: "$updatedAt" } },
+                        count: { $sum: 1 }
+                    }
+                }
+            ]),
+            Task.aggregate([
+                { $match: { updatedAt: { $gte: sevenDaysAgo } } },
+                {
+                    $group: {
+                        _id: { $dateToString: { format: "%Y-%m-%d", date: "$updatedAt" } },
+                        count: { $sum: 1 }
+                    }
+                }
+            ])
+        ]);
+
+        const projectMap = Object.fromEntries(projectResults.map(r => [r._id, r.count]));
+        const taskMap = Object.fromEntries(taskResults.map(r => [r._id, r.count]));
+
         const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
         const chartData = [];
 
         for (let i = 6; i >= 0; i--) {
             const date = new Date();
             date.setDate(date.getDate() - i);
-            date.setHours(0, 0, 0, 0);
-
-            const nextDate = new Date(date);
-            nextDate.setDate(nextDate.getDate() + 1);
-
-            const [projects, tasks] = await Promise.all([
-                Project.countDocuments({ updatedAt: { $gte: date, $lt: nextDate } }),
-                Task.countDocuments({ updatedAt: { $gte: date, $lt: nextDate } })
-            ]);
+            const dateStr = date.toISOString().split('T')[0];
 
             chartData.push({
                 name: days[date.getDay()],
-                projects,
-                tasks
+                projects: projectMap[dateStr] || 0,
+                tasks: taskMap[dateStr] || 0
             });
         }
 
@@ -126,6 +158,13 @@ exports.getWeeklyTrends = async (req, res, next) => {
 
 exports.getCEOInsights = async (req, res, next) => {
     try {
+        const Invoice = req.tenantDb.model('Invoice');
+        const Expense = req.tenantDb.model('Expense');
+        const Salary = req.tenantDb.model('Salary');
+        const Task = req.tenantDb.model('Task');
+        const User = req.tenantDb.model('User');
+        const Review = req.tenantDb.model('Review');
+
         const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
         // 1. Optimized Financial Trajectory (Bulk queries instead of loop)

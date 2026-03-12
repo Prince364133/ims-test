@@ -28,7 +28,14 @@ exports.getUsers = async (req, res, next) => {
 exports.getUserById = async (req, res, next) => {
     try {
         const User = req.tenantDb.model('User');
-        const user = await User.findById(req.params.id).lean();
+        let query = User.findById(req.params.id);
+        
+        // If requester is admin, include sensitive fields
+        if (req.user.role === 'admin') {
+            query = query.select('+apiKey +apiKeyEnabled +mfaSecret +bankAccount');
+        }
+        
+        const user = await query.lean();
         if (!user) return res.status(404).json({ error: 'User not found' });
         res.json({ user });
     } catch (err) { next(err); }
@@ -84,5 +91,49 @@ exports.updatePhoto = async (req, res, next) => {
             { new: true }
         ).lean();
         res.json({ user, photoUrl: req.cloudinaryResult.secure_url });
+    } catch (err) { next(err); }
+};
+
+exports.getProfileStats = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const Task = req.tenantDb.model('Task');
+        const Project = req.tenantDb.model('Project');
+        const mongoose = require('mongoose');
+        const userId = new mongoose.Types.ObjectId(String(id));
+
+        const [allTasks, projects] = await Promise.all([
+            Task.find({ assigneeId: userId, deletedAt: null })
+                .select('title status dueDate completedOnTime completedAt projectId priority')
+                .populate('projectId', 'name').lean(),
+            Project.find({
+                $or: [{ ownerId: userId }, { memberIds: userId }],
+                deletedAt: null,
+            }).select('name status progress deadline startDate ownerId priority').lean(),
+        ]);
+
+        const taskStats = {
+            total: allTasks.length,
+            completed: allTasks.filter(t => t.status === 'done').length,
+            completedOnTime: allTasks.filter(t => t.completedOnTime === true).length,
+            completedLate: allTasks.filter(t => t.status === 'done' && t.completedOnTime === false).length,
+            pending: allTasks.filter(t => t.status !== 'done').length,
+            overdue: allTasks.filter(t =>
+                t.status !== 'done' && t.dueDate && new Date(t.dueDate) < new Date()
+            ).length,
+        };
+
+        const projectsWithRole = projects.map(p => ({
+            _id: p._id,
+            name: p.name,
+            status: p.status,
+            progress: p.progress,
+            deadline: p.deadline,
+            startDate: p.startDate,
+            priority: p.priority,
+            role: p.ownerId?.toString() === id ? 'owner' : 'member',
+        }));
+
+        res.json({ taskStats, projects: projectsWithRole });
     } catch (err) { next(err); }
 };

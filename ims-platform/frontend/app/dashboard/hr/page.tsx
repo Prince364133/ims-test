@@ -42,7 +42,7 @@ function numberToWords(num) {
 }
 
 function PayslipModal({ salary, onClose }: { salary: any; onClose: () => void }) {
-    const { company } = useSettings();
+    const { company, platform } = useSettings();
     const brandColor = company?.brandColor || '#cf1d29';
 
     const handlePrint = () => {
@@ -108,7 +108,7 @@ function PayslipModal({ salary, onClose }: { salary: any; onClose: () => void })
 
             const empName = salary.employeeId?.name || 'Employee';
             const monthStr = format(new Date(salary.month), 'MMMM yyyy');
-            const companyName = company?.companyName || 'Internal Management System';
+            const companyName = company?.companyName || platform?.platformName || 'Management System';
 
             const doc = new Document({
                 sections: [{
@@ -224,7 +224,7 @@ function PayslipModal({ salary, onClose }: { salary: any; onClose: () => void })
                             {company?.companyLogo ? (
                                 <img src={company.companyLogo} alt={company.companyName} className="h-14 w-auto mb-3" />
                             ) : (
-                                <h1 className="text-3xl font-black tracking-tighter mb-1" style={{ color: brandColor }}>{company?.companyName || 'Internal IMS'}</h1>
+                                <h1 className="text-3xl font-black tracking-tighter mb-1" style={{ color: brandColor }}>{company?.companyName || platform?.platformName || 'Management System'}</h1>
                             )}
                             <p className="text-xs text-gray-500 font-bold uppercase tracking-widest">{company?.tagline || 'Precision in Management'}</p>
                         </div>
@@ -488,6 +488,33 @@ export default function HRPage() {
         } catch { toast.error('Failed to update'); }
     }
 
+    async function handleInitiatePayout(id: string) {
+        const loadingToast = toast.loading('Initiating automated payout...');
+        try {
+            const { data } = await api.post(`/api/finance/payouts/salary/${id}`);
+            toast.dismiss(loadingToast);
+            toast.success(data.message || 'Payout initiated successfully!');
+            setSalaries(prev => prev.map(s => s._id === id ? { ...s, status: 'paid' } : s));
+        } catch (err: any) {
+            toast.dismiss(loadingToast);
+            toast.error(err?.response?.data?.error || 'Payout failed');
+        }
+    }
+
+    async function handleVerifyBank(userId: string) {
+        const loadingToast = toast.loading('Initiating bank account verification (Penny Drop)...');
+        try {
+            const { data } = await api.post('/api/finance/verify-bank', { userId });
+            toast.dismiss(loadingToast);
+            toast.success('Verification initiated. Status will update shortly.');
+            // Reload salaries to see pending status
+            loadSalaries();
+        } catch (err: any) {
+            toast.dismiss(loadingToast);
+            toast.error(err?.response?.data?.error || 'Verification failed');
+        }
+    }
+
     async function handleReviewLeave(id: string, status: 'approved' | 'rejected') {
         try {
             await api.put(`/api/leaves/${id}/review`, { status });
@@ -512,8 +539,8 @@ export default function HRPage() {
 
             <div className="page-header flex items-center justify-between">
                 <div>
-                    <h1 className="page-title">HR & Salary</h1>
-                    <p className="page-subtitle">Manage payroll and HR operations</p>
+                    <h1 className="page-title">HR Operations</h1>
+                    <p className="page-subtitle">Manage leave approvals and process payroll records</p>
                 </div>
                 {(user?.role === 'admin' || user?.role === 'hr') && (
                     <button onClick={() => setShowGenerate(true)} className="btn-primary"><DollarSign className="w-4 h-4" />Generate Salary</button>
@@ -578,7 +605,19 @@ export default function HRPage() {
                                                 <tr key={s._id}>
                                                     <td>
                                                         <p className="font-medium text-gray-900">{s.employeeId?.name}</p>
-                                                        <p className="text-xs text-gray-400">{s.employeeId?.department}</p>
+                                                        <div className="flex items-center gap-1.5 mt-0.5">
+                                                            <p className="text-xs text-gray-400">{s.employeeId?.department}</p>
+                                                            {s.employeeId?.bankDetails && (
+                                                                <span className={clsx(
+                                                                    'text-[10px] px-1.5 py-0.5 rounded-full border',
+                                                                    s.employeeId.bankDetails.verificationStatus === 'verified' ? 'text-emerald-600 bg-emerald-50 border-emerald-100' :
+                                                                        s.employeeId.bankDetails.verificationStatus === 'pending' ? 'text-amber-600 bg-amber-50 border-amber-100' :
+                                                                            'text-gray-400 bg-gray-50 border-gray-100'
+                                                                )}>
+                                                                    {s.employeeId.bankDetails.verificationStatus || 'unverified'}
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                     <td className="text-gray-700">₹{s.baseSalary?.toLocaleString()}</td>
                                                     <td className="text-red-500">-₹{s.deductions?.toLocaleString() || 0}</td>
@@ -587,20 +626,12 @@ export default function HRPage() {
                                                     <td><span className={clsx('badge gap-1', cfg.cls)}><Icon className="w-3 h-3" />{s.status}</span></td>
                                                     {(user?.role === 'admin' || user?.role === 'hr') && (
                                                         <td>
-                                                            <div className="flex items-center gap-2">
+                                                            <div className="flex flex-wrap items-center gap-3">
                                                                 <button onClick={() => setPayslipSalary(s)} className="text-xs text-indigo-600 hover:underline font-medium flex items-center gap-1">
                                                                     <FileText className="w-3.5 h-3.5" />Payslip
                                                                 </button>
                                                                 {s.status === 'pending' && (
                                                                     <button onClick={() => setReviewSalary(s)} className="text-xs text-blue-600 hover:underline font-medium">Review</button>
-                                                                )}
-                                                                {(s.status === 'approved' || s.status === 'hr_approved') && user?.role === 'admin' && (
-                                                                    <button onClick={() => handleMarkPaid(s._id)} className="text-xs text-emerald-600 hover:underline font-medium flex items-center gap-1">
-                                                                        Mark Paid <Mail className="w-3 h-3" />
-                                                                    </button>
-                                                                )}
-                                                                {(s.status === 'approved' || s.status === 'hr_approved') && user?.role !== 'admin' && (
-                                                                    <span className="text-xs text-gray-500 italic">Awaiting Admin</span>
                                                                 )}
                                                                 {s.status === 'paid' && <span className="text-xs text-gray-400">Paid ✓</span>}
                                                             </div>

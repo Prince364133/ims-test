@@ -4,17 +4,28 @@ import { useEffect, useState } from 'react';
 import { Plus, Trash2, Power, Tag } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import saApi from '../../../lib/superadmin-api';
+import { useModal } from '../../../lib/modal-context';
 
 export default function CouponsPage() {
+    const modal = useModal();
     const [coupons, setCoupons] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [showCreate, setShowCreate] = useState(false);
+    const [platformCurrency, setPlatformCurrency] = useState('USD');
     const [form, setForm] = useState({ couponCode: '', discountType: 'percentage', discountValue: 10, maxUses: '', expiresAt: '', description: '' });
 
     const load = async () => {
         setLoading(true);
-        const { data } = await saApi.get('/coupons');
-        setCoupons(data.coupons);
+        const { data: cData } = await saApi.get('/coupons');
+        setCoupons(cData.coupons);
+
+        try {
+            const { data: sData } = await saApi.get('/settings');
+            if (sData.settings?.currency) setPlatformCurrency(sData.settings.currency);
+        } catch (e) {
+            console.error('Failed to load settings', e);
+        }
+
         setLoading(false);
     };
 
@@ -32,7 +43,18 @@ export default function CouponsPage() {
     };
 
     const toggle = async (id: string) => { await saApi.put(`/coupons/${id}/toggle`); load(); };
-    const del = async (id: string) => { if (!confirm('Delete coupon?')) return; await saApi.delete(`/coupons/${id}`); toast.success('Deleted'); load(); };
+    const del = async (id: string) => {
+        const ok = await modal.confirm({
+            title: 'Delete Coupon?',
+            message: 'Are you sure you want to delete this coupon? Existing subscribers using this coupon will not be affected, but new redemptions will be blocked.',
+            confirmText: 'Delete Coupon',
+            variant: 'danger'
+        });
+        if (!ok) return;
+        await saApi.delete(`/coupons/${id}`);
+        toast.success('Deleted');
+        load();
+    };
 
     return (
         <div className="space-y-5">
@@ -61,14 +83,14 @@ export default function CouponsPage() {
                         <div className="grid grid-cols-2 gap-x-6 gap-y-4">
                             <div className="col-span-2">
                                 <label className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Redemption Code</label>
-                                <input type="text" value={form.couponCode} onChange={e => setForm(p => ({ ...p, couponCode: e.target.value.toUpperCase() }))} placeholder="INSTAURA2025" required className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all placeholder:text-slate-300 font-mono" />
+                                <input type="text" value={form.couponCode} onChange={e => setForm(p => ({ ...p, couponCode: e.target.value.toUpperCase() }))} placeholder="SUMMER25" required className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all placeholder:text-slate-300 font-mono" />
                             </div>
 
                             <div>
                                 <label className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Discount Type</label>
                                 <select value={form.discountType} onChange={e => setForm(p => ({ ...p, discountType: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all appearance-none cursor-pointer">
                                     <option value="percentage">PERCENTAGE (%)</option>
-                                    <option value="fixed">FIXED AMOUNT (₹)</option>
+                                    <option value="fixed">FIXED AMOUNT ({platformCurrency})</option>
                                 </select>
                             </div>
 
@@ -124,7 +146,7 @@ export default function CouponsPage() {
                                     </div>
                                 </td>
                                 <td className="px-6 py-5 text-slate-500 font-bold uppercase tracking-widest text-[10px]">{c.discountType}</td>
-                                <td className="px-6 py-5 text-slate-900 font-black text-sm">{c.discountType === 'percentage' ? `${c.discountValue}%` : `₹${c.discountValue}`}</td>
+                                <td className="px-6 py-5 text-slate-900 font-black text-sm">{c.discountType === 'percentage' ? `${c.discountValue}%` : `${platformCurrency} ${c.discountValue}`}</td>
                                 <td className="px-6 py-5">
                                     <div className="flex flex-col gap-0.5">
                                         <span className="text-slate-900 font-black text-sm">{c.usedCount} <span className="text-slate-400 text-[10px] font-bold">/ {c.maxUses ?? '∞'}</span></span>

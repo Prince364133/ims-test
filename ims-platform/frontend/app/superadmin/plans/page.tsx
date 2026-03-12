@@ -78,10 +78,13 @@ function PlanModal({ plan, onClose, onSave }: any) {
     );
 }
 
+import { useModal } from '../../../lib/modal-context';
+
 export default function PlansPage() {
+    const modal = useModal();
     const [plans, setPlans] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    const [modal, setModal] = useState<any>(null); // null | {} | plan object
+    const [modalConfig, setModalConfig] = useState<any>(null); // renamed from modal to avoid conflict
 
     const load = async () => {
         setLoading(true);
@@ -93,7 +96,12 @@ export default function PlansPage() {
     useEffect(() => { load(); }, []);
 
     const del = async (id: string) => {
-        if (!confirm('Delete this plan?')) return;
+        if (!await modal.confirm({
+            title: 'Delete Plan',
+            message: 'Are you sure you want to delete this subscription plan? This will not affect existing subscribers but new companies won\'t be able to pick it.',
+            confirmText: 'Delete',
+            variant: 'danger'
+        })) return;
         await saApi.delete(`/plans/${id}`);
         toast.success('Plan deleted');
         load();
@@ -107,10 +115,10 @@ export default function PlansPage() {
     return (
         <div className="space-y-5">
             <Toaster position="top-center" />
-            {modal !== null && <PlanModal plan={modal._id ? modal : null} onClose={() => setModal(null)} onSave={() => { setModal(null); load(); }} />}
+            {modalConfig !== null && <PlanModal plan={modalConfig._id ? modalConfig : null} onClose={() => setModalConfig(null)} onSave={() => { setModalConfig(null); load(); }} />}
             <div className="flex items-center justify-between">
                 <div><h1 className="text-2xl font-bold text-slate-900">Subscription Plans</h1><p className="text-slate-500 text-sm mt-1">Manage pricing tiers for your platform</p></div>
-                <button onClick={() => setModal({})} className="flex items-center gap-2 px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold rounded-2xl transition-all shadow-lg shadow-sky-200 active:scale-95">
+                <button onClick={() => setModalConfig({})} className="flex items-center gap-2 px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold rounded-2xl transition-all shadow-lg shadow-sky-200 active:scale-95">
                     <Plus className="w-5 h-5" /> New Plan
                 </button>
             </div>
@@ -157,7 +165,7 @@ export default function PlansPage() {
                                 ))}
                             </div>
                             <div className="flex gap-2">
-                                <button onClick={() => setModal(p)} className="flex-1 py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-95 border border-slate-200">
+                                <button onClick={() => setModalConfig(p)} className="flex-1 py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-95 border border-slate-200">
                                     <Pencil className="w-3.5 h-3.5 text-sky-600" /> Details
                                 </button>
                                 <button onClick={() => toggleActive(p._id)} className={`flex-1 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-95 ${p.isActive ? 'bg-amber-50 text-amber-600 hover:bg-amber-100' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`}>

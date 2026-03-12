@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: instaura-ims-backend
+    name: platform-backend
     env: node
     region: singapore
     plan: free

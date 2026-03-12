@@ -1,20 +1,29 @@
 'use strict';
 
 const EmailService = require('./email.service');
-const Notification = require('../models/Notification');
 const AnalyticsService = require('./analytics.service');
 const { getIo, onlineUsers } = require('../sockets');
 
 /**
  * Smart Notification Service
  * Handles delivery optimization, prioritization, and delivery channel selection.
+ * Multi-tenant aware: methods now accept tenantDb context.
  */
 class SmartNotificationService {
     /**
      * Send notification with smart routing
      * @param {Object} params - { userId, type, title, message, actionUrl, priority }
+     * @param {Object} tenantDb - The tenant's database connection
      */
-    async send(params) {
+    async send(params, tenantDb) {
+        if (!tenantDb) {
+            console.error('[SmartNotificationService] tenantDb context is required for send');
+            return null;
+        }
+
+        const Notification = tenantDb.model('Notification');
+        const User = tenantDb.model('User');
+
         const { userId, type, title, message, actionUrl, priority = 'medium' } = params;
 
         // 1. Save to Database for persistence
@@ -28,7 +37,12 @@ class SmartNotificationService {
         });
 
         // 2. Real-time Socket Delivery
-        const io = getIo();
+        let io = null;
+        try {
+            io = getIo();
+        } catch (err) {
+            // Socket not initialized
+        }
         if (io) {
             const sockets = onlineUsers.get(userId.toString());
             if (sockets) {
@@ -39,7 +53,6 @@ class SmartNotificationService {
         }
 
         // 3. Smart Email Delivery
-        // Logic: Calculate score to determine if we should send immediate email
         const score = AnalyticsService.calculateNotificationScore(
             priority === 'high' ? 3 : (priority === 'medium' ? 2 : 1),
             ['meeting_reminder', 'project_deadline', 'project_risk_alert', 'task_overdue'].includes(type) ? 3 : 1,
@@ -52,25 +65,15 @@ class SmartNotificationService {
         const shouldSendEmail = score >= THRESHOLD || !isUserOnline;
 
         if (shouldSendEmail) {
-            const User = require('../models/User');
             const user = await User.findById(userId).select('name email').lean();
             if (user && user.email) {
-                // Determine template or use generic
-                if (type === 'task_assigned') {
-                    // Handled by specific triggers or generalized here
-                    await EmailService.sendTransitionalEmail(user.email, title, {
-                        name: user.name,
-                        message: message,
-                        ctaLink: actionUrl ? `${process.env.CLIENT_URL}${actionUrl}` : null,
-                        ctaText: 'View Details'
-                    });
-                } else {
-                    await EmailService.sendTransitionalEmail(user.email, title, {
-                        name: user.name,
-                        message: message,
-                        ctaLink: actionUrl ? `${process.env.CLIENT_URL}${actionUrl}` : null
-                    });
-                }
+                const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
+                await EmailService.sendTransitionalEmail(user.email, title, {
+                    name: user.name,
+                    message: message,
+                    ctaLink: actionUrl ? `${clientUrl}${actionUrl}` : null,
+                    ctaText: 'View Details'
+                });
             }
         }
 
@@ -79,10 +82,15 @@ class SmartNotificationService {
 
     /**
      * Batch notifications for a user to reduce fatigue (Daily Summary)
-     * To be called by CronService
+     * @param {string} userId
+     * @param {Object} tenantDb - The tenant's database connection
      */
-    async sendDailySummary(userId) {
-        // Find unread low/medium notifications for the last 24h
+    async sendDailySummary(userId, tenantDb) {
+        if (!tenantDb) return;
+
+        const Notification = tenantDb.model('Notification');
+        const User = tenantDb.model('User');
+
         const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
         const unread = await Notification.find({
             userId,
@@ -93,14 +101,14 @@ class SmartNotificationService {
 
         if (unread.length === 0) return;
 
-        const User = require('../models/User');
         const user = await User.findById(userId).select('name email').lean();
         if (user && user.email) {
+            const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
             const summary = unread.map(n => `• ${n.title}: ${n.message}`).join('\n');
             await EmailService.sendTransitionalEmail(user.email, 'Your Daily Activity Summary', {
                 name: user.name,
                 message: `You have ${unread.length} new notifications:\n\n${summary}`,
-                ctaLink: `${process.env.CLIENT_URL}/dashboard/notifications`,
+                ctaLink: `${clientUrl}/dashboard/notifications`,
                 ctaText: 'Open Notifications'
             });
         }

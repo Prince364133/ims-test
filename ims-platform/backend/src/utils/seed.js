@@ -15,9 +15,9 @@ const seed = async () => {
         let settings = await Settings.findOne();
         if (!settings) {
             settings = await Settings.create({
-                companyName: 'Internal Management System',
+                companyName: '',
                 themeColor: '#4f46e5',
-                emailFrom: 'noreply@example.com',
+                emailFrom: '',
                 storageMode: 'cloudinary'
             });
             console.log('✅ Default settings created');

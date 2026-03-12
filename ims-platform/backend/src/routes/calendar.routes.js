@@ -35,9 +35,10 @@ async function sendMeetingInvites(event, creator) {
         google_meet: '🟢 Google Meet',
         zoom: '🔵 Zoom',
         teams: '🟣 Microsoft Teams',
+        platform_meeting: '🏢 Platform Meeting (Platform Native)',
         in_person: '🏢 In Person',
         phone: '📞 Phone Call',
-        other: '📅 Meeting',
+        others: '📅 Meeting',
     };
 
     const platformLabel = platformLabels[platform] || 'Meeting';
@@ -50,7 +51,7 @@ async function sendMeetingInvites(event, creator) {
     const callerName = creator?.name || 'Your Admin';
 
     const config = await CompanyConfig.findOne();
-    const companyName = config?.companyName || 'Internal Management System';
+    const companyName = config?.companyName || 'Your Company';
 
     const htmlBody = `
         <div style="font-family:Inter,sans-serif;max-width:560px;margin:auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
@@ -74,7 +75,7 @@ async function sendMeetingInvites(event, creator) {
             <p style="margin-top:24px;color:#6b7280;font-size:13px;">Please add this to your calendar. If you have questions, reply to this email or contact ${callerName}.</p>
           </div>
           <div style="background:#f9fafb;padding:16px 32px;text-align:center;font-size:12px;color:#9ca3af;">
-            Sent by IMS · ${companyName}
+            Sent by ${companyName}
           </div>
         </div>`;
 
@@ -141,7 +142,7 @@ router.post('/', protect, requireAdmin, async (req, res, next) => {
                         platform: event.meeting.platform,
                         meetingLink: event.meeting.meetingLink
                     }
-                });
+                }, req.tenantDb);
             }
         }
 

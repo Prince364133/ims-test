@@ -32,6 +32,13 @@ export default function MarkAttendanceModal({ onClose, onSuccess }: Props) {
     });
 
     useEffect(() => {
+        // Get current user to pre-select if they are an employee
+        api.get('/api/auth/me').then(({ data }) => {
+            if (data.user && (data.user.role === 'employee' || data.user.roles?.includes('employee'))) {
+                setForm(prev => ({ ...prev, employeeId: data.user.id || data.user._id }));
+            }
+        });
+
         api.get('/api/users', { params: { limit: 100, role: 'employee' } })
             .then(({ data }) => setEmployees(data.users || []));
     }, []);
@@ -44,7 +51,7 @@ export default function MarkAttendanceModal({ onClose, onSuccess }: Props) {
         if (!form.employeeId) return toast.error('Please select an employee');
         setLoading(true);
         try {
-            const { data } = await api.post('/api/attendance', form);
+            const { data } = await api.post('/api/attendance/mark', form);
             toast.success('Attendance marked!');
             onSuccess(data.record);
             onClose();

@@ -44,8 +44,6 @@ jobSchema.pre(/^find/, function (next) {
     next();
 });
 
-const Job = mongoose.model('Job', jobSchema);
-
 // ── Application ────────────────────────────────────────────────────────────────
 const applicationSchema = new mongoose.Schema(
     {
@@ -70,6 +68,4 @@ const applicationSchema = new mongoose.Schema(
 applicationSchema.index({ jobId: 1, status: 1 });
 applicationSchema.index({ applicantEmail: 1 });
 
-const Application = mongoose.model('Application', applicationSchema);
-
-module.exports = { Job, Application };
+module.exports = { Job: jobSchema, Application: applicationSchema };

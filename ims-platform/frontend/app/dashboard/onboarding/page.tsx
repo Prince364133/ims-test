@@ -29,8 +29,8 @@ function WizardStep({ step, currentStep, icon: Icon, title, desc }: any) {
 
 export default function OnboardingPage() {
     const { user } = useAuth();
-    const { company } = useSettings();
-    const companyName = company?.companyName || 'Internal Management System';
+    const { company, platform } = useSettings();
+    const companyName = company?.companyName || platform?.platformName || 'Management System';
     const [loading, setLoading] = useState(true);
     const [ob, setOb] = useState<any>(null); // Current employee's onboarding
     const [allObs, setAllObs] = useState<any[]>([]); // For HR/Admin view
@@ -227,7 +227,7 @@ export default function OnboardingPage() {
                 <div className="text-center py-20 max-w-lg mx-auto">
                     <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
                     <h2 className="text-2xl font-bold text-gray-900 mb-2">Onboarding Completed!</h2>
-                    <p className="text-gray-500">Your profile is 100% set up. You can now use all features of the {companyName} IMS portal.</p>
+                    <p className="text-gray-500">Your profile is 100% set up. You can now use all features of the {companyName} {platform?.platformName || 'portal'}.</p>
                 </div>
             )}
         </div>

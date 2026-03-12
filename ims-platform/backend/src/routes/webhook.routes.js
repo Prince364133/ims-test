@@ -15,10 +15,16 @@ function verifyWebhookSecret(req, res, next) {
     next();
 }
 
-const razorpayWebhookCtrl = require('../controllers/webhooks/razorpay.controller');
+const webhookCtrl = require('../controllers/webhooks/universal.controller');
+const tenantWebhookCtrl = require('../controllers/webhooks/tenantUniversal.controller');
 
-// ── Razorpay Webhook ──────────────────────────────────────────────────────────
-router.post('/razorpay', razorpayWebhookCtrl.handleWebhook);
+// ── Payment Gateway Webhooks ──────────────────────────────────────────────────
+// Note: We expect the payload natively as raw if req.rawBody is configured, otherwise fallback appropriately inside the controller
+router.post('/:provider', webhookCtrl.handleWebhook);
+
+// ── Tenant Specific Payment Webhooks ──────────────────────────────────────────
+router.post('/tenant/:provider', tenantWebhookCtrl.handleWebhook);
+
 
 // ── Incoming webhooks FROM n8n ─────────────────────────────────────────────────
 router.post('/project-assigned', verifyWebhookSecret, async (req, res, next) => {

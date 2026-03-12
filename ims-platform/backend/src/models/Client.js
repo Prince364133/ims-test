@@ -40,4 +40,5 @@ clientSchema.pre(/^find/, function (next) {
     next();
 });
 
-module.exports = mongoose.model('Client', clientSchema);
+module.exports = clientSchema;
+

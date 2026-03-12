@@ -32,10 +32,21 @@ exports.createTask = async (req, res, next) => {
     try {
         const Task = req.tenantDb.model('Task');
         const Project = req.tenantDb.model('Project');
-        const task = await Task.create({ ...req.body, createdBy: req.user._id });
+
+        const body = { ...req.body, createdBy: req.user._id };
+
+        // Auto-calculate estimatedHours from now → dueDate if dueDate provided
+        if (body.dueDate && !body.estimatedHours) {
+            const now = new Date();
+            const due = new Date(body.dueDate);
+            const diffMs = due.getTime() - now.getTime();
+            body.estimatedHours = diffMs > 0 ? Math.round(diffMs / (1000 * 60 * 60)) : 0;
+        }
+
+        const task = await Task.create(body);
         await logAction(req.user._id, 'CREATE_TASK', 'task', task._id, { title: task.title }, req);
 
-        // Notify assignee via Automation Service
+        // Notify assignee
         if (task.assigneeId && task.assigneeId.toString() !== req.user._id.toString()) {
             await AutomationService.trigger({
                 eventType: 'task_assigned',
@@ -44,24 +55,36 @@ exports.createTask = async (req, res, next) => {
                 relatedItem: { itemId: task._id, itemModel: 'Task' },
                 description: `You were assigned to task: ${task.title}`,
                 metadata: { taskName: task.title, projectName: task.projectId ? (await Project.findById(task.projectId).select('name'))?.name : 'Personal' }
-            });
+            }, req.tenantDb);
         }
 
         if (task.projectId) {
             await updateProjectProgress(task.projectId, req.tenantDb);
         }
 
-        res.status(201).json({ task });
+        const populatedTask = await Task.findById(task._id)
+            .populate('assigneeId', 'name email photoUrl')
+            .populate('projectId', 'name status memberIds description progress').lean();
+
+        res.status(201).json({ task: populatedTask });
     } catch (err) { next(err); }
 };
 
 exports.getTaskById = async (req, res, next) => {
     try {
         const Task = req.tenantDb.model('Task');
+        const Document = req.tenantDb.model('Document');
+        
         const task = await Task.findById(req.params.id)
             .populate('assigneeId', 'name email photoUrl')
-            .populate('projectId', 'name status').lean();
+            .populate('projectId', 'name status memberIds description progress').lean();
+            
         if (!task) return res.status(404).json({ error: 'Task not found' });
+        
+        // Fetch attachments
+        const attachments = await Document.find({ relatedId: task._id, relatedModel: 'Task' }).lean();
+        task.attachments = attachments || [];
+        
         res.json({ task });
     } catch (err) { next(err); }
 };
@@ -94,25 +117,79 @@ exports.updateTask = async (req, res, next) => {
                 relatedItem: { itemId: task._id, itemModel: 'Task' },
                 description: `You were reassigned to task: ${task.title}`,
                 metadata: { taskName: task.title, projectName: task.projectId ? (await Project.findById(task.projectId).select('name'))?.name : 'Personal' }
-            });
+            }, req.tenantDb);
         }
 
-        // Trigger completion automation
-        if (req.body.status === 'Completed' && oldTask.status !== 'Completed') {
+        // ── Award +1 point on on-time task completion ─────────────────────────────
+        if (req.body.status === 'done' && oldTask.status !== 'done') {
+            const now = new Date();
+            const isOnTime = oldTask.dueDate ? now <= new Date(oldTask.dueDate) : true;
+            
+            // Update task with completion metadata
+            await Task.findByIdAndUpdate(req.params.id, {
+                completedOnTime: isOnTime,
+                completedAt: now,
+            });
+
+            // Award +1 point to assignee if on time and not already awarded
+            const freshTask = await Task.findById(req.params.id);
+            if (isOnTime && !freshTask.pointAwarded && oldTask.assigneeId) {
+                const User = req.tenantDb.model('User');
+                const assignee = await User.findById(oldTask.assigneeId);
+                if (assignee) {
+                    const newScore = Math.min((assignee.performanceScore || 100) + 1, 500);
+                    await User.findByIdAndUpdate(oldTask.assigneeId, { performanceScore: newScore });
+                    await Task.findByIdAndUpdate(req.params.id, { pointAwarded: true });
+                }
+            }
+
             await AutomationService.trigger({
                 eventType: 'task_completed',
                 triggeredBy: req.user._id,
                 relatedItem: { itemId: task._id, itemModel: 'Task' },
-                description: `Task "${task.title}" has been completed.`,
-                metadata: { taskName: task.title }
-            });
+                description: `Task "${task.title}" has been completed${isOnTime ? ' on time! +1 point' : ' (late).'}`,
+                metadata: { taskName: task.title, completedOnTime: isOnTime }
+            }, req.tenantDb);
+
+            // ── Auto-Log Time on Completion ──────────────────────────────────
+            if (oldTask.assigneeId && (oldTask.estimatedHours || 0) > 0) {
+                const TimeLog = req.tenantDb.model('TimeLog');
+                // Check if a log already exists for this task + user to avoid duplicates
+                const existingLog = await TimeLog.findOne({ 
+                    userId: oldTask.assigneeId, 
+                    taskId: oldTask._id,
+                    description: { $regex: /Auto-logged/ }
+                });
+
+                if (!existingLog) {
+                    const hours = oldTask.estimatedHours;
+                    const end = new Date();
+                    const start = new Date(end.getTime() - (hours * 3600000));
+                    
+                    await TimeLog.create({
+                        userId: oldTask.assigneeId,
+                        projectId: oldTask.projectId,
+                        taskId: oldTask._id,
+                        description: `Auto-logged on task completion (Estimated: ${hours}h)`,
+                        startTime: start,
+                        endTime: end,
+                        durationMinutes: Math.round(hours * 60),
+                        date: start.toISOString().split('T')[0],
+                        status: 'stopped',
+                    });
+                }
+            }
         }
 
         if (task.projectId) {
             await updateProjectProgress(task.projectId, req.tenantDb);
         }
 
-        res.json({ task });
+        const populatedTask = await Task.findById(task._id)
+            .populate('assigneeId', 'name email photoUrl')
+            .populate('projectId', 'name status memberIds description progress').lean();
+
+        res.json({ task: populatedTask });
     } catch (err) { next(err); }
 };
 
@@ -139,12 +216,15 @@ const updateProjectProgress = async (projectId, tenantDb) => {
                 $group: {
                     _id: null,
                     total: { $sum: 1 },
-                    completed: { $sum: { $cond: [{ $eq: ["$status", "Completed"] }, 1, 0] } }
+                    completed: { $sum: { $cond: [{ $eq: ["$status", "done"] }, 1, 0] } }
                 }
             }
         ]);
-
-        const progress = stats.length > 0 ? Math.round((stats[0].completed / stats[0].total) * 100) : 0;
+        console.log('[ProjectProgress] Stats aggregation result:', stats);
+        const total = stats[0]?.total || 0;
+        const completed = stats[0]?.completed || 0;
+        const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
+        console.log(`[ProjectProgress] Updating project ${projectId} to progress ${progress}%`);
         await Project.findByIdAndUpdate(projectId, { progress });
         console.log(`Optimized Progress Update: Project ${projectId} -> ${progress}%`);
     } catch (err) {

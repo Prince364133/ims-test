@@ -48,7 +48,25 @@ exports.registerTenant = async (req, res) => {
         // Check if admin email already exists globally in System DB
         const existingCompany = await Company.findOne({ adminEmail: adminEmail.toLowerCase() });
         if (existingCompany) {
-            return res.status(409).json({ success: false, error: 'A company is already registered with this admin email.' });
+            return res.status(409).json({ success: false, error: 'A company is already registered with this admin email. Each admin can only own one workspace.' });
+        }
+
+        // CVE-5 Fix: Auto-generate a URL-safe slug from companyName
+        const baseSlug = companyName
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '')  // remove non-alphanumeric
+            .slice(0, 30);              // max 30 chars
+
+        // Ensure slug is unique (append number if taken)
+        let slug = baseSlug;
+        let suffix = 1;
+        while (await Company.findOne({ slug })) {
+            slug = `${baseSlug}${suffix}`;
+            suffix++;
+        }
+
+        if (!slug) {
+            slug = `workspace${Date.now().toString().slice(-6)}`;
         }
 
         const adminPasswordHash = await bcrypt.hash(adminPassword, 12);
@@ -62,9 +80,10 @@ exports.registerTenant = async (req, res) => {
             adminName,
             adminEmail: adminEmail.toLowerCase(),
             adminPasswordHash,
-            adminRole: 'admin', // Default role for the person who signs up
+            adminRole: 'admin',
             databaseConfigured: false,
             subscriptionStatus: 'trial',
+            slug,  // ← Auto-assigned
             metadata: { setupToken }
         });
 
@@ -72,7 +91,8 @@ exports.registerTenant = async (req, res) => {
             success: true,
             message: 'Company registered. Please configure database.',
             setupToken,
-            companyId: newCompany._id
+            companyId: newCompany._id,
+            slug  // ← Return slug so frontend can show them their workspace URL
         });
 
     } catch (err) {
@@ -127,25 +147,32 @@ exports.configureTenant = async (req, res) => {
             serverSelectionTimeoutMS: 5000 // 5 second timeout to fail fast
         });
 
-        await new Promise((resolve, reject) => {
-            tenantConn.on('connected', () => resolve());
-            tenantConn.on('error', (err) => reject(err));
-        });
+        await tenantConn.asPromise();
 
         console.log(`✅ Passed connection test for tenant DB: ${company.companyName}`);
 
-        // 2. Update System DB With Encrypted URI & Clean Token
+        // 2. Update System DB With Encrypted URI & Onboarding Token
         company.mongoUri = connectionString;
         company.databaseConfigured = true;
-        company.metadata.setupToken = null; // remove used token
+
+        // Generate Onboarding Token
+        const onboardingToken = crypto.randomBytes(32).toString('hex');
+        company.metadata = {
+            ...(company.metadata || {}),
+            onboardingToken,
+            setupToken: null
+        };
+        company.markModified('metadata');
+
         await company.save();
 
         // 3. Instead of local seed script child process, compile models locally on this connection to seed immediately
-        const userSchema = require('../models/User').schema; // get raw schema
-        const settingsSchema = require('../models/Settings').schema;
+        const userSchema = require('../models/User'); 
+        const settingsSchema = require('../models/Settings');
 
-        const TenantUser = tenantConn.model('User', userSchema);
-        const TenantSettings = tenantConn.model('Settings', settingsSchema);
+        // Ensure we handle Mongoose correctly if the model already exists on the connection
+        const TenantUser = tenantConn.models.User || tenantConn.model('User', userSchema);
+        const TenantSettings = tenantConn.models.Settings || tenantConn.model('Settings', settingsSchema);
 
         // Seed default settings for tenant
         let settings = await TenantSettings.findOne();
@@ -170,17 +197,19 @@ exports.configureTenant = async (req, res) => {
                     password: company.adminPasswordHash,
                     role: company.adminRole || 'admin',
                     roles: [company.adminRole || 'admin'],
-                    isActive: true
+                    isActive: true,
+                    isFirstLogin: true
                 }
             },
-            { upsert: true }
+            { upsert: true, setDefaultsOnInsert: true }
         );
         console.log(`✅ Admin user seeded/updated for ${company.companyName}`);
 
         // Map Admin in the System Database for Central Login
         const TenantUserMapping = require('../models/superadmin/TenantUserMapping');
+        // CVE-2 Fix: Use compound filter (email + companyId)
         await TenantUserMapping.findOneAndUpdate(
-            { email: company.adminEmail.toLowerCase() },
+            { email: company.adminEmail.toLowerCase(), companyId: company._id },
             { companyId: company._id },
             { upsert: true }
         );
@@ -191,7 +220,8 @@ exports.configureTenant = async (req, res) => {
 
         res.status(200).json({
             success: true,
-            message: 'Database configured and seeded successfully. Application is ready.'
+            message: 'Database configured and seeded successfully. Application is ready.',
+            onboardingToken: onboardingToken
         });
 
     } catch (err) {

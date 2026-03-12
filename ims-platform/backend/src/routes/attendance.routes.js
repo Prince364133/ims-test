@@ -12,6 +12,8 @@ router.get('/my', protect, ctrl.getMyAttendance);
 router.get('/report', protect, requireHR, ctrl.getMonthlyReport);
 router.get('/monthly-report', protect, requireHR, ctrl.getMonthlyReport);
 router.post('/mark', protect, requireHR, ctrl.markAttendance);
+router.post('/auto-checkin', protect, ctrl.autoCheckIn);
+router.post('/auto-checkout', protect, ctrl.autoCheckOut);
 router.put('/:id', protect, requireHR, ctrl.updateAttendance);
 
 module.exports = router;

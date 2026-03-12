@@ -7,11 +7,13 @@ import toast from 'react-hot-toast';
 import { Eye, EyeOff, Lock, Mail, Loader2, Database, Info, User, Key, Globe } from 'lucide-react';
 import { AuthProvider, useAuth } from '../../lib/auth-context';
 import { useSettings } from '../../lib/settings-context';
+import { useSearchParams } from 'next/navigation';
 
 function LoginForm() {
     const { login, isLoading } = useAuth();
     const router = useRouter();
-    const { settings, company } = useSettings();
+    const searchParams = useSearchParams();
+    const { settings, company, platform } = useSettings();
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -23,14 +25,6 @@ function LoginForm() {
     const [mfaToken, setMfaToken] = useState('');
     const [mfaUserId, setMfaUserId] = useState('');
 
-    const ROLE_DASHBOARD: Record<string, string> = {
-        admin: '/dashboard',
-        manager: '/dashboard',
-        hr: '/dashboard',
-        employee: '/dashboard',
-        client: '/dashboard',
-    };
-
     const handleLogin = async (e: FormEvent) => {
         e.preventDefault();
         setLoading(true);
@@ -41,17 +35,10 @@ function LoginForm() {
                 setMfaUserId(result.userId || '');
                 toast.success('Enter your 6-digit authenticator code');
             } else {
-                toast.success('Welcome back!');
-                router.push('/dashboard');
+                handlePostLoginRedirect();
             }
         } catch (err: any) {
-            const errorData = err?.response?.data;
-            if (errorData?.setupToken) {
-                toast.error('Setup incomplete. Please configure your database.');
-                router.push(`/signup?step=db_config&token=${errorData.setupToken}`);
-            } else {
-                toast.error(errorData?.error || 'Login failed');
-            }
+            toast.error(err?.response?.data?.error || 'Login failed. Please check your credentials.');
         } finally {
             setLoading(false);
         }
@@ -62,8 +49,7 @@ function LoginForm() {
         setLoading(true);
         try {
             const result = await login(email, password, mfaToken);
-            toast.success('Welcome back!');
-            router.push('/dashboard');
+            handlePostLoginRedirect();
         } catch (err: any) {
             toast.error(err?.response?.data?.error || 'Invalid MFA code');
         } finally {
@@ -71,104 +57,138 @@ function LoginForm() {
         }
     };
 
+    const handlePostLoginRedirect = () => {
+        const returnUrl = searchParams.get('returnUrl');
+
+        // Trigger auto-checkin in background
+        api.post('/api/attendance/auto-checkin').catch(() => {});
+
+        if (returnUrl) {
+            router.push(decodeURIComponent(returnUrl));
+        } else {
+            router.push('/dashboard');
+        }
+    };
+
     return (
-        <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-50/50 via-gray-50 to-white flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
+        <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-gray-50 via-white to-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
             {/* Background decorative elements */}
             <div className="absolute top-0 inset-x-0 h-[500px] bg-gradient-to-b from-primary/5 to-transparent pointer-events-none" />
+            <div className="absolute -top-24 -left-24 w-96 h-96 bg-primary/5 rounded-full blur-3xl opacity-50" />
+            <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-primary/5 rounded-full blur-3xl opacity-50" />
 
-            <div className="sm:mx-auto sm:w-full sm:max-w-[480px] relative z-10 space-y-8">
+            <div className="sm:mx-auto sm:w-full sm:max-w-[480px] relative z-10">
                 {/* Logo and Header */}
-                <div className="text-center">
-                    <div className="inline-flex justify-center mb-6">
-                        {(company?.companyLogo || settings?.logoUrl) ? (
-                            <img src={company?.companyLogo || settings.logoUrl} alt="Company Logo" className="w-20 h-20 rounded-2xl object-contain bg-white shadow-sm border border-gray-100 p-2" />
+                <div className="text-center mb-10">
+                    <div className="inline-flex justify-center mb-6 relative">
+                        <div className="absolute inset-0 bg-primary/10 blur-2xl rounded-full scale-150 transform transition-transform duration-500 group-hover:scale-175" />
+                        {platform?.logo ? (
+                            <img
+                                src={platform.logo}
+                                alt={platform.name}
+                                className="w-24 h-24 rounded-[2.5rem] object-contain bg-white shadow-2xl border-4 border-white/50 relative z-10 transition-transform duration-300 hover:scale-105"
+                            />
                         ) : (
-                            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center shadow-md">
-                                <span className="text-white font-black text-4xl">{(company?.companyName || settings?.companyName)?.[0]?.toUpperCase() || 'I'}</span>
+                            <div className="w-24 h-24 rounded-[2.5rem] bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center shadow-2xl relative z-10 border-4 border-white/50">
+                                <span className="text-white font-black text-5xl">{platform?.name?.[0]?.toUpperCase() || 'P'}</span>
                             </div>
                         )}
                     </div>
-                    <h2 className="text-3xl font-bold tracking-tight text-gray-900">
-                        {company?.companyName || settings?.companyName || 'Internal Management System'}
-                    </h2>
-                    <p className="mt-3 text-sm text-gray-500 font-medium">
-                        Sign in to your internal workspace
-                    </p>
+
+                    <div className="space-y-2">
+                        <h2 className="text-4xl font-extrabold tracking-tight text-gray-900 sm:text-4xl">
+                            {platform?.name || 'IMS Platform'}
+                        </h2>
+                        <div className="flex items-center justify-center gap-2">
+                            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                            <p className="text-sm text-gray-500 font-semibold uppercase tracking-widest">
+                                {platform?.tagline || 'Intelligent Management System'}
+                            </p>
+                            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                        </div>
+                    </div>
                 </div>
 
                 {/* Main Card */}
-                <div className="bg-white/80 backdrop-blur-xl border border-gray-100/80 rounded-[2rem] p-8 sm:p-10 shadow-[0_8px_40px_rgba(0,0,0,0.04)] relative">
-                    {!mfaRequired ? (
-                        <form onSubmit={handleLogin} className="space-y-5">
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-primary">Email Address</label>
-                                <div className="relative group">
-                                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-primary transition-colors" />
-                                    <input
-                                        type="email"
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        placeholder="admin@example.com"
-                                        required
-                                        className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-gray-900 placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 focus:bg-white transition-all shadow-sm"
-                                    />
-                                </div>
-                            </div>
+                <div className="bg-white/70 backdrop-blur-2xl border border-white rounded-[2.5rem] p-8 sm:p-12 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.08)] relative overflow-hidden group">
+                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
 
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-primary">Password</label>
-                                <div className="relative group">
-                                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-primary transition-colors" />
-                                    <input
-                                        type={showPassword ? 'text' : 'password'}
-                                        value={password}
-                                        onChange={(e) => setPassword(e.target.value)}
-                                        placeholder="••••••••"
-                                        required
-                                        className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-11 py-3 text-gray-900 placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 focus:bg-white transition-all shadow-sm"
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors p-1"
-                                    >
-                                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                    </button>
+                    {!mfaRequired ? (
+                        <form onSubmit={handleLogin} className="space-y-6">
+                            <div className="space-y-2">
+                                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider ml-1">Authentication</label>
+                                <div className="space-y-4">
+                                    <div className="relative group/input">
+                                        <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within/input:text-primary transition-colors" />
+                                        <input
+                                            type="email"
+                                            value={email}
+                                            onChange={(e) => setEmail(e.target.value)}
+                                            placeholder="jane.doe@company.com"
+                                            required
+                                            className="w-full bg-gray-50/50 border border-gray-100 rounded-2xl pl-12 pr-4 py-4 text-gray-900 placeholder-gray-400 text-base focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary/40 focus:bg-white transition-all shadow-sm"
+                                        />
+                                    </div>
+
+                                    <div className="relative group/input">
+                                        <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within/input:text-primary transition-colors" />
+                                        <input
+                                            type={showPassword ? 'text' : 'password'}
+                                            value={password}
+                                            onChange={(e) => setPassword(e.target.value)}
+                                            placeholder="••••••••"
+                                            required
+                                            className="w-full bg-gray-50/50 border border-gray-100 rounded-2xl pl-12 pr-12 py-4 text-gray-900 placeholder-gray-400 text-base focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary/40 focus:bg-white transition-all shadow-sm"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowPassword(!showPassword)}
+                                            className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-primary transition-colors p-1"
+                                        >
+                                            {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="w-full py-3.5 mt-2 rounded-xl font-semibold text-white bg-primary hover:bg-primary-dark transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(207,29,41,0.25)] hover:shadow-[0_6px_20px_rgba(207,29,41,0.3)] disabled:opacity-70 disabled:cursor-not-allowed"
+                                className="w-full py-4 rounded-2xl font-bold text-lg text-white bg-primary hover:bg-primary-dark transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-3 shadow-[0_10px_25px_-5px_rgba(var(--primary-rgb),0.3)] hover:shadow-[0_15px_30px_-5px_rgba(var(--primary-rgb),0.4)] disabled:opacity-70 disabled:cursor-not-allowed group"
                             >
-                                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                                {loading ? 'Signing in...' : 'Sign In'}
+                                {loading ? (
+                                    <Loader2 className="w-5 h-5 animate-spin" />
+                                ) : (
+                                    <Key className="w-5 h-5 transition-transform group-hover:rotate-12" />
+                                )}
+                                {loading ? 'Securing Session...' : 'Secure Sign In'}
                             </button>
 
-                            <div className="pt-2 text-center">
-                                <p className="text-sm text-gray-500 font-medium">
-                                    Don't have an account?{' '}
-                                    <button
-                                        type="button"
-                                        onClick={() => router.push('/signup')}
-                                        className="text-primary hover:text-primary-dark font-bold transition-colors"
-                                    >
-                                        Register Admin
-                                    </button>
-                                </p>
+                            <div className="pt-4 flex items-center justify-between text-sm">
+                                <div className="h-px flex-1 bg-gray-100" />
+                                <span className="px-4 text-gray-400 font-medium whitespace-nowrap">New to {platform?.name || 'IMS'}?</span>
+                                <div className="h-px flex-1 bg-gray-100" />
                             </div>
+
+                            <button
+                                type="button"
+                                onClick={() => router.push('/signup')}
+                                className="w-full py-3 rounded-2xl font-bold text-primary hover:bg-primary/5 transition-all duration-200"
+                            >
+                                Register Workspace Admin
+                            </button>
                         </form>
                     ) : (
-                        <form onSubmit={handleMFA} className="space-y-5">
-                            <div className="text-center mb-6">
-                                <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 mb-4 ring-4 ring-white shadow-sm">
-                                    <Lock className="w-6 h-6 text-primary" />
+                        <form onSubmit={handleMFA} className="space-y-6">
+                            <div className="text-center mb-8">
+                                <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-primary/10 mb-6 relative">
+                                    <div className="absolute inset-0 bg-primary/5 blur-xl rounded-full animate-pulse" />
+                                    <Lock className="w-8 h-8 text-primary relative z-10" />
                                 </div>
-                                <h2 className="text-xl font-bold text-gray-900 tracking-tight">Two-Factor Auth</h2>
-                                <p className="text-gray-500 text-sm mt-1.5 font-medium px-4">Enter the 6-digit code from your authenticator app</p>
+                                <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">Security Check</h2>
+                                <p className="text-gray-500 text-base mt-2 font-medium px-4 leading-relaxed">Please enter the verification code sent to your trusted device</p>
                             </div>
-                            <div className="space-y-1.5">
+                            <div className="space-y-4">
                                 <input
                                     type="text"
                                     value={mfaToken}
@@ -176,25 +196,57 @@ function LoginForm() {
                                     placeholder="000000"
                                     maxLength={6}
                                     required
-                                    className="w-full bg-gray-50/50 border border-gray-200 rounded-xl px-4 py-3.5 text-gray-900 placeholder-gray-300 text-center text-3xl font-mono tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 focus:bg-white transition-all shadow-sm"
+                                    className="w-full bg-gray-50/50 border border-gray-100 rounded-3xl px-4 py-5 text-gray-900 placeholder-gray-200 text-center text-4xl font-mono tracking-[0.5em] focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary/40 focus:bg-white transition-all shadow-sm"
                                 />
+                                <p className="text-xs text-center text-gray-400 font-medium italic">Didn't get a code? Try opening your authenticator app.</p>
                             </div>
                             <button
                                 type="submit"
                                 disabled={loading || mfaToken.length !== 6}
-                                className="w-full py-3.5 rounded-xl font-semibold text-white bg-primary hover:bg-primary-dark transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(207,29,41,0.25)] hover:shadow-[0_6px_20px_rgba(207,29,41,0.3)] disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="w-full py-4 rounded-2xl font-bold text-lg text-white bg-primary hover:bg-primary-dark transition-all duration-300 shadow-[0_10px_25px_-5px_rgba(var(--primary-rgb),0.3)] disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                                Verify Code
+                                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Confirm Identity'}
                             </button>
-                            <button type="button" onClick={() => setMfaRequired(false)} className="w-full text-gray-500 hover:text-gray-800 text-sm font-medium text-center transition-colors">
-                                ← Back to login
+                            <button type="button" onClick={() => setMfaRequired(false)} className="w-full text-gray-500 hover:text-primary text-sm font-bold text-center transition-colors">
+                                ← Back to credentials
                             </button>
                         </form>
                     )}
+                </div>
 
-                    {/* Demo credentials removed */}
+                {/* Footer Info (Company Details) */}
+                <div className="mt-12 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000">
+                    {platform?.address && (
+                        <div className="flex flex-col items-center text-center px-4">
+                            <div className="flex items-center gap-2 mb-3">
+                                < Globe className="w-4 h-4 text-primary" />
+                                <span className="text-xs font-black text-gray-900 uppercase tracking-[0.2em]">Contact Us</span>
+                            </div>
+                            <p className="text-sm text-gray-500 font-medium leading-relaxed max-w-sm">
+                                {platform.address}
+                            </p>
+                            <div className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-bold">
+                                {platform.email && (
+                                    <a href={`mailto:${platform.email}`} className="text-primary hover:text-primary-dark transition-colors flex items-center gap-2">
+                                        <Mail className="w-3.5 h-3.5" />
+                                        {platform.email}
+                                    </a>
+                                )}
+                                {platform.phone && (
+                                    <span className="text-gray-400 flex items-center gap-2">
+                                        <Info className="w-3.5 h-3.5" />
+                                        {platform.phone}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    )}
 
+                    <div className="text-center">
+                        <p className="text-xs text-gray-400 font-medium">
+                            &copy; {new Date().getFullYear()} {platform?.name || 'IMS'}. All rights reserved secure enterprise portal.
+                        </p>
+                    </div>
                 </div>
             </div>
         </div>

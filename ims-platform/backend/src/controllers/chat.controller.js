@@ -1,11 +1,10 @@
 'use strict';
 
-const { Chat, Message } = require('../models/Chat');
-const User = require('../models/User');
-const CompanyConfig = require('../models/CompanyConfig');
-
-// ── Helper: check client-employee chat permission ─────────────────────────────
-async function canChatWith(senderRole, targetRole) {
+/**
+ * Helper: check client-employee chat permission
+ * Uses the provided tenant models
+ */
+async function canChatWith(senderRole, targetRole, CompanyConfig) {
     if (targetRole === 'client' || senderRole === 'client') {
         const cfg = await CompanyConfig.findOne().lean();
         return cfg?.employeeClientChatAllowed !== false;  // default allow
@@ -16,6 +15,7 @@ async function canChatWith(senderRole, targetRole) {
 // ── GET /api/chat - list all chats for current user ───────────────────────────
 exports.getChats = async (req, res, next) => {
     try {
+        const Chat = req.tenantDb.model('Chat');
         const chats = await Chat.find({ members: req.user._id })
             .populate('members', 'name email photoUrl role')
             .populate('admins', 'name')
@@ -29,6 +29,11 @@ exports.getChats = async (req, res, next) => {
 // ── POST /api/chat - create 1:1 chat or group ─────────────────────────────────
 exports.createOrGetChat = async (req, res, next) => {
     try {
+        const Chat = req.tenantDb.model('Chat');
+        const User = req.tenantDb.model('User');
+        const Message = req.tenantDb.model('Message');
+        const CompanyConfig = req.tenantDb.model('CompanyConfig');
+
         const { memberId, isGroup, name, description, memberIds, avatar } = req.body;
 
         // 1:1 chat — permission check then find/create
@@ -36,7 +41,7 @@ exports.createOrGetChat = async (req, res, next) => {
             const targetUser = await User.findById(memberId).lean();
             if (!targetUser) return res.status(404).json({ error: 'User not found' });
 
-            const allowed = await canChatWith(req.user.role, targetUser.role);
+            const allowed = await canChatWith(req.user.role, targetUser.role, CompanyConfig);
             if (!allowed) return res.status(403).json({ error: 'Chat with clients is disabled by admin. Contact your administrator.' });
 
             let chat = await Chat.findOne({
@@ -84,6 +89,7 @@ exports.createOrGetChat = async (req, res, next) => {
 // ── GET /api/chat/:chatId/messages ────────────────────────────────────────────
 exports.getMessages = async (req, res, next) => {
     try {
+        const Message = req.tenantDb.model('Message');
         const { page = 1, limit = 50 } = req.query;
         const skip = (Number(page) - 1) * Number(limit);
         const messages = await Message.find({ chatId: req.params.chatId, deletedAt: null })
@@ -100,6 +106,8 @@ exports.getMessages = async (req, res, next) => {
 // ── POST /api/chat/:chatId/messages (REST fallback) ───────────────────────────
 exports.sendMessage = async (req, res, next) => {
     try {
+        const Chat = req.tenantDb.model('Chat');
+        const Message = req.tenantDb.model('Message');
         const { content, attachmentUrl, attachmentType, replyTo, mentions } = req.body;
         const msg = await Message.create({
             chatId: req.params.chatId,
@@ -124,6 +132,7 @@ exports.sendMessage = async (req, res, next) => {
 // ── PUT /api/chat/:chatId/read ─────────────────────────────────────────────────
 exports.markAsRead = async (req, res, next) => {
     try {
+        const Message = req.tenantDb.model('Message');
         await Message.updateMany(
             { chatId: req.params.chatId, readBy: { $ne: req.user._id } },
             { $addToSet: { readBy: req.user._id } }
@@ -135,6 +144,7 @@ exports.markAsRead = async (req, res, next) => {
 // ── POST /api/chat/:chatId/react ──────────────────────────────────────────────
 exports.reactToMessage = async (req, res, next) => {
     try {
+        const Message = req.tenantDb.model('Message');
         const { messageId, emoji } = req.body;
         const uid = req.user._id.toString();
         const msg = await Message.findById(messageId);
@@ -162,6 +172,7 @@ exports.reactToMessage = async (req, res, next) => {
 // ── DELETE /api/chat/:chatId/messages/:msgId (soft delete) ───────────────────
 exports.deleteMessage = async (req, res, next) => {
     try {
+        const Message = req.tenantDb.model('Message');
         const msg = await Message.findById(req.params.msgId);
         if (!msg) return res.status(404).json({ error: 'Not found' });
         if (msg.senderId.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
@@ -178,6 +189,10 @@ exports.deleteMessage = async (req, res, next) => {
 // ── POST /api/chat/:chatId/members (admin: add members to group) ──────────────
 exports.addMembers = async (req, res, next) => {
     try {
+        const Chat = req.tenantDb.model('Chat');
+        const User = req.tenantDb.model('User');
+        const Message = req.tenantDb.model('Message');
+
         const { memberIds } = req.body;
         const chat = await Chat.findById(req.params.chatId);
         if (!chat || !chat.isGroup) return res.status(404).json({ error: 'Group not found' });
@@ -207,6 +222,10 @@ exports.addMembers = async (req, res, next) => {
 // ── DELETE /api/chat/:chatId/members/:memberId (remove from group) ───────────
 exports.removeMember = async (req, res, next) => {
     try {
+        const Chat = req.tenantDb.model('Chat');
+        const User = req.tenantDb.model('User');
+        const Message = req.tenantDb.model('Message');
+
         const chat = await Chat.findById(req.params.chatId);
         if (!chat || !chat.isGroup) return res.status(404).json({ error: 'Group not found' });
         if (!chat.admins.map(String).includes(req.user._id.toString()) && req.user.role !== 'admin') {
@@ -231,6 +250,7 @@ exports.removeMember = async (req, res, next) => {
 // ── GET /api/chat/settings - get client chat toggle ──────────────────────────
 exports.getChatSettings = async (req, res, next) => {
     try {
+        const CompanyConfig = req.tenantDb.model('CompanyConfig');
         const cfg = await CompanyConfig.findOne().lean();
         res.json({ employeeClientChatAllowed: cfg?.employeeClientChatAllowed !== false });
     } catch (err) { next(err); }
@@ -239,6 +259,7 @@ exports.getChatSettings = async (req, res, next) => {
 // ── PUT /api/chat/settings - admin toggle client chat ────────────────────────
 exports.updateChatSettings = async (req, res, next) => {
     try {
+        const CompanyConfig = req.tenantDb.model('CompanyConfig');
         if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin only' });
         const { employeeClientChatAllowed } = req.body;
         await CompanyConfig.findOneAndUpdate({}, { employeeClientChatAllowed }, { upsert: true });
@@ -249,6 +270,7 @@ exports.updateChatSettings = async (req, res, next) => {
 // ── POST /api/chat/:chatId/pin ─────────────────────────────────────────────────
 exports.pinMessage = async (req, res, next) => {
     try {
+        const Chat = req.tenantDb.model('Chat');
         const { messageId } = req.body;
         const chat = await Chat.findById(req.params.chatId);
         if (!chat) return res.status(404).json({ error: 'Chat not found' });

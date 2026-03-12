@@ -8,18 +8,47 @@ const EmailLog = require('../models/EmailLog');
 /**
  * Get company configuration with defaults
  */
+/**
+ * Get platform-wide branding and company information
+ */
+async function getPlatformBranding() {
+    const PlatformSettings = require('../models/superadmin/PlatformSettings');
+    const ps = await PlatformSettings.getInstance();
+    return {
+        companyName: ps.platformName || 'Platfrom',
+        tagline: ps.brandingTagline || 'Enterprise Management Excellence',
+        brandColor: ps.themeColor || '#4f46e5',
+        companyLogo: ps.logoUrl || '',
+        emailLogo: ps.logoUrl || '',
+        websiteUrl: ps.companyWebsite || process.env.CLIENT_URL || '',
+        address: ps.companyAddress || '',
+        phone: ps.companyPhone || '',
+        legalName: ps.companyLegalName || ps.platformName || 'Platform Inc.'
+    };
+}
+
+/**
+ * Get company configuration with defaults, falling back to platform settings
+ */
 async function getCompanyInfo() {
     const config = await CompanyConfig.findOne();
+    const platform = await getPlatformBranding();
+
     if (!config) {
-        return {
-            companyName: 'Internal Management System',
-            tagline: 'Your Organization Hub',
-            brandColor: '#4f46e5',
-            logoUrl: '',
-            websiteUrl: process.env.CLIENT_URL
-        };
+        return platform;
     }
-    return config;
+
+    // Return company config but use platform as fallback for missing fields
+    return {
+        companyName: config.companyName || platform.companyName,
+        tagline: config.tagline || platform.tagline,
+        brandColor: config.brandColor || platform.brandColor,
+        companyLogo: config.companyLogo || platform.companyLogo,
+        emailLogo: config.emailLogo || platform.emailLogo,
+        websiteUrl: config.websiteUrl || platform.websiteUrl,
+        address: config.address || platform.address,
+        phone: config.phoneNumber || platform.phone
+    };
 }
 
 /**
@@ -177,11 +206,12 @@ async function buildTemplate(templateId, data) {
             break;
         case 'salary_generated':
             subject = `${company.companyName} — Salary for ${data.month}`;
+            const salaryCurrency = company.currency || 'USD';
             content = `
                 <h2>Your salary has been generated</h2>
                 <p>Hi ${data.name},</p>
                 <p>Your salary for <strong>${data.month}</strong> has been processed:</p>
-                <p style="font-size:32px;font-weight:700;color:${company.brandColor || '#4f46e5'};margin:16px 0;">₹${Number(data.netSalary).toLocaleString()}</p>
+                <p style="font-size:32px;font-weight:700;color:${company.brandColor || '#4f46e5'};margin:16px 0;">${salaryCurrency} ${Number(data.netSalary).toLocaleString()}</p>
                 <a href="${process.env.CLIENT_URL}/dashboard/hr" class="button">View Salary Details</a>
             `;
             break;
@@ -274,6 +304,20 @@ async function buildTemplate(templateId, data) {
                 <a href="${data.ctaUrl}" class="button">View Details</a>
             `;
             break;
+        case 'task_overdue':
+            subject = `${company.companyName} — Task Overdue Alert: ${data.taskTitle}`;
+            content = `
+                <h2>⚠️ Task Overdue Alert</h2>
+                <p>Hi ${data.name},</p>
+                <p>This is an automated alert indicating that your assigned task is now <strong>overdue</strong>.</p>
+                <div class="box">
+                    <p>Task Title<strong>${data.taskTitle}</strong></p>
+                    <p style="margin-top: 12px;">Due Date<strong>${data.dueDate}</strong></p>
+                </div>
+                <p style="color:#cf1d29;font-weight:600;">Due to this delay, a point has been deducted from your performance score.</p>
+                <a href="${data.ctaUrl}" class="button">View Task Now</a>
+            `;
+            break;
         case 'invoice_generated':
             subject = `${company.companyName} — Invoice #${data.invoiceNumber}`;
             content = `
@@ -282,7 +326,7 @@ async function buildTemplate(templateId, data) {
                 <p>A new invoice has been generated for your account.</p>
                 <div class="box">
                     <p>Invoice Number<strong>${data.invoiceNumber}</strong></p>
-                    <p style="margin-top: 12px;">Amount Due<strong>$${data.amount}</strong></p>
+                    <p style="margin-top: 12px;">Amount Due<strong>${data.currency || ''}${data.amount}</strong></p>
                     <p style="margin-top: 12px;">Due Date<strong>${data.dueDate}</strong></p>
                 </div>
                 <a href="${data.ctaUrl}" class="button">View & Pay Invoice</a>
@@ -290,10 +334,11 @@ async function buildTemplate(templateId, data) {
             break;
         case 'payment_received':
             subject = `${company.companyName} — Payment Received for #${data.invoiceNumber}`;
+            const paymentCurrency = data.currency || company.currency || 'USD';
             content = `
                 <h2>Payment Received</h2>
                 <p>Hi ${data.clientName},</p>
-                <p>We have successfully received your payment of <strong>$${data.amount}</strong> on ${data.date}.</p>
+                <p>We have successfully received your payment of <strong>${paymentCurrency} ${data.amount}</strong> on ${data.date}.</p>
                 <p>Thank you for your prompt payment.</p>
             `;
             break;
@@ -401,7 +446,7 @@ async function buildTemplate(templateId, data) {
                 <h2>Document Attachment</h2>
                 <p>Hi ${data.name || 'there'},</p>
                 <p>Please find the attached document: <strong>${data.documentName}</strong>.</p>
-                <p>${data.message || 'This document was sent to you from the Internal Management System.'}</p>
+                <p>${data.message || `This document was sent to you from ${company.companyName}.`}</p>
             `;
             break;
 
@@ -415,8 +460,9 @@ async function buildTemplate(templateId, data) {
 // ── Retrofitted original exported methods ────────────────────────────────────────────────────────────
 
 async function sendEmailTemplate(to, templateName, templateData) {
+    const { queueEmail } = require('./queue.service');
     const { subject, html } = await buildTemplate(templateName, templateData);
-    return send({ to, subject, html, templateName, templateData });
+    return queueEmail({ to, subject, html, template: templateName, data: templateData });
 }
 
 module.exports = {
@@ -434,6 +480,7 @@ module.exports = {
     sendWelcomeEmail: (user, password) => sendEmailTemplate(user.email, 'welcome', { name: user.name, email: user.email, password }),
     sendDocumentTagEmail: (to, name, documentName, documentUrl, senderName) => sendEmailTemplate(to, 'document_tagged', { name, documentName, documentUrl, senderName }),
     sendSalarySlip: (employee, salary) => sendEmailTemplate(employee.email, 'salary_generated', { name: employee.name, month: salary.month, netSalary: salary.netSalary }),
+    sendTaskOverdueEmail: (to, name, taskTitle, dueDate, ctaUrl) => sendEmailTemplate(to, 'task_overdue', { name, taskTitle, dueDate, ctaUrl }),
 
     sendTransitionalEmail: async (to, subject, data) => {
         const company = await getCompanyInfo();
@@ -456,16 +503,19 @@ module.exports = {
     // ── Billing / Subscription Emails ────────────────────────────────────────
     sendTrialStartedEmail: async (to, adminName, trialDays) => {
         const company = await getCompanyInfo();
-        const loginUrl = process.env.CLIENT_URL || 'https://instaura.live';
+        const PlatformSettings = require('../models/superadmin/PlatformSettings');
+        const ps = await PlatformSettings.getInstance();
+        const platformName = ps.platformName || company.companyName || 'Your Platform';
+        const loginUrl = ps.platformApiUrl || process.env.CLIENT_URL || '';
         const upgradeUrl = `${loginUrl}/dashboard/billing`;
-        const subject = `🎉 Your ${trialDays}-day Instaura IMS Trial Has Started!`;
+        const subject = `🎉 Your ${trialDays}-day ${platformName} Trial Has Started!`;
         const content = `
             <h2>Welcome, ${adminName}! 🎊</h2>
-            <p>Your <strong>${trialDays}-day free trial</strong> of Instaura IMS has started. You now have full access to all features.</p>
+            <p>Your <strong>${trialDays}-day free trial</strong> of ${platformName} has started. You now have full access to all features.</p>
             <div class="box"><p>Trial period<strong>${trialDays} days — No credit card required</strong></p></div>
             <p>During your trial you can explore all modules: Projects, HR, Attendance, Invoices, AI Assistant, and more.</p>
-            <a href="${loginUrl}" class="button">Login to Dashboard →</a>
-            <p style="margin-top:24px;font-size:13px;color:#9ca3af;">When your trial ends, upgrade from your <a href="${upgradeUrl}">Billing page</a> to keep access.</p>
+            ${loginUrl ? `<a href="${loginUrl}" class="button">Login to Dashboard →</a>` : ''}
+            ${upgradeUrl ? `<p style="margin-top:24px;font-size:13px;color:#9ca3af;">When your trial ends, upgrade from your <a href="${upgradeUrl}">Billing page</a> to keep access.</p>` : ''}
         `;
         const html = baseLayout(subject, content, company);
         return send({ to, subject, html, templateName: 'trial_started' });
@@ -473,7 +523,9 @@ module.exports = {
 
     sendTrialReminderEmail: async (to, adminName, daysLeft) => {
         const company = await getCompanyInfo();
-        const upgradeUrl = `${process.env.CLIENT_URL || 'https://instaura.live'}/dashboard/billing`;
+        const PlatformSettings = require('../models/superadmin/PlatformSettings');
+        const ps = await PlatformSettings.getInstance();
+        const upgradeUrl = `${ps.platformApiUrl || process.env.CLIENT_URL || ''}/dashboard/billing`;
         const subject = `⚠️ Your trial expires in ${daysLeft} day${daysLeft !== 1 ? 's' : ''} — Action required`;
         const alertColor = daysLeft <= 2 ? '#fee2e2' : '#fef3c7';
         const alertBorder = daysLeft <= 2 ? '#fca5a5' : '#fde68a';
@@ -492,11 +544,14 @@ module.exports = {
 
     sendTrialExpiredEmail: async (to, adminName) => {
         const company = await getCompanyInfo();
-        const upgradeUrl = `${process.env.CLIENT_URL || 'https://instaura.live'}/dashboard/billing`;
-        const subject = '🔴 Your Instaura IMS trial has expired';
+        const PlatformSettings = require('../models/superadmin/PlatformSettings');
+        const ps = await PlatformSettings.getInstance();
+        const platformName = ps.platformName || company.companyName || 'Your Platform';
+        const upgradeUrl = `${ps.platformApiUrl || process.env.CLIENT_URL || ''}/dashboard/billing`;
+        const subject = `🔴 Your ${platformName} trial has expired`;
         const content = `
             <h2>Your trial has expired</h2>
-            <div style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;padding:14px 18px;border-radius:10px;margin:16px 0;font-size:13px;">❌ Your access to IMS features is now restricted.</div>
+            <div style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;padding:14px 18px;border-radius:10px;margin:16px 0;font-size:13px;">❌ Your access to features is now restricted.</div>
             <p>Hi ${adminName}, your trial period has ended. Upgrade to a subscription plan to restore full access.</p>
             <a href="${upgradeUrl}" class="button">Upgrade Now →</a>
             <p style="font-size:13px;color:#9ca3af;margin-top:20px;">Your data is safe and retained for 30 days from trial expiry.</p>
@@ -507,13 +562,16 @@ module.exports = {
 
     sendSubscriptionConfirmationEmail: async (to, adminName, planName, amount, expiryDate) => {
         const company = await getCompanyInfo();
-        const loginUrl = process.env.CLIENT_URL || 'https://instaura.live';
+        const PlatformSettings = require('../models/superadmin/PlatformSettings');
+        const ps = await PlatformSettings.getInstance();
+        const loginUrl = ps.platformApiUrl || process.env.CLIENT_URL || '';
+        const platformCurrency = ps.currency || 'USD';
         const subject = `✅ Payment confirmed — ${planName} Plan activated`;
-        const expiry = new Date(expiryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+        const expiry = new Date(expiryDate).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
         const content = `
             <h2>Payment Successful!</h2>
             <div class="box"><p>Plan<strong>${planName}</strong></p></div>
-            <div class="box"><p>Amount Paid<strong>₹${Number(amount).toLocaleString('en-IN')}</strong></p></div>
+            <div class="box"><p>Amount Paid<strong>${platformCurrency} ${Number(amount).toLocaleString()}</strong></p></div>
             <div class="box"><p>Valid Until<strong>${expiry}</strong></p></div>
             <p style="font-size:12px;color:#9ca3af;background:#fef9ec;padding:12px 16px;border-radius:8px;border:1px solid #fde68a;margin-top:16px;">⚠️ All subscription payments are <strong>non-refundable</strong>.</p>
             <a href="${loginUrl}" class="button">Go to Dashboard →</a>
@@ -524,9 +582,11 @@ module.exports = {
 
     sendRenewalReminderEmail: async (to, adminName, planName, daysLeft, renewalDate) => {
         const company = await getCompanyInfo();
-        const upgradeUrl = `${process.env.CLIENT_URL || 'https://instaura.live'}/dashboard/billing`;
+        const PlatformSettings = require('../models/superadmin/PlatformSettings');
+        const ps = await PlatformSettings.getInstance();
+        const upgradeUrl = `${ps.platformApiUrl || process.env.CLIENT_URL || ''}/dashboard/billing`;
         const subject = `⏰ Your ${planName} subscription expires in ${daysLeft} day${daysLeft !== 1 ? 's' : ''}`;
-        const expiry = new Date(renewalDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+        const expiry = new Date(renewalDate).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
         const alertColor = daysLeft <= 2 ? '#fee2e2' : '#fef3c7';
         const alertBorder = daysLeft <= 2 ? '#fca5a5' : '#fde68a';
         const alertText = daysLeft <= 2 ? '#991b1b' : '#92400e';
@@ -540,5 +600,26 @@ module.exports = {
         `;
         const html = baseLayout(subject, content, company);
         return send({ to, subject, html, templateName: 'renewal_reminder' });
+    },
+
+    sendDeletionWarningEmail: async (to, adminName, retentionDays, deletionDate) => {
+        const company = await getCompanyInfo();
+        const PlatformSettings = require('../models/superadmin/PlatformSettings');
+        const ps = await PlatformSettings.getInstance();
+        const upgradeUrl = `${ps.platformApiUrl || process.env.CLIENT_URL || ''}/dashboard/billing`;
+        const subject = `⚠️ FINAL NOTICE: Data deletion scheduled in ${retentionDays} days`;
+        const dateStr = new Date(deletionDate).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+        const content = `
+            <h2 style="color: #991b1b;">Final Data Deletion Warning</h2>
+            <div style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;padding:14px 18px;border-radius:10px;margin:16px 0;font-size:13px;">
+                🚨 Your company data is scheduled for permanent deletion on <strong>${dateStr}</strong>.
+            </div>
+            <p>Hi ${adminName},</p>
+            <p>Your trial expired ${retentionDays} days ago. According to our data retention policy, all operational data (projects, tasks, documents) associated with your account will be permanently deleted in ${retentionDays} days unless you upgrade to a paid plan.</p>
+            <p><strong>This action is irreversible.</strong></p>
+            <a href="${upgradeUrl}" class="button" style="background: #cf1d29;">Upgrade Now to Save Your Data →</a>
+        `;
+        const html = baseLayout(subject, content, company);
+        return send({ to, subject, html, templateName: 'deletion_warning' });
     },
 };

@@ -2,8 +2,7 @@
 
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
-const User = require('../models/User');
-const { Message } = require('../models/Chat');
+const dbManager = require('../utils/dbManager');
 
 // Map userId → Set of socket IDs
 const onlineUsers = new Map();
@@ -28,10 +27,16 @@ function initSocket(httpServer) {
             if (!token) return next(new Error('Authentication required'));
 
             const decoded = jwt.verify(token, process.env.JWT_SECRET);
+            
+            // Get tenant connection to find user
+            const tenantDb = await dbManager.getTenantConnection(decoded.companyId);
+            const User = tenantDb.model('User');
+            
             const user = await User.findById(decoded.id).lean();
             if (!user || !user.isActive) return next(new Error('User not found or inactive'));
 
             socket.userId = user._id.toString();
+            socket.companyId = decoded.companyId;
             socket.user = user;
             next();
         } catch (err) {
@@ -41,11 +46,17 @@ function initSocket(httpServer) {
 
     io.on('connection', (socket) => {
         const userId = socket.userId;
-        console.log(`[Socket] ${socket.user.name} connected (${socket.id})`);
+        const companyId = socket.companyId;
+        console.log(`[Socket] ${socket.user.name} connected (${socket.id}) to company ${companyId}`);
 
         // Track online users
         if (!onlineUsers.has(userId)) onlineUsers.set(userId, new Set());
         onlineUsers.get(userId).add(socket.id);
+
+        // Join company room for activity feed
+        if (companyId) {
+            socket.join(`company:${companyId}`);
+        }
 
         // Broadcast online status
         io.emit('user:online', { userId, isOnline: true });
@@ -63,6 +74,10 @@ function initSocket(httpServer) {
         socket.on('chat:message', async (data) => {
             try {
                 const { chatId, content, attachmentUrl, attachmentType } = data;
+                const tenantDb = await dbManager.getTenantConnection(companyId);
+                const Message = tenantDb.model('Message');
+                const Chat = tenantDb.model('Chat');
+
                 const msg = await Message.create({
                     chatId,
                     senderId: userId,
@@ -77,7 +92,6 @@ function initSocket(httpServer) {
                 io.to(`chat:${chatId}`).emit('chat:message', msg);
 
                 // Update chat lastActivity
-                const { Chat } = require('../models/Chat');
                 await Chat.findByIdAndUpdate(chatId, { lastMessage: msg._id, lastActivity: new Date() });
             } catch (err) {
                 socket.emit('error', { message: err.message });
@@ -96,6 +110,9 @@ function initSocket(httpServer) {
         // ── Mark messages read ───────────────────────────────────────────────────
         socket.on('chat:read', async ({ chatId }) => {
             try {
+                const tenantDb = await dbManager.getTenantConnection(companyId);
+                const Message = tenantDb.model('Message');
+                
                 await Message.updateMany(
                     { chatId, readBy: { $ne: userId } },
                     { $addToSet: { readBy: userId } }
@@ -103,6 +120,38 @@ function initSocket(httpServer) {
                 socket.to(`chat:${chatId}`).emit('chat:read', { userId, chatId });
             } catch (err) {
                 console.error('[Socket] Mark read error:', err.message);
+            }
+        });
+
+        // ── Call Signaling ───────────────────────────────────────────────────────
+        socket.on('call:initiate', ({ recipientId, roomId, type, chatName }) => {
+            const recipientSockets = onlineUsers.get(recipientId);
+            if (recipientSockets && recipientSockets.size > 0) {
+                recipientSockets.forEach(socketId => {
+                    io.to(socketId).emit('call:request', {
+                        callerId: userId,
+                        callerName: socket.user.name,
+                        callerPhoto: socket.user.photoUrl,
+                        roomId,
+                        type, // 'audio' or 'video'
+                        chatName
+                    });
+                });
+            } else {
+                socket.emit('call:error', { message: 'User is offline' });
+            }
+        });
+
+        socket.on('call:response', ({ callerId, roomId, accepted }) => {
+            const callerSockets = onlineUsers.get(callerId);
+            if (callerSockets && callerSockets.size > 0) {
+                callerSockets.forEach(socketId => {
+                    io.to(socketId).emit('call:response', {
+                        recipientId: userId,
+                        accepted,
+                        roomId
+                    });
+                });
             }
         });
 

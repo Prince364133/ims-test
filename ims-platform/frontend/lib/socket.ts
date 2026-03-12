@@ -4,7 +4,7 @@ let socket: Socket | null = null;
 
 export function getSocket(): Socket {
     if (!socket) {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('ims_token') : null;
+        const token = typeof window !== 'undefined' ? localStorage.getItem('platform_auth_token') : null;
         const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL;
 
         if (!SOCKET_URL) {

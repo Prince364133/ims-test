@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { LifeBuoy, Plus, MessageSquare, Clock, Send, Loader2, X } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import api from '../../../lib/api';
+import { useSettings } from '../../../lib/settings-context';
 
 const STATUS_COLORS: Record<string, string> = { open: 'text-amber-400 bg-amber-400/10', in_progress: 'text-blue-400 bg-blue-400/10', waiting_on_customer: 'text-purple-400 bg-purple-400/10', resolved: 'text-emerald-400 bg-emerald-400/10', closed: 'text-slate-400 bg-slate-700' };
 
@@ -65,6 +66,7 @@ function NewTicketModal({ onClose, onSuccess }: any) {
 }
 
 export default function SupportPage() {
+    const { platform } = useSettings();
     const [tickets, setTickets] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [showNew, setShowNew] = useState(false);
@@ -90,7 +92,7 @@ export default function SupportPage() {
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="text-2xl font-bold text-white flex items-center gap-2"><LifeBuoy className="w-6 h-6 text-violet-400" /> Support</h1>
-                    <p className="text-sm text-slate-400 mt-1">Get help from the platform team</p>
+                    <p className="text-sm text-slate-400 mt-1">Get help from the {platform?.platformName || 'platform'} team</p>
                 </div>
                 <button onClick={() => setShowNew(true)} disabled={usage.used >= usage.limit}
                     className="flex items-center gap-2 px-4 py-2.5 bg-violet-600 hover:bg-violet-700 disabled:bg-slate-700 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-colors">
@@ -116,7 +118,7 @@ export default function SupportPage() {
                     <div className="text-center py-16 text-slate-500">
                         <LifeBuoy className="w-10 h-10 mx-auto mb-3 opacity-30" />
                         <p>No support tickets yet.</p>
-                        <p className="text-xs mt-1">Create your first ticket to get help from the Instaura team.</p>
+                        <p className="text-xs mt-1">Create your first ticket to get help from the support team.</p>
                     </div>
                 ) : tickets.map(t => (
                     <div key={t._id} className="bg-white/5 border border-white/10 rounded-2xl p-5 hover:border-violet-500/30 transition-colors">

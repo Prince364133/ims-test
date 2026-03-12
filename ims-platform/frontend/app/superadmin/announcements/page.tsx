@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Megaphone } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import saApi from '../../../lib/superadmin-api';
+import { useModal } from '../../../lib/modal-context';
 
 const TYPE_COLORS: Record<string, string> = {
     info: 'text-sky-600 bg-sky-50 border border-sky-100',
@@ -82,21 +83,33 @@ function AnnouncementModal({ item, onClose, onSave }: any) {
 }
 
 export default function AnnouncementsPage() {
+    const modal = useModal();
     const [items, setItems] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    const [modal, setModal] = useState<any>(null);
+    const [editModal, setEditModal] = useState<any>(null);
 
     const load = async () => { setLoading(true); const { data } = await saApi.get('/announcements'); setItems(data.announcements); setLoading(false); };
     useEffect(() => { load(); }, []);
-    const del = async (id: string) => { if (!confirm('Delete announcement?')) return; await saApi.delete(`/announcements/${id}`); toast.success('Deleted'); load(); };
+    const del = async (id: string) => {
+        const ok = await modal.confirm({
+            title: 'Delete Announcement?',
+            message: 'Are you sure you want to delete this announcement? This will remove it for all users immediately.',
+            confirmText: 'Delete Announcement',
+            variant: 'danger'
+        });
+        if (!ok) return;
+        await saApi.delete(`/announcements/${id}`);
+        toast.success('Deleted');
+        load();
+    };
 
     return (
         <div className="space-y-5">
             <Toaster position="top-center" />
-            {modal !== null && <AnnouncementModal item={modal._id ? modal : null} onClose={() => setModal(null)} onSave={() => { setModal(null); load(); }} />}
+            {editModal !== null && <AnnouncementModal item={editModal._id ? editModal : null} onClose={() => setEditModal(null)} onSave={() => { setEditModal(null); load(); }} />}
             <div className="flex items-center justify-between mb-8">
                 <div><h1 className="text-2xl font-black text-slate-900 tracking-tight">Announcements</h1><p className="text-slate-500 text-sm font-medium mt-1 uppercase tracking-wider text-[10px]">Broadcast mission-critical updates to all clients</p></div>
-                <button onClick={() => setModal({})} className="group flex items-center gap-3 px-6 py-3.5 bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-black uppercase tracking-[0.15em] rounded-2xl transition-all shadow-lg shadow-sky-500/25 active:scale-95">
+                <button onClick={() => setEditModal({})} className="group flex items-center gap-3 px-6 py-3.5 bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-black uppercase tracking-[0.15em] rounded-2xl transition-all shadow-lg shadow-sky-500/25 active:scale-95">
                     <Plus className="w-4 h-4 group-hover:rotate-90 transition-transform duration-300" />
                     Publish Broadcast
                 </button>
@@ -131,7 +144,7 @@ export default function AnnouncementsPage() {
                                     </div>
                                 </div>
                                 <div className="flex flex-col gap-2 flex-shrink-0 pt-1">
-                                    <button onClick={() => setModal(a)} className="w-10 h-10 flex items-center justify-center bg-slate-50 text-slate-400 hover:text-sky-600 hover:bg-sky-50 hover:border-sky-200 border border-slate-100 rounded-xl transition-all"><Pencil className="w-4 h-4" /></button>
+                                    <button onClick={() => setEditModal(a)} className="w-10 h-10 flex items-center justify-center bg-slate-50 text-slate-400 hover:text-sky-600 hover:bg-sky-50 hover:border-sky-200 border border-slate-100 rounded-xl transition-all"><Pencil className="w-4 h-4" /></button>
                                     <button onClick={() => del(a._id)} className="w-10 h-10 flex items-center justify-center bg-slate-50 text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 border border-slate-100 rounded-xl transition-all"><Trash2 className="w-4 h-4" /></button>
                                 </div>
                             </div>

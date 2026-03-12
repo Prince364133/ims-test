@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * Subscription Cron Service — Single-tenant
- * Runs daily to expire overdue subscriptions and send reminder emails.
+ * Subscription Cron Service — Multi-tenant
+ * Runs daily to handle auto-charges and send subscription-related reminders.
  */
 
 const cron = require('node-cron');
@@ -10,12 +10,16 @@ const Subscription = require('../models/superadmin/Subscription');
 const User = require('../models/User');
 const EmailService = require('./email.service');
 const BillingService = require('./billing.service');
+const LifecycleService = require('./superadmin/lifecycle.service');
+const Company = require('../models/superadmin/Company');
 
 const REMINDER_DAYS = [5, 4, 3, 2, 1];
 
-// ─── Get Admin Email ──────────────────────────────────────────────────────────
-async function getAdminUser() {
-    return User.findOne({ roles: 'admin', isActive: true, deletedAt: null }).sort({ createdAt: 1 });
+// Helper to find the company admin details
+async function getCompanyAdmin(companyId) {
+    const company = await Company.findById(companyId);
+    if (!company) return null;
+    return { email: company.adminEmail, name: company.adminName };
 }
 
 // ─── Expire Stale Subscriptions ───────────────────────────────────────────────
@@ -28,7 +32,7 @@ async function expireSubscriptions() {
         sub.status = 'expired';
         await sub.save();
         try {
-            const admin = await getAdminUser();
+            const admin = await getCompanyAdmin(sub.companyId);
             if (admin) await EmailService.sendTrialExpiredEmail(admin.email, admin.name);
         } catch { /* non-fatal */ }
     }
@@ -48,8 +52,6 @@ async function expireSubscriptions() {
 async function sendExpiryReminders() {
     const now = new Date();
     let reminderCount = 0;
-    const admin = await getAdminUser();
-    if (!admin) return;
 
     for (const daysLeft of REMINDER_DAYS) {
         const windowStart = new Date(now);
@@ -68,10 +70,13 @@ async function sendExpiryReminders() {
         for (const sub of trialSubs) {
             if (sub.remindersSent.some(r => r.type === 'trial' && r.daysLeft === daysLeft)) continue;
             try {
-                await EmailService.sendTrialReminderEmail(admin.email, admin.name, daysLeft);
-                sub.remindersSent.push({ type: 'trial', daysLeft });
-                await sub.save();
-                reminderCount++;
+                const admin = await getCompanyAdmin(sub.companyId);
+                if (admin) {
+                    await EmailService.sendTrialReminderEmail(admin.email, admin.name, daysLeft);
+                    sub.remindersSent.push({ type: 'trial', daysLeft });
+                    await sub.save();
+                    reminderCount++;
+                }
             } catch (e) { console.error('[SubscriptionCron] Trial reminder error:', e.message); }
         }
 
@@ -84,11 +89,14 @@ async function sendExpiryReminders() {
         for (const sub of paidSubs) {
             if (sub.remindersSent.some(r => r.type === 'subscription' && r.daysLeft === daysLeft)) continue;
             try {
-                const planName = sub.planId?.planName || 'Subscription';
-                await EmailService.sendRenewalReminderEmail(admin.email, admin.name, planName, daysLeft, sub.subscriptionEndDate);
-                sub.remindersSent.push({ type: 'subscription', daysLeft });
-                await sub.save();
-                reminderCount++;
+                const admin = await getCompanyAdmin(sub.companyId);
+                if (admin) {
+                    const planName = sub.planId?.planName || 'Subscription';
+                    await EmailService.sendRenewalReminderEmail(admin.email, admin.name, planName, daysLeft, sub.subscriptionEndDate);
+                    sub.remindersSent.push({ type: 'subscription', daysLeft });
+                    await sub.save();
+                    reminderCount++;
+                }
             } catch (e) { console.error('[SubscriptionCron] Renewal reminder error:', e.message); }
         }
     }
@@ -96,12 +104,56 @@ async function sendExpiryReminders() {
     if (reminderCount > 0) console.log(`[SubscriptionCron] Sent ${reminderCount} reminder email(s)`);
 }
 
+// ─── Process Auto-Charges (e-Mandate) ─────────────────────────────────────────
+async function runAutoCharges() {
+    console.log('[SubscriptionCron] Checking for auto-charges...');
+    const now = new Date();
+
+    // Find subscriptions that are due for a charge and have a mandate setup
+    const dueSubscriptions = await Subscription.find({
+        autopayEnabled: true,
+        mandateStatus: 'authorized',
+        nextChargeDate: { $lte: now },
+        status: { $in: ['trial', 'active'] },
+    });
+
+    if (dueSubscriptions.length === 0) {
+        console.log('[SubscriptionCron] No auto-charges due today.');
+        return;
+    }
+
+    console.log(`[SubscriptionCron] Found ${dueSubscriptions.length} subscription(s) due for auto-charge.`);
+
+    for (const sub of dueSubscriptions) {
+        try {
+            console.log(`[SubscriptionCron] Initiating charge for subscription ${sub._id}`);
+            await BillingService.chargeRecurring(sub);
+            console.log(`[SubscriptionCron] Successfully initiated charge for subscription ${sub._id}. Webhook will complete the cycle.`);
+        } catch (err) {
+            console.error(`[SubscriptionCron] Failed to initiate charge for sub ${sub._id}:`, err.message);
+            // Since this failed to even initiate the Razorpay call (e.g. invalid plan, Razorpay down),
+            // we should treat it as an autopay failure.
+            await BillingService.handleAutopayFailure(sub._id);
+        }
+    }
+}
+
 // ─── Run All Jobs ─────────────────────────────────────────────────────────────
 async function runAllJobs() {
     console.log('[SubscriptionCron] Running...');
     try {
+        // 0. Process Auto Charges first (so renewals happen before expiry)
+        await runAutoCharges();
+
+        // 1. Core Lifecycle (Trials)
+        await LifecycleService.checkExpirations();
+        await LifecycleService.checkDeletionWarnings();
+        await LifecycleService.cleanupExpiredData();
+
+        // 2. Original Subscriptions
         await expireSubscriptions();
         await sendExpiryReminders();
+
         console.log('[SubscriptionCron] Done.');
     } catch (err) {
         console.error('[SubscriptionCron] Job error:', err.message);

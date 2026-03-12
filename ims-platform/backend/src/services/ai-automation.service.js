@@ -1,59 +1,102 @@
 'use strict';
 
-const { spawn } = require('child_process');
-const path = require('path');
+const AIService = require('./ai.service');
 
 /**
  * AI Automation Service
- * Bridges Node.js with Python-based AI analytics
+ * Handles AI-driven logic like document classification, task priority, and risk prediction.
+ * Multi-tenant aware: methods now accept tenant settings.
  */
 class AIAutomationService {
-    constructor() {
-        this.scriptPath = path.join(__dirname, '../automation/scripts/ai_processor.py');
+    /**
+     * Classify content using the tenant's configured AI provider
+     * @param {string} text 
+     * @param {Object} settings - Tenant settings
+     */
+    async classifyDocument(text, settings) {
+        if (!text) return { category: 'General' };
+
+        try {
+            const prompt = `Classify the following document content/description into one of these categories: [Invoice, Contract, Report, Identity, Technical, Personal, General]. Return only the category name.\n\nContent: ${text}`;
+            const category = await AIService.getInsights(prompt, settings);
+            return { category: category.trim() || 'General' };
+        } catch (err) {
+            console.error('[AIAutomationService] Classification failed:', err.message);
+            return { category: 'General' };
+        }
     }
 
     /**
-     * Call Python script for specific action
+     * Detect priority for a task based on title and description
      */
-    async #callPython(action, data) {
-        return new Promise((resolve, reject) => {
-            const pythonProcess = spawn('python', [this.scriptPath, action, JSON.stringify(data)]);
-
-            let output = '';
-            let error = '';
-
-            pythonProcess.stdout.on('data', (data) => {
-                output += data.toString();
-            });
-
-            pythonProcess.stderr.on('data', (data) => {
-                error += data.toString();
-            });
-
-            pythonProcess.on('close', (code) => {
-                if (code !== 0) {
-                    return reject(new Error(`Python process exited with code ${code}. Error: ${error}`));
-                }
-                try {
-                    resolve(JSON.parse(output));
-                } catch (e) {
-                    reject(new Error(`Failed to parse Python output: ${output}`));
-                }
-            });
-        });
+    async detectTaskPriority(title, description, settings) {
+        try {
+            const prompt = `Analyze the following task and determine its priority (High, Medium, Low). Return only the priority name.\n\nTask Title: ${title}\nDescription: ${description}`;
+            const priority = await AIService.getInsights(prompt, settings);
+            return { priority: priority.trim() || 'Medium' };
+        } catch (err) {
+            return { priority: 'Medium' };
+        }
     }
 
-    async classifyDocument(text) {
-        return this.#callPython('classify_doc', { text });
+    /**
+     * Predict project risk based on tasks
+     */
+    async predictProjectRisk(tasks, settings) {
+        try {
+            const taskData = tasks.map(t => `- ${t.title}: ${t.status}, due ${t.dueDate}`).join('\n');
+            const prompt = `Analyze these project tasks and determine the overall project risk (High, Medium, Low). Also provide a brief reason.\n\nTasks:\n${taskData}`;
+            const response = await AIService.getInsights(prompt, settings);
+
+            let risk = 'Low';
+            if (response.toLowerCase().includes('high')) risk = 'High';
+            else if (response.toLowerCase().includes('medium')) risk = 'Medium';
+
+            return { risk, reason: response };
+        } catch (err) {
+            return { risk: 'Low', reason: 'Analytics unavailable' };
+        }
     }
 
-    async detectTaskPriority(title, description) {
-        return this.#callPython('task_priority', { title, description });
+    /**
+     * Draft a follow-up email based on an opportunity or lead context
+     */
+    async draftSalesEmail(context, settings) {
+        try {
+            const prompt = `You are a professional B2B sales representative drafting an email.
+Do not use placeholders, just write a clean, concise, active-voice email.
+Context about the prospect and deal:
+${context}
+
+Draft a highly engaging, short follow-up or introductory email based on the context above.`;
+
+            const content = await AIService.getInsights(prompt, settings);
+            return { draft: content.trim() };
+        } catch (err) {
+            console.error('[AIAutomationService] Draft email failed:', err.message);
+            return { draft: 'Hello,\n\nI am reaching out regarding our recent connection. Let me know when you are available to chat.\n\nBest regards,' };
+        }
     }
 
-    async predictProjectRisk(tasks) {
-        // tasks should be an array of { status, dueDate }
-        return this.#callPython('project_risk', { tasks });
+    /**
+     * Contextual conversational AI assistant for a sales representative
+     */
+    async salesAssistantChat(query, contextData, settings) {
+        try {
+            const prompt = `You are a helpful and intelligent Sales Assistant CRM AI.
+You have access to the following context about the user's sales pipeline, leads, and metrics:
+${JSON.stringify(contextData, null, 2)}
+
+The user asks: "${query}"
+
+Answer the user strictly based on the provided context data. If the answer is not in the context, say so. Keep it professional, concise, and helpful.`;
+
+            const reply = await AIService.getInsights(prompt, settings);
+            return { reply: reply.trim() };
+        } catch (err) {
+            console.error('[AIAutomationService] Sales Chat failed:', err.message);
+            return { reply: 'Sorry, I am having trouble connecting to the AI provider.' };
+        }
     }
 }
 

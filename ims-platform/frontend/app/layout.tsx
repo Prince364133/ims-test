@@ -7,9 +7,9 @@ import { Providers } from './providers';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
-    title: 'IMS — Internal Management System',
-    description: 'Scalable, cloud-hosted Internal Management System.',
-    keywords: 'IMS, HRMS, project management, attendance',
+    title: 'Management System',
+    description: 'Scalable, cloud-hosted company management system.',
+    keywords: 'HRMS, project management, attendance, ERP, management system',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

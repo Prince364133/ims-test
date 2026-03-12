@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
-import { Building2, Search, Plus, Globe, Mail, Phone, ExternalLink, Pencil, Trash2 } from 'lucide-react';
+import { Building2, Search, Plus, Globe, Mail, Phone, ExternalLink, Pencil, Trash2, Eye } from 'lucide-react';
 import Skeleton from '../../../components/Skeleton';
 import { useAuth } from '../../../lib/auth-context';
 import AddClientModal from '../../../components/AddClientModal';
 import ConfirmModal from '../../../components/ConfirmModal';
+import ContextActions from '../../../components/dashboard/ContextActions';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
 
@@ -146,24 +147,27 @@ export default function ClientsPage() {
                                         )}
                                     </div>
                                 </div>
-                                {(user?.role === 'admin' || user?.role === 'hr') && (
-                                    <div className="flex gap-1">
-                                        <button
-                                            onClick={(e) => { e.stopPropagation(); setEditClient(client); }}
-                                            className="w-7 h-7 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors flex-shrink-0"
-                                        >
-                                            <Pencil className="w-3.5 h-3.5 text-gray-400" />
-                                        </button>
-                                        {user?.role === 'admin' && (
-                                            <button
-                                                onClick={(e) => { e.stopPropagation(); setConfirmDelete(client); }}
-                                                className="w-7 h-7 rounded-lg hover:bg-red-50 flex items-center justify-center transition-colors flex-shrink-0 group/del"
-                                            >
-                                                <Trash2 className="w-3.5 h-3.5 text-gray-400 group-hover/del:text-red-500" />
-                                            </button>
-                                        )}
-                                    </div>
-                                )}
+                                <ContextActions
+                                    actions={[
+                                        {
+                                            label: 'View',
+                                            icon: Eye,
+                                            onClick: () => router.push(`/dashboard/profile/${client._id}`),
+                                            variant: 'primary'
+                                        },
+                                        {
+                                            label: 'Edit',
+                                            icon: Pencil,
+                                            onClick: () => setEditClient(client)
+                                        },
+                                        {
+                                            label: 'Delete',
+                                            icon: Trash2,
+                                            onClick: () => setConfirmDelete(client),
+                                            variant: 'danger' as const
+                                        }
+                                    ]}
+                                />
                             </div>
 
                             {/* Contact details */}

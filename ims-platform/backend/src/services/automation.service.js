@@ -1,33 +1,30 @@
 'use strict';
 
-const AutomationLog = require('../models/AutomationLog');
-const Notification = require('../models/Notification'); // Added by instruction
 const EmailService = require('./email.service');
 const SmartNotificationService = require('./smart-notification.service');
-const AnalyticsService = require('./analytics.service');
-const User = require('../models/User');
-const { getIo, onlineUsers, initSocket } = require('../sockets'); // Modified by instruction
 
 /**
  * Automation Service - Central Event Hub
  * Handles logging and dispatching of system-wide notifications
+ * Multi-tenant aware: methods now accept tenantDb context.
  */
 class AutomationService {
     /**
      * Trigger an automation event
      * @param {Object} params - { eventType, triggeredBy, targetUser, targetClient, relatedItem, description, metadata }
+     * @param {Object} tenantDb - The tenant's database connection
      */
-    async trigger(params) {
-        const { eventType, triggeredBy, targetUser, targetClient, relatedItem, description, metadata } = params;
-
-        // Throttling check for non-critical events
-        if (targetUser && await this.#shouldThrottle(targetUser, eventType)) {
-            console.log(`Notification throttled for user ${targetUser} [${eventType}]`);
+    async trigger(params, tenantDb) {
+        if (!tenantDb) {
+            console.error('[AutomationService] tenantDb context is required for trigger');
             return null;
         }
 
+        const AutomationLog = tenantDb.model('AutomationLog');
+        const { eventType, triggeredBy, targetUser, targetClient, relatedItem, description, metadata } = params;
+
         try {
-            // 1. Create Log Entry
+            // 1. Create Log Entry (Synchronous - to provide immediate audit trail)
             const log = await AutomationLog.create({
                 eventType,
                 triggeredBy,
@@ -35,22 +32,45 @@ class AutomationService {
                 targetClient,
                 relatedItem,
                 description,
-                metadata,
+                metadata: metadata || {},
                 status: 'pending'
             });
 
-            // 2. Fetch User Details for Email (if not provided)
+            // 2. Offload processing to background queue
+            const { queueAutomation } = require('./queue.service');
+            const tenantId = tenantDb.name; // In our dbManager, tenantId is the db name
+
+            await queueAutomation('internal_trigger', { ...params, logId: log._id }, tenantId);
+
+            return log;
+        } catch (err) {
+            console.error(`[AutomationService] Error queueing [${eventType}]:`, err.message);
+            // In case of critical failure, we should have a fallback or at least a failed log
+            return null;
+        }
+    }
+
+    /**
+     * Process an automation trigger (Called by background worker)
+     */
+    async processTrigger(params, tenantDb) {
+        const AutomationLog = tenantDb.model('AutomationLog');
+        const User = tenantDb.model('User');
+        const { eventType, targetUser, logId } = params;
+
+        try {
+            // 1. Fetch User Details
             let user = null;
             if (targetUser) {
                 user = await User.findById(targetUser).select('name email preferences');
             }
 
-            // 3. Dispatch Email Notification
+            // 2. Dispatch Email Notification
             if (user && user.email) {
                 await this.#handleEmailDispatch(eventType, user, params);
             }
 
-            // 4. Dispatch Notification via Smart Service
+            // 3. Dispatch Smart Notification
             if (params.targetUser) {
                 const companyName = process.env.COMPANY_NAME || 'Your Company';
                 const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
@@ -199,30 +219,80 @@ class AutomationService {
                         message = params.description || `You were marked absent today.`;
                         actionUrl = `${clientUrl}/dashboard`;
                         break;
+                    case 'document_uploaded':
+                        subject = `New Document: ${params.metadata.fileName}`;
+                        message = `A new document "${params.metadata.fileName}" was uploaded.`;
+                        actionUrl = `${clientUrl}/dashboard/documents`;
+                        break;
+                    case 'invoice_created':
+                        subject = `New Invoice Generated: ${params.metadata.invoiceNumber}`;
+                        message = `Invoice ${params.metadata.invoiceNumber} has been created for ${params.metadata.clientName}.`;
+                        actionUrl = `${clientUrl}/dashboard/invoices`;
+                        break;
+                    case 'invoice_sent':
+                        subject = `Invoice Sent: ${params.metadata.invoiceNumber}`;
+                        message = `Invoice ${params.metadata.invoiceNumber} has been sent to the client.`;
+                        actionUrl = `${clientUrl}/dashboard/invoices`;
+                        break;
+                    case 'client_converted':
+                        subject = `Lead Converted: ${params.metadata.clientName}`;
+                        message = `Lead ${params.metadata.clientName} has been successfully converted to a client.`;
+                        actionUrl = `${clientUrl}/dashboard/clients`;
+                        break;
+                    case 'project_archived':
+                        subject = `Project Archived: ${params.metadata.projectName}`;
+                        message = `Project "${params.metadata.projectName}" has been moved to archives.`;
+                        actionUrl = `${clientUrl}/dashboard/projects`;
+                        break;
+                    case 'opportunity_deleted':
+                        subject = `Opportunity Deleted`;
+                        message = `An opportunity "${params.metadata.opportunityName}" was deleted by ${params.metadata.username}.`;
+                        actionUrl = `${clientUrl}/dashboard/sales/opportunities`;
+                        break;
                     default:
                         subject = `Update from ${companyName}`;
                         message = params.description;
                         actionUrl = clientUrl;
                 }
 
-                await SmartNotificationService.send({
-                    userId: params.targetUser,
-                    type: params.eventType,
-                    title: subject,
-                    message: message,
-                    actionUrl: actionUrl,
-                    priority: params.eventType.includes('deadline') || params.eventType.includes('risk') ? 'high' : 'medium'
+                // Rate-limit check before sending notification
+                const throttled = await this.#shouldThrottle(params.targetUser, params.eventType, AutomationLog);
+                if (!throttled) {
+                    await SmartNotificationService.send({
+                        userId: params.targetUser,
+                        type: params.eventType,
+                        title: subject,
+                        message: message,
+                        actionUrl: actionUrl,
+                        priority: params.eventType.includes('deadline') || params.eventType.includes('risk') ? 'high' : 'medium'
+                    }, tenantDb);
+                } else {
+                    console.log(`[AutomationService] Throttled notification for user ${params.targetUser}, event: ${params.eventType}`);
+                }
+            }
+
+            // 4. Update Log Status
+            if (logId) {
+                await AutomationLog.findByIdAndUpdate(logId, {
+                    status: 'success',
+                    processedAt: new Date()
                 });
             }
 
-            // 5. Update Log Status
-            log.status = 'success';
-            await log.save();
+            // 5. Broadcast for Global Activity Feed
+            // Note: Emit can still happen here, but would be async to the original request
+            const companyId = params.companyId || (tenantDb && tenantDb.name);
+            if (companyId) {
+                try {
+                    const { getIo } = require('../sockets');
+                    const io = getIo();
+                    if (io) io.to(`company:${companyId}`).emit('activity:new', { ...params, status: 'success' });
+                } catch (err) { }
+            }
 
-            return log;
+            return true;
         } catch (err) {
-            console.error(`Automation Error [${eventType}]:`, err.message);
-            // Log the failure if possible
+            console.error(`[AutomationService] Error [${eventType}]:`, err.message);
             try {
                 await AutomationLog.create({
                     eventType,
@@ -233,7 +303,7 @@ class AutomationService {
                     error: err.message
                 });
             } catch (loggingErr) {
-                console.error('Critical Logging Failure:', loggingErr.message);
+                console.error('[AutomationService] Critical Logging Failure:', loggingErr.message);
             }
         }
     }
@@ -253,7 +323,6 @@ class AutomationService {
             ...params.metadata
         };
 
-        // Simplified mapping logic - to be expanded in email.service.js
         switch (eventType) {
             case 'project_assigned':
                 subject = `New Project Assigned: ${params.metadata.projectName || 'A new project'}`;
@@ -296,21 +365,19 @@ class AutomationService {
                 templateData.ctaText = 'Review Records';
                 templateData.ctaLink = `${clientUrl}/dashboard/hr/attendance`;
                 break;
-            // Add more cases as needed...
             default:
                 subject = `Update from ${companyName}`;
                 templateData.message = params.description;
                 templateData.ctaText = 'Open Dashboard';
         }
 
-        // Call the general email sender
         await EmailService.sendTransitionalEmail(user.email, subject, templateData);
     }
+
     /**
      * Internal: Rate limit notifications to prevent spam
-     * max 5 per hour per user for non-critical alerts
      */
-    async #shouldThrottle(userId, eventType) {
+    async #shouldThrottle(userId, eventType, AutomationLog) {
         if (['project_risk_alert', 'meeting_reminder', 'project_deadline'].includes(eventType)) return false;
 
         const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
@@ -327,7 +394,9 @@ class AutomationService {
      * Basic Chat Moderation Algorithm
      */
     moderateContent(text) {
-        const blockedWords = ["abuse1", "abuse2", "badword1"]; // Example keyword list
+        // Content moderation - extend blockedWords with actual terms as needed
+        const blockedWords = [];
+        if (blockedWords.length === 0) return text;
         let moderated = text;
         blockedWords.forEach(word => {
             const reg = new RegExp(word, 'gi');

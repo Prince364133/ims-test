@@ -1,17 +1,19 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import api from '../../../lib/api';
 import { useSettings } from '../../../lib/settings-context';
 import {
     FileText, Plus, Loader2, X, Trash2, Eye,
-    Filter, CheckCircle2, Send, Banknote, AlertCircle, Printer
+    Filter, CheckCircle2, Send, Banknote, AlertCircle, Printer, CreditCard,
+    ExternalLink, Download, ShieldAlert
 } from 'lucide-react';
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../../lib/auth-context';
 import { format } from 'date-fns';
 import ConfirmModal from '../../../components/ConfirmModal';
+import ContextActions from '../../../components/dashboard/ContextActions';
 
 const STATUS_STYLES: Record<string, { badge: string; label: string; icon: any }> = {
     draft: { badge: 'badge-gray', label: 'Draft', icon: FileText },
@@ -198,8 +200,27 @@ function CreateInvoiceModal({ onClose, onSuccess, clients }: { onClose: () => vo
 }
 
 function InvoiceViewModal({ invoice, onClose }: { invoice: any; onClose: () => void }) {
-    const { company } = useSettings();
+    const { company, platform } = useSettings();
     const brandColor = company?.brandColor || '#cf1d29';
+
+    const [paying, setPaying] = useState(false);
+
+    const handlePayInvoice = async () => {
+        setPaying(true);
+        try {
+            const { data } = await api.post(`/api/finance/invoices/${invoice._id}/payment-link`);
+            if (data.linkData?.paymentLinkUrl) {
+                window.open(data.linkData.paymentLinkUrl, '_blank');
+                toast.success('Opening payment gateway...');
+            } else {
+                toast.error('Payment gateway not configured');
+            }
+        } catch (err: any) {
+            toast.error(err?.response?.data?.error || 'Failed to initiate payment');
+        } finally {
+            setPaying(false);
+        }
+    };
 
     const handlePrint = () => {
         const printContent = document.getElementById('invoice-print-content');
@@ -220,13 +241,41 @@ function InvoiceViewModal({ invoice, onClose }: { invoice: any; onClose: () => v
         window.location.reload();
     };
 
+    const handleDownloadPDF = async () => {
+        try {
+            const response = await api.get(`/api/finance/invoices/${invoice._id}/pdf`, {
+                responseType: 'blob'
+            });
+            const url = window.URL.createObjectURL(new Blob([response.data]));
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `Invoice-${invoice.invoiceNumber}.pdf`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        } catch (err) {
+            toast.error('Failed to download PDF');
+        }
+    };
+
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 print:p-0">
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden print-shadow h-[90vh] flex flex-col" id="invoice-print-content">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 no-print flex-shrink-0">
                     <h2 className="text-lg font-semibold text-gray-900">Invoice — {invoice.invoiceNumber}</h2>
-                    <div className="flex gap-2">
-                        <button onClick={handlePrint} className="btn-secondary text-xs"><Printer className="w-3.5 h-3.5" />Print</button>
+                    <div className="flex gap-2 items-center">
+                        {invoice.status === 'sent' && (
+                            <button
+                                onClick={handlePayInvoice}
+                                disabled={paying}
+                                className="btn-primary text-xs py-1.5 flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+                            >
+                                {paying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CreditCard className="w-3.5 h-3.5" />}
+                                {paying ? 'Processing...' : 'Pay Online'}
+                            </button>
+                        )}
+                        <button onClick={handlePrint} className="btn-secondary text-xs py-1.5"><Printer className="w-3.5 h-3.5" />Print</button>
+                        <button onClick={handleDownloadPDF} className="btn-secondary text-xs py-1.5 bg-gray-50 hover:bg-gray-100 border-gray-200"><Download className="w-3.5 h-3.5" />PDF</button>
                         <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center"><X className="w-4 h-4 text-gray-500" /></button>
                     </div>
                 </div>
@@ -238,7 +287,7 @@ function InvoiceViewModal({ invoice, onClose }: { invoice: any; onClose: () => v
                             {company?.companyLogo ? (
                                 <img src={company.companyLogo} alt={company.companyName} className="h-16 w-auto" />
                             ) : (
-                                <h1 className="text-3xl font-black tracking-tight" style={{ color: brandColor }}>{company?.companyName || 'Internal Management System'}</h1>
+                                <h1 className="text-3xl font-black tracking-tight" style={{ color: brandColor }}>{company?.companyName || platform?.platformName || 'Management System'}</h1>
                             )}
                             <div className="text-xs text-gray-500 max-w-xs leading-relaxed">
                                 <p className="font-bold text-gray-700 text-sm mb-1">{company?.companyName}</p>
@@ -386,6 +435,16 @@ export default function InvoicesPage() {
     useEffect(() => {
         loadInvoices();
         api.get('/api/clients', { params: { limit: 200 } }).then(({ data }) => setClients(data.clients || []));
+
+        // Track Visit (Phase 6)
+        api.post('/api/user-preferences/recent', {
+            recordId: 'invoices-management',
+            type: 'Financial',
+            label: 'Invoices',
+            href: '/dashboard/invoices'
+        }).then(() => {
+            window.dispatchEvent(new CustomEvent('recentItemsUpdated'));
+        }).catch(err => console.error('Recent tracking error:', err));
     }, [filterStatus]);
 
     async function updateStatus(id: string, status: string) {
@@ -411,6 +470,23 @@ export default function InvoicesPage() {
         }
     }
 
+    async function handleDownloadPDF(inv: any) {
+        try {
+            const response = await api.get(`/api/finance/invoices/${inv._id}/pdf`, {
+                responseType: 'blob'
+            });
+            const url = window.URL.createObjectURL(new Blob([response.data]));
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `Invoice-${inv.invoiceNumber}.pdf`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        } catch (err) {
+            toast.error('Failed to download PDF');
+        }
+    }
+
     const totalRevenue = invoices.filter(i => i.status === 'paid').reduce((s, i) => s + i.totalAmount, 0);
     const totalPending = invoices.filter(i => i.status === 'sent').reduce((s, i) => s + i.totalAmount, 0);
 
@@ -426,18 +502,20 @@ export default function InvoicesPage() {
             <div className="page-header flex items-center justify-between">
                 <div>
                     <h1 className="page-title">Invoice Management</h1>
-                    <p className="page-subtitle">Create and track client invoices</p>
+                    <p className="page-subtitle">{user?.role === 'client' ? 'View and pay your invoices' : 'Create and track client invoices'}</p>
                 </div>
-                <button onClick={() => setShowCreate(true)} className="btn-primary">
-                    <Plus className="w-4 h-4" /> Create Invoice
-                </button>
+                {user?.role !== 'client' && (
+                    <button onClick={() => setShowCreate(true)} className="btn-primary">
+                        <Plus className="w-4 h-4" /> Create Invoice
+                    </button>
+                )}
             </div>
 
             {/* KPI */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
                 {[
-                    { label: 'Paid Revenue', value: `₹${totalRevenue.toLocaleString('en-IN')}`, color: 'text-green-600', icon: Banknote, bg: 'bg-green-50' },
-                    { label: 'Outstanding', value: `₹${totalPending.toLocaleString('en-IN')}`, color: 'text-blue-600', icon: Send, bg: 'bg-blue-50' },
+                    { label: user?.role === 'client' ? 'Total Paid' : 'Paid Revenue', value: `₹${totalRevenue.toLocaleString('en-IN')}`, color: 'text-green-600', icon: Banknote, bg: 'bg-green-50' },
+                    { label: user?.role === 'client' ? 'To Be Paid' : 'Outstanding', value: `₹${totalPending.toLocaleString('en-IN')}`, color: 'text-blue-600', icon: Send, bg: 'bg-blue-50' },
                     { label: 'Total Invoices', value: invoices.length, color: 'text-indigo-600', icon: FileText, bg: 'bg-indigo-50' },
                     { label: 'Overdue', value: invoices.filter(i => i.status === 'overdue').length, color: 'text-red-600', icon: AlertCircle, bg: 'bg-red-50' },
                 ].map(k => (
@@ -495,41 +573,97 @@ export default function InvoicesPage() {
                                     const statusInfo = STATUS_STYLES[inv.status] || STATUS_STYLES.draft;
                                     const StatusIcon = statusInfo.icon;
                                     return (
-                                        <tr key={inv._id} className="group">
-                                            <td className="font-mono font-bold text-indigo-600">{inv.invoiceNumber}</td>
-                                            <td>
-                                                <p className="font-medium text-gray-800">{inv.clientName || inv.clientId?.name}</p>
-                                                {inv.clientId?.email && <p className="text-xs text-gray-400">{inv.clientId.email}</p>}
-                                            </td>
-                                            <td className="font-bold text-gray-900">₹{inv.totalAmount?.toLocaleString('en-IN')}</td>
-                                            <td className="text-sm text-gray-500">{inv.issueDate ? format(new Date(inv.issueDate), 'MMM d, yyyy') : '—'}</td>
-                                            <td className="text-sm text-gray-500">{inv.dueDate ? format(new Date(inv.dueDate), 'MMM d, yyyy') : '—'}</td>
-                                            <td>
-                                                <span className={clsx('badge text-xs flex items-center gap-1 w-fit', statusInfo.badge)}>
-                                                    <StatusIcon className="w-3 h-3" /> {statusInfo.label}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <div className="flex items-center gap-1.5">
-                                                    {inv.status === 'draft' && (
-                                                        <button onClick={() => updateStatus(inv._id, 'sent')} className="text-xs text-blue-600 hover:text-blue-800 font-medium px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 transition-colors">
-                                                            Send
-                                                        </button>
-                                                    )}
-                                                    {inv.status === 'sent' && (
-                                                        <button onClick={() => updateStatus(inv._id, 'paid')} className="text-xs text-green-600 hover:text-green-800 font-medium px-2 py-1 rounded bg-green-50 hover:bg-green-100 transition-colors">
-                                                            Mark Paid
-                                                        </button>
-                                                    )}
-                                                    <button onClick={() => setViewInvoice(inv)} className="opacity-0 group-hover:opacity-100 transition-opacity text-indigo-400 hover:text-indigo-600" title="View Invoice">
-                                                        <Eye className="w-4 h-4" />
-                                                    </button>
-                                                    <button onClick={() => setShowDeleteConfirm(inv._id)} className="opacity-0 group-hover:opacity-100 transition-opacity text-red-400 hover:text-red-600" title="Delete">
-                                                        <Trash2 className="w-4 h-4" />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
+                                        <React.Fragment key={inv._id}>
+                                            <tr className="group">
+                                                <td className="font-mono font-bold text-indigo-600">{inv.invoiceNumber}</td>
+                                                <td>
+                                                    <p className="font-medium text-gray-800">{inv.clientName || inv.clientId?.name}</p>
+                                                    {inv.clientId?.email && <p className="text-xs text-gray-400">{inv.clientId.email}</p>}
+                                                </td>
+                                                <td className="font-bold text-gray-900">
+                                                    <div className="flex flex-col gap-1">
+                                                        <span>₹{inv.totalAmount?.toLocaleString('en-IN')}</span>
+                                                        {inv.riskScore !== undefined && inv.riskScore > 20 && (
+                                                            <span className={clsx(
+                                                                "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border w-fit",
+                                                                inv.riskScore > 50 ? "bg-red-50 text-red-600 border-red-100" : "bg-amber-50 text-amber-600 border-amber-100"
+                                                            )}>
+                                                                <ShieldAlert className="w-2.5 h-2.5" />
+                                                                Risk: {inv.riskScore}%
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td className="text-sm text-gray-500">{inv.issueDate ? format(new Date(inv.issueDate), 'MMM d, yyyy') : '—'}</td>
+                                                <td className="text-sm text-gray-500">{inv.dueDate ? format(new Date(inv.dueDate), 'MMM d, yyyy') : '—'}</td>
+                                                <td>
+                                                    <span className={clsx('badge text-xs flex items-center gap-1 w-fit', statusInfo.badge)}>
+                                                        <StatusIcon className="w-3 h-3" /> {statusInfo.label}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <div className="flex justify-end">
+                                                        <ContextActions
+                                                            actions={[
+                                                                {
+                                                                    label: 'View',
+                                                                    icon: Eye,
+                                                                    onClick: () => setViewInvoice(inv),
+                                                                    variant: 'primary'
+                                                                },
+                                                                ...(user?.role !== 'client' && inv.status === 'draft' ? [{
+                                                                    label: 'Send',
+                                                                    icon: Send,
+                                                                    onClick: () => updateStatus(inv._id, 'sent')
+                                                                }] : []),
+                                                                ...(user?.role !== 'client' && inv.status === 'sent' ? [{
+                                                                    label: 'Mark Paid',
+                                                                    icon: CheckCircle2,
+                                                                    onClick: () => updateStatus(inv._id, 'paid')
+                                                                }] : []),
+                                                                {
+                                                                    label: 'Download',
+                                                                    icon: Download,
+                                                                    onClick: () => handleDownloadPDF(inv)
+                                                                },
+                                                                ...(user?.role !== 'client' ? [{
+                                                                    label: 'Delete',
+                                                                    icon: Trash2,
+                                                                    onClick: () => setShowDeleteConfirm(inv._id),
+                                                                    variant: 'danger' as const
+                                                                }] : [])
+                                                            ]}
+                                                        />
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                            {/* Risk Notes Row */}
+                                            {inv.riskScore !== undefined && inv.riskScore > 20 && inv.riskNotes && inv.riskNotes.length > 0 && (
+                                                <tr className="border-none">
+                                                    <td colSpan={7} className="px-6 py-0 pb-3">
+                                                        <div className={clsx(
+                                                            "p-3 rounded-xl border flex flex-col gap-1.5 ml-8",
+                                                            inv.riskScore > 50 ? "bg-red-50 border-red-100" : "bg-amber-50 border-amber-100"
+                                                        )}>
+                                                            <div className="flex items-center gap-2">
+                                                                <ShieldAlert className={clsx("w-3.5 h-3.5", inv.riskScore > 50 ? "text-red-600" : "text-amber-600")} />
+                                                                <p className={clsx("text-[10px] font-bold uppercase tracking-wider", inv.riskScore > 50 ? "text-red-700" : "text-amber-700")}>
+                                                                    Fraud Risk Analysis ({inv.riskScore}%)
+                                                                </p>
+                                                            </div>
+                                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1">
+                                                                {inv.riskNotes.map((note, idx) => (
+                                                                    <p key={idx} className="text-[11px] text-gray-600 flex items-center gap-1.5">
+                                                                        <span className={clsx("w-1 h-1 rounded-full", inv.riskScore > 50 ? "bg-red-400" : "bg-amber-400")} />
+                                                                        {note}
+                                                                    </p>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </React.Fragment>
                                     );
                                 })}
                             </tbody>

@@ -1,13 +1,22 @@
 'use strict';
 
-const Settings = require('../models/Settings');
-
 /**
  * AI Service for dynamic provider management
+ * Supports multi-tenancy by accepting tenant-specific settings
  */
 class AIService {
-    async getClient() {
-        const settings = await Settings.findOne();
+    /**
+     * Gets a configured AI client
+     * @param {Object} settings - Tenant-specific settings (optional)
+     */
+    async getClient(settings) {
+        // If no settings provided, it won't be able to fetch them globally in a multi-tenant way safely
+        // unless we have a clear system-wide default. For this platform, we prefer passed settings.
+        if (!settings) {
+            const GlobalSettings = require('../models/Settings');
+            settings = await GlobalSettings.findOne().lean();
+        }
+
         if (!settings || !settings.aiProvider || settings.aiProvider === 'none') {
             return null;
         }
@@ -17,13 +26,14 @@ class AIService {
         try {
             if (provider === 'gemini') {
                 if (!settings.geminiKey) return null;
-                const { GoogleGenAI } = require('@google/genai');
-                const genAI = new GoogleGenAI(settings.geminiKey);
+                const { GoogleGenerativeAI } = require('@google/generative-ai');
+                const genAI = new GoogleGenerativeAI(settings.geminiKey);
                 return {
                     provider: 'gemini',
                     client: genAI.getGenerativeModel({ model: "gemini-1.5-flash" }),
                     generate: async (prompt) => {
-                        const result = await genAI.getGenerativeModel({ model: "gemini-1.5-flash" }).generateContent(prompt);
+                        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+                        const result = await model.generateContent(prompt);
                         return result.response.text();
                     }
                 };
@@ -63,15 +73,20 @@ class AIService {
                 };
             }
         } catch (err) {
-            console.error(`AI Client initialization failed for ${provider}:`, err);
+            console.error(`[AI Service] Initialization failed for ${provider}:`, err.message);
             return null;
         }
 
         return null;
     }
 
-    async getInsights(prompt) {
-        const client = await this.getClient();
+    /**
+     * Generates insights using the configured provider
+     * @param {string} prompt 
+     * @param {Object} settings - Tenant-specific settings
+     */
+    async getInsights(prompt, settings) {
+        const client = await this.getClient(settings);
         if (!client) {
             return "AI Insights currently unavailable. Please configure your AI provider in Settings.";
         }
@@ -79,7 +94,7 @@ class AIService {
         try {
             return await client.generate(prompt);
         } catch (err) {
-            console.error(`AI Insight generation failed (${client.provider}):`, err);
+            console.error(`[AI Service] Insight generation failed (${client.provider}):`, err.message);
             return "Failed to generate AI insights. Please check your API key and connection settings.";
         }
     }

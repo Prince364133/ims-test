@@ -27,4 +27,5 @@ goalSchema.pre(/^find/, function (next) {
     next();
 });
 
-module.exports = mongoose.model('Goal', goalSchema);
+module.exports = goalSchema;
+

@@ -2,6 +2,14 @@
 
 require('dotenv').config();
 
+process.on('unhandledRejection', (reason, promise) => {
+    console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+    console.error('Uncaught Exception thrown:', err);
+});
+
 // ─── Sentry must be initialized FIRST ────────────────────────────────────────
 const Sentry = require('./src/config/sentry');
 
@@ -12,6 +20,7 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const compression = require('compression');
 const rateLimit = require('express-rate-limit');
+const mongoSanitize = require('express-mongo-sanitize');
 
 const { connectDB } = require('./src/config/db');
 const { initSocket } = require('./src/sockets');
@@ -42,12 +51,21 @@ const leaveRoutes = require('./src/routes/leave.routes');
 const superAdminRoutes = require('./src/routes/superadmin.routes');
 const supportRoutes = require('./src/routes/support.routes');
 const billingRoutes = require('./src/routes/billing.routes');
+const salesRoutes = require('./src/routes/sales.routes');
+const analyticsRoutes = require('./src/routes/analytics.routes');
 const subscriptionGuard = require('./src/middleware/subscription-guard');
 const SubscriptionCronService = require('./src/services/subscriptionCron.service');
 
 // ─── App setup ────────────────────────────────────────────────────────────────
 const app = express();
 const server = http.createServer(app);
+
+// ─── JWT Hardening ──────────────────────────────────────────────────────────
+const JWT_SECRET = process.env.JWT_SECRET || process.env.JWT_ACCESS_SECRET;
+if (!JWT_SECRET && process.env.NODE_ENV === 'production') {
+    console.error('❌ FATAL: JWT_SECRET or JWT_ACCESS_SECRET must be defined in production.');
+    process.exit(1);
+}
 
 // ─── Security middleware ───────────────────────────────────────────────────────
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
@@ -67,28 +85,38 @@ app.use(cors({
 
 // ─── Body parsing ─────────────────────────────────────────────────────────────
 app.use(express.json({
-    limit: '10mb',
+    limit: '5mb',
     verify: (req, res, buf) => { req.rawBody = buf; }
 }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+app.use(mongoSanitize());
 app.use('/uploads', express.static('uploads'));
 
 // ─── Logging ──────────────────────────────────────────────────────────────────
 if (process.env.NODE_ENV !== 'test') {
-    app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+    // Only log in dev or if explicitly enabled to save I/O in production
+    if (process.env.NODE_ENV === 'development') {
+        app.use(morgan('dev'));
+    } else if (process.env.ENABLE_ACCESS_LOGS === 'true') {
+        app.use(morgan('combined'));
+    }
 }
 
 // ─── Rate limiting ────────────────────────────────────────────────────────────
 const globalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 min
-    max: 300,
+    max: 3000, // Increased for dev; will be handled by skip logic for localhost
     standardHeaders: true,
     legacyHeaders: false,
+    skip: (req) => {
+        const host = req.headers.host || '';
+        return host.includes('localhost') || host.includes('127.0.0.1');
+    },
     message: { error: 'Too many requests, please try again later.' },
 });
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 20,
+    max: 50,
     message: { error: 'Too many auth attempts, please try again later.' },
 });
 app.use(globalLimiter);
@@ -100,58 +128,14 @@ app.use(Sentry.Handlers.requestHandler());
 app.use(require('./src/middleware/tenant-db'));
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
-app.use('/api/auth', authLimiter, authRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/projects', projectRoutes);
-app.use('/api/tasks', taskRoutes);
-app.use('/api/clients', clientRoutes);
-app.use('/api/attendance', attendanceRoutes);
-app.use('/api/hrms', hrmsRoutes);
-app.use('/api/chat', chatRoutes);
-app.use('/api/notifications', notificationRoutes);
-app.use('/api/files', fileRoutes);
-app.use('/api/goals', goalRoutes);
-app.use('/api/jobs', jobRoutes);
-app.use('/api/applications', applicationRoutes);
-app.use('/api/salary', salaryRoutes);
-app.use('/api/webhooks', webhookRoutes);
-app.use('/health', healthRoutes);
-app.use('/api/ai', aiRoutes);
-app.use('/api/settings', settingsRoutes);
-app.use('/api/leaves', leaveRoutes);
-app.use('/api/public', require('./src/routes/public.routes'));
-app.use('/api/emails', require('./src/routes/email.routes'));
-app.use('/api/audit', require('./src/routes/audit.routes'));
-app.use('/api/calendar', require('./src/routes/calendar.routes'));
-app.use('/api/timelogs', require('./src/routes/timelog.routes'));
-app.use('/api/expenses', require('./src/routes/expense.routes'));
-app.use('/api/invoices', require('./src/routes/invoice.routes'));
-app.use('/api/onboarding', require('./src/routes/onboarding.routes'));
-app.use('/api/reviews', require('./src/routes/review.routes'));
-app.use('/api/milestones', require('./src/routes/milestone.routes'));
-app.use('/api/inventory', require('./src/routes/inventory.routes'));
-app.use('/api/assets', require('./src/routes/asset.routes'));
-app.use('/api/company-config', require('./src/routes/company-config.routes'));
-app.use('/api/setup', require('./src/routes/setup.routes'));
+app.use('/api', require('./src/routes/index.routes'));
 
-// ─── Global Subscription Guard ────────────────────────────────────────────────
-// Protects all following routes based on trial/plan status
-app.use(subscriptionGuard);
-
-// ─── Super Admin (isolated) ────────────────────────────────────────────────────
-app.use('/api/superadmin', superAdminRoutes);
-
-// ─── Company-side Support Tickets ─────────────────────────────────────────────
-app.use('/api/support/tickets', supportRoutes);
-
-// ─── Billing & Subscription ────────────────────────────────────────────────────
-app.use('/api/billing', billingRoutes);
 
 // ─── Root ─────────────────────────────────────────────────────────────────────
 app.get('/', (req, res) => {
     res.json({
         status: 'ok',
-        message: '🚀 Internal Management System API v2.0 is running',
+        message: '🚀 Platform API is running',
         environment: process.env.NODE_ENV,
         timestamp: new Date().toISOString(),
     });
@@ -179,7 +163,7 @@ async function bootstrap() {
         CronService.init(); // Initialize Scheduled Tasks
         SubscriptionCronService.start(); // Subscription expiry + reminder emails
         server.listen(PORT, () => {
-            console.log(`\n🚀 IMS API running on port ${PORT}`);
+            console.log(`\n🚀 Platform API running on port ${PORT}`);
             console.log(`📡 Environment: ${process.env.NODE_ENV}`);
             console.log(`🌐 CORS origin: ${allowedOrigins.join(', ')}\n`);
         });

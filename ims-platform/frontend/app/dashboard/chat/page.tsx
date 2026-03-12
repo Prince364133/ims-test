@@ -9,15 +9,16 @@ import {
     MessageSquare, Send, Search, Users, Plus, Loader2,
     CheckCheck, X, Hash, Settings, UserPlus, Trash2,
     Reply, Pin, MoreVertical, AtSign, Smile, Bell, BellOff,
-    Shield, ChevronDown, LogOut, Menu,
+    Shield, ChevronDown, LogOut, Menu, Video, Phone,
     Rocket, BarChart2, Target, Lightbulb, Flame, Zap, Star, Megaphone, Wrench, PartyPopper
 } from 'lucide-react';
 import clsx from 'clsx';
 import { format, isToday, isYesterday } from 'date-fns';
+import { useSettings } from '../../../lib/settings-context';
 import toast from 'react-hot-toast';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-interface User { _id: string; name: string; email: string; photoUrl?: string; role: string; }
+interface User { _id: string; name: string; email: string; photoUrl?: string; role: string; companyId?: string; }
 interface Message {
     _id: string; chatId: string;
     senderId: User;
@@ -35,6 +36,43 @@ interface Chat {
     lastMessage?: Message; lastActivity?: string;
     pinnedMessages?: string[];
     createdBy?: string;
+}
+
+function IncomingCallOverlay({ call, onAccept, onReject }: { call: any; onAccept: () => void; onReject: () => void }) {
+    return (
+        <div className="fixed inset-0 z-[100] bg-indigo-900/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-300">
+            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-8 text-center space-y-6 transform animate-in zoom-in-95 duration-300">
+                <div className="relative mx-auto w-24 h-24">
+                    <div className="absolute inset-0 bg-indigo-500 rounded-full animate-ping opacity-20" />
+                    <Avatar user={call.caller} size="lg" />
+                    <div className="absolute -bottom-1 -right-1 bg-emerald-500 rounded-full p-1.5 border-4 border-white">
+                        {call.type === 'video' ? <Video className="w-4 h-4 text-white" /> : <Phone className="w-4 h-4 text-white" />}
+                    </div>
+                </div>
+                <div>
+                    <h3 className="text-xl font-bold text-gray-900">{call.caller.name}</h3>
+                    <p className="text-gray-500 mt-1">Incoming {call.type} call...</p>
+                    {call.chatName && <p className="text-xs text-indigo-500 font-medium mt-2 bg-indigo-50 inline-block px-3 py-1 rounded-full">{call.chatName}</p>}
+                </div>
+                <div className="flex gap-4 pt-4">
+                    <button onClick={onReject} className="flex-1 bg-red-50 hover:bg-red-100 text-red-600 font-bold py-4 rounded-2xl transition-all flex flex-col items-center gap-2">
+                        <div className="w-12 h-12 bg-red-500 rounded-full flex items-center justify-center text-white shadow-lg shadow-red-200">
+                            <X className="w-6 h-6" />
+                        </div>
+                        <span className="text-xs uppercase tracking-wider">Decline</span>
+                    </button>
+                    <button onClick={onAccept} className="flex-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-600 font-bold py-4 rounded-2xl transition-all flex flex-col items-center gap-2">
+                        <div className="w-12 h-12 bg-emerald-500 rounded-full flex items-center justify-center text-white shadow-lg shadow-emerald-200 animate-bounce">
+                            {call.type === 'video' ? <Video className="w-6 h-6" /> : <Phone className="w-6 h-6" />}
+                        </div>
+                        <span className="text-xs uppercase tracking-wider">Accept</span>
+                    </button>
+                </div>
+            </div>
+            {/* Audio element for ringtone */}
+            <audio autoPlay loop src="/ringtone.mp3" className="hidden" />
+        </div>
+    );
 }
 
 const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🔥', '✅', '🎉'];
@@ -97,24 +135,32 @@ function NewChatModal({ onClose, onChatCreated, currentUser }: { onClose: () => 
     const isAdminOrHR = ['admin', 'hr', 'manager'].includes(currentUser.role);
 
     useEffect(() => {
-        Promise.all([
-            api.get('/api/users', { params: { limit: 200 } }),
-            api.get('/api/clients', { params: { limit: 200 } })
-        ]).then(([usersRes, clientsRes]) => {
-            const allUsers = usersRes.data.users || [];
-            const allClients = (clientsRes.data.clients || []).map((c: any) => ({
-                _id: c._id,
-                name: c.name,
-                email: c.email,
-                photoUrl: c.logoUrl,
-                role: 'client'
-            }));
-            const combined = [...allUsers, ...allClients];
-            setUsers(combined.filter((u: User) => u._id !== currentUser._id));
-        })
-            .catch(() => { })
-            .finally(() => setFetching(false));
+        const fetchData = async () => {
+            try {
+                const [usersRes, clientsRes] = await Promise.all([
+                    api.get('/api/users', { params: { limit: 200 } }),
+                    api.get('/api/clients', { params: { limit: 200 } })
+                ]);
+                const allUsers = usersRes.data.users || [];
+                const allClients = (clientsRes.data.clients || []).map((c: any) => ({
+                    _id: c._id,
+                    name: c.name,
+                    email: c.email,
+                    photoUrl: c.logoUrl,
+                    role: 'client'
+                }));
+                const combined = [...allUsers, ...allClients];
+                setUsers(combined.filter((u: User) => u._id !== currentUser._id));
+            } catch (err: any) {
+                console.error('Error fetching chat users:', err);
+                toast.error('Failed to load users for chat');
+            } finally {
+                setFetching(false);
+            }
+        };
+        fetchData();
     }, [currentUser._id]);
+
 
     const filtered = users.filter(u =>
         u.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -211,7 +257,7 @@ function NewChatModal({ onClose, onChatCreated, currentUser }: { onClose: () => 
                             return (
                                 <button key={u._id} onClick={() => toggle(u._id)}
                                     className={clsx('w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all', isSelected ? 'bg-indigo-50 border border-indigo-200' : 'hover:bg-gray-50 border border-transparent')}>
-                                    <div className={clsx('w-5 h-5 rounded flex items-center justify-center border-2 flex-shrink-0 transition-all', isSelected ? 'bg-indigo-500 border-indigo-500' : 'border-gray-300')}>
+                                    <div className="w-5 h-5 rounded flex items-center justify-center border-2 flex-shrink-0 transition-all">
                                         {isSelected && <CheckCheck className="w-3 h-3 text-white" />}
                                     </div>
                                     <Avatar user={u} size="sm" />
@@ -385,14 +431,15 @@ function GroupInfoPanel({ chat, currentUser, onClose, onUpdated }: { chat: Chat;
 
 // ── Main Chat Page ────────────────────────────────────────────────────────────
 export default function ChatPage() {
+    const { platform } = useSettings();
     return (
         <Suspense fallback={<div className="flex items-center justify-center py-20"><Loader2 className="w-10 h-10 animate-spin text-indigo-500" /></div>}>
-            <ChatPageContent />
+            <ChatPageContent platform={platform} />
         </Suspense>
     );
 }
 
-function ChatPageContent() {
+function ChatPageContent({ platform }: { platform: any }) {
     const { user } = useAuth();
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -415,6 +462,7 @@ function ChatPageContent() {
     const [showMentions, setShowMentions] = useState(false);
     const [clientChatAllowed, setClientChatAllowed] = useState(true);
     const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
+    const [incomingCall, setIncomingCall] = useState<any>(null);
     const [sidebarMinimized, setSidebarMinimized] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const typingTimeout = useRef<NodeJS.Timeout | null>(null);
@@ -477,8 +525,30 @@ function ChatPageContent() {
         socket.on('chat:stop_typing', ({ userId }: { userId: string }) => setTypingUsers(p => p.filter(id => id !== userId)));
         socket.on('user:online', ({ userId }: { userId: string }) => setOnlineUsers(p => new Set([...p, userId])));
         socket.on('user:offline', ({ userId }: { userId: string }) => setOnlineUsers(p => { const s = new Set(p); s.delete(userId); return s; }));
-        return () => { socket.off('chat:message'); socket.off('chat:typing'); socket.off('chat:stop_typing'); socket.off('user:online'); socket.off('user:offline'); };
-    }, []);
+
+        // Call signaling
+        socket.on('call:request', (data) => {
+            setIncomingCall(data);
+        });
+
+        socket.on('call:response', ({ accepted, roomId, callerId }) => {
+            if (accepted) {
+                router.push(`/dashboard/meeting/${roomId}`);
+            } else if (callerId === user?._id) {
+                toast.error('Call rejected');
+            }
+        });
+
+        return () => {
+            socket.off('chat:message');
+            socket.off('chat:typing');
+            socket.off('chat:stop_typing');
+            socket.off('user:online');
+            socket.off('user:offline');
+            socket.off('call:request');
+            socket.off('call:response');
+        };
+    }, [user?._id]);
 
     const selectChat = async (chat: Chat) => {
         if (activeChat) socket.emit('chat:leave', { chatId: activeChat._id });
@@ -594,6 +664,48 @@ function ChatPageContent() {
     };
     const getChatOther = (chat: Chat) => chat.members.find(m => m._id !== user?._id);
     const isOtherOnline = (chat: Chat) => { const o = getChatOther(chat); return o ? onlineUsers.has(o._id) : false; };
+
+    const handleCallResponse = (accepted: boolean) => {
+        if (!incomingCall) return;
+        socket.emit('call:response', {
+            callerId: incomingCall.callerId,
+            accepted,
+            roomId: incomingCall.roomId
+        });
+        if (accepted) {
+            router.push(`/dashboard/meeting/${incomingCall.roomId}`);
+        }
+        setIncomingCall(null);
+    };
+
+    const initiateCall = (type: 'audio' | 'video') => {
+        if (!activeChat) return;
+        const other = getChatOther(activeChat);
+        if (!other) return toast.error('Group calling coming soon!');
+
+        const roomId = `v-${user?.companyId}-call-${Date.now()}`;
+        socket.emit('call:initiate', {
+            recipientId: other._id,
+            roomId,
+            type,
+            chatName: getChatName(activeChat)
+        });
+
+        // Redirect caller directly to the room
+        router.push(`/dashboard/meeting/${roomId}`);
+    };
+
+    const startAdHocMeeting = () => {
+        if (!activeChat) return;
+        const roomId = `v-${user?.companyId}-meeting-${Date.now()}`;
+        // In a real app, you might want to send a system message to the chat
+        socket.emit('chat:message', {
+            chatId: activeChat._id,
+            content: `Started a meeting: [Join Meeting](${window.location.origin}/dashboard/meeting/${roomId})`,
+            isSystem: true
+        });
+        router.push(`/dashboard/meeting/${roomId}`);
+    };
 
     const mentionSuggestions = allUsers.filter(u =>
         u._id !== user?._id &&
@@ -802,11 +914,26 @@ function ChatPageContent() {
                                 {typingUsers.length > 0 && <span className="text-indigo-500 ml-2 animate-pulse">typing...</span>}
                             </p>
                         </div>
-                        {activeChat.isGroup && (
-                            <button onClick={() => setShowGroupInfo(p => !p)} className={clsx('p-2 rounded-xl hover:bg-gray-100 transition-colors', showGroupInfo && 'bg-indigo-50 text-indigo-600')}>
-                                <Users className="w-4 h-4" />
+                        <div className="flex items-center gap-1">
+                            {!activeChat.isGroup && (
+                                <>
+                                    <button onClick={() => initiateCall('audio')} className="p-2 rounded-xl text-gray-500 hover:bg-gray-100 transition-colors" title="Audio Call">
+                                        <Phone className="w-4 h-4" />
+                                    </button>
+                                    <button onClick={() => initiateCall('video')} className="p-2 rounded-xl text-gray-500 hover:bg-gray-100 transition-colors" title="Video Call">
+                                        <Video className="w-4 h-4" />
+                                    </button>
+                                </>
+                            )}
+                            <button onClick={startAdHocMeeting} className="p-2 rounded-xl text-indigo-600 hover:bg-indigo-50 transition-colors" title="Start Meeting">
+                                <Plus className="w-4 h-4" />
                             </button>
-                        )}
+                            {activeChat.isGroup && (
+                                <button onClick={() => setShowGroupInfo(p => !p)} className={clsx('p-2 rounded-xl hover:bg-gray-100 transition-colors', showGroupInfo && 'bg-indigo-50 text-indigo-600')}>
+                                    <Users className="w-4 h-4" />
+                                </button>
+                            )}
+                        </div>
                     </div>
 
                     <div className="flex flex-1 min-h-0">
@@ -841,6 +968,7 @@ function ChatPageContent() {
                                         <div className="flex-1 min-w-0">
                                             <p className="text-xs font-semibold text-indigo-600">{replyTo.senderId.name}</p>
                                             <p className="text-xs text-gray-500 truncate">{replyTo.content}</p>
+                                            <p className="text-[10px] text-gray-400 mt-1">This room is for general discussions across {platform?.platformName || 'the system'}.</p>
                                         </div>
                                         <button onClick={() => setReplyTo(null)} className="p-1 hover:bg-white rounded text-gray-400"><X className="w-3 h-3" /></button>
                                     </div>
@@ -904,7 +1032,7 @@ function ChatPageContent() {
                     <div className="w-16 h-16 rounded-2xl bg-indigo-50 flex items-center justify-center mb-4 shadow-sm">
                         <MessageSquare className="w-8 h-8 text-indigo-400" />
                     </div>
-                    <h3 className="font-semibold text-gray-900 mb-1 text-lg">IMS Chat</h3>
+                    <h3 className="font-semibold text-gray-900 mb-1 text-lg">{platform?.platformName || 'System'} Chat</h3>
                     <p className="text-sm text-gray-500 max-w-xs mb-6">Send and receive messages seamlessly within the internal management system.</p>
                     <button onClick={() => setShowNewChat(true)} className="btn-primary rounded-full px-6 shadow-md">
                         <Plus className="w-4 h-4 mr-1" /> Start New Conversation
@@ -927,25 +1055,24 @@ function ChatPageContent() {
 
             {/* ── Delete Message Modal ───────────────────────────────────────── */}
             {messageToDelete && (
-                <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden transform transition-all">
-                        <div className="p-6">
-                            <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center mb-4 mx-auto">
-                                <Trash2 className="w-6 h-6 text-red-500" />
-                            </div>
-                            <h3 className="text-lg font-bold text-gray-900 text-center mb-2">Delete message?</h3>
-                            <p className="text-sm text-gray-500 text-center">Are you sure you want to delete this message? This action cannot be undone.</p>
-                        </div>
-                        <div className="bg-gray-50 px-6 py-4 flex gap-3">
-                            <button onClick={() => setMessageToDelete(null)} className="btn-secondary flex-1 py-2 rounded-xl text-gray-700 bg-white border-gray-200">
-                                Cancel
-                            </button>
-                            <button onClick={confirmDeleteMsg} className="btn-primary flex-1 py-2 rounded-xl bg-red-500 hover:bg-red-600 text-white border-transparent">
-                                Delete
-                            </button>
+                <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+                        <h3 className="text-lg font-bold text-gray-900 mb-2">Delete Message?</h3>
+                        <p className="text-sm text-gray-500 mb-6">This action cannot be undone. The message will be replaced with a deletion note.</p>
+                        <div className="flex gap-3">
+                            <button onClick={() => setMessageToDelete(null)} className="btn-secondary flex-1">Cancel</button>
+                            <button onClick={confirmDeleteMsg} className="btn-danger flex-1">Delete</button>
                         </div>
                     </div>
                 </div>
+            )}
+
+            {incomingCall && (
+                <IncomingCallOverlay
+                    call={incomingCall}
+                    onAccept={() => handleCallResponse(true)}
+                    onReject={() => handleCallResponse(false)}
+                />
             )}
         </div>
     );

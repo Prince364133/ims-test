@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react';
 import { Search, Trash2, UserX } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import saApi from '../../../lib/superadmin-api';
+import { useModal } from '../../../lib/modal-context';
 
 export default function UsersPage() {
+    const modal = useModal();
     const [users, setUsers] = useState<any[]>([]);
     const [total, setTotal] = useState(0);
     const [search, setSearch] = useState('');
@@ -20,8 +22,29 @@ export default function UsersPage() {
 
     useEffect(() => { load(); }, [search]);
 
-    const suspend = async (id: string) => { if (!confirm('Suspend this user?')) return; await saApi.put(`/users/${id}/suspend`); toast.success('User suspended'); load(); };
-    const del = async (id: string) => { if (!confirm('Delete this user permanently?')) return; await saApi.delete(`/users/${id}`); toast.success('User deleted'); load(); };
+    const suspend = async (id: string, companyId?: string) => {
+        if (!await modal.confirm({
+            title: 'Suspend User',
+            message: 'Are you sure you want to suspend this user? They will lose access immediately.',
+            confirmText: 'Suspend',
+            variant: 'warning'
+        })) return;
+        await saApi.put(`/users/${id}/suspend`, null, { params: { companyId } });
+        toast.success('User suspended');
+        load();
+    };
+
+    const del = async (id: string, companyId?: string) => {
+        if (!await modal.confirm({
+            title: 'Delete User',
+            message: 'Are you sure you want to delete this user permanently? This action cannot be undone.',
+            confirmText: 'Delete',
+            variant: 'danger'
+        })) return;
+        await saApi.delete(`/users/${id}`, { params: { companyId } });
+        toast.success('User deleted');
+        load();
+    };
 
     return (
         <div className="space-y-5">
@@ -36,7 +59,7 @@ export default function UsersPage() {
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
                 <table className="w-full text-sm">
-                    <thead><tr className="bg-slate-50/50 border-b border-slate-200">{['User', 'Email', 'Role', 'Status', 'Joined', 'Actions'].map(h => <th key={h} className="text-left px-5 py-3.5 text-slate-500 font-bold text-xs uppercase tracking-wider">{h}</th>)}</tr></thead>
+                    <thead><tr className="bg-slate-50/50 border-b border-slate-200">{['User', 'Email', 'Company', 'Role', 'Status', 'Actions'].map(h => <th key={h} className="text-left px-5 py-3.5 text-slate-500 font-bold text-xs uppercase tracking-wider">{h}</th>)}</tr></thead>
                     <tbody className="divide-y divide-slate-100">
                         {loading ? [...Array(5)].map((_, i) => <tr key={i}><td colSpan={6}><div className="h-10 bg-slate-100 rounded animate-pulse mx-5 my-2" /></td></tr>) : users.map(u => (
                             <tr key={u._id} className="hover:bg-sky-50/30 transition-colors group">
@@ -47,12 +70,12 @@ export default function UsersPage() {
                                     </div>
                                 </td>
                                 <td className="px-5 py-4 text-slate-500 text-xs font-medium">{u.email}</td>
+                                <td className="px-5 py-4 text-slate-500 text-xs font-semibold">{u.companyName || 'System Platform'}</td>
                                 <td className="px-5 py-4"><span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700 uppercase tracking-wider border border-slate-200">{u.role}</span></td>
                                 <td className="px-5 py-4"><span className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${u.isActive !== false ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>{u.isActive !== false ? 'Active' : 'Suspended'}</span></td>
-                                <td className="px-5 py-4 text-slate-400 text-xs font-medium">{new Date(u.createdAt).toLocaleDateString()}</td>
                                 <td className="px-5 py-4"><div className="flex gap-1 justify-end">
-                                    <button onClick={() => suspend(u._id)} className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-all"><UserX className="w-4 h-4" /></button>
-                                    <button onClick={() => del(u._id)} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"><Trash2 className="w-4 h-4" /></button>
+                                    <button onClick={() => suspend(u._id, u.companyId)} className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-all"><UserX className="w-4 h-4" /></button>
+                                    <button onClick={() => del(u._id, u.companyId)} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"><Trash2 className="w-4 h-4" /></button>
                                 </div></td>
                             </tr>
                         ))}

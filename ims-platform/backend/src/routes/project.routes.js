@@ -16,5 +16,7 @@ router.put('/:id/clients', protect, requireManager, ctrl.updateClients);
 router.get('/:id/tasks', protect, ctrl.getProjectTasks);
 router.get('/:id/notes', protect, ctrl.getProjectNotes);
 router.post('/:id/notes', protect, ctrl.createProjectNote);
+router.put('/:id/notes/:noteId', protect, ctrl.updateProjectNote);
+router.delete('/:id/notes/:noteId', protect, ctrl.deleteProjectNote);
 
 module.exports = router;

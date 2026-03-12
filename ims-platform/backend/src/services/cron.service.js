@@ -2,52 +2,80 @@
 
 const cron = require('node-cron');
 const AutomationService = require('./automation.service');
-const Project = require('../models/Project');
-const Task = require('../models/Task');
-const User = require('../models/User');
-const Attendance = require('../models/Attendance');
-const Salary = require('../models/Salary');
-const Meeting = require('../models/CalendarEvent');
-const mongoose = require('mongoose');
 const AnalyticsService = require('./analytics.service');
 const AIAutomationService = require('./ai-automation.service');
-const CompanyConfig = require('../models/CompanyConfig');
+const SalesRuleEngine = require('./sales-rule-engine.service');
+const Company = require('../models/superadmin/Company');
+const dbManager = require('../utils/dbManager');
 
 /**
- * Cron Service - Handles all scheduled tasks
+ * Cron Service - Handles all scheduled tasks across all tenants
+ * Multi-tenant aware: Iterates over all active companies and runs logic for each.
  */
 class CronService {
     init() {
-        console.info('Initializing Cron Service...');
+        console.info('Initializing Multi-Tenant Cron Service...');
 
         // 1. Every Hour: Check for approaching deadlines (Projects & Tasks)
-        cron.schedule('0 * * * *', () => this.checkDeadlines());
+        cron.schedule('0 * * * *', () => this.runForAllTenants(this.checkDeadlines));
 
-        // 2. Daily at 23:55: Mark Absences for employees who didn't login
-        cron.schedule('55 23 * * *', () => this.dailyAttendanceCheck());
+        // 1b. Every Hour: Check for overdue tasks
+        cron.schedule('0 * * * *', () => this.runForAllTenants(this.checkOverdueTasks));
 
-        // 3. 1st of every month at 00:05: Generate Salaries (Drafts)
-        cron.schedule('5 0 1 * *', () => this.monthlySalaryGeneration());
+        // 2. Daily at 23:55: Mark Absences
+        cron.schedule('55 23 * * *', () => this.runForAllTenants(this.dailyAttendanceCheck));
 
-        // 4. Every 15 minutes: Check for upcoming meetings in next 30 minutes
-        cron.schedule('*/15 * * * *', () => this.meetingReminders());
+        // 3. 1st of every month at 00:05: Generate Salaries
+        cron.schedule('5 0 1 * *', () => this.runForAllTenants(this.monthlySalaryGeneration));
 
-        // 5. Daily at 01:00: Run AI Risk Analysis for all active projects
-        cron.schedule('0 1 * * *', () => this.runProjectRiskAnalysis());
+        // 4. Every 15 minutes: Check for upcoming meetings
+        cron.schedule('*/15 * * * *', () => this.runForAllTenants(this.meetingReminders));
+
+        // 5. Daily at 01:00: Run AI Risk Analysis
+        cron.schedule('0 1 * * *', () => this.runForAllTenants(this.runProjectRiskAnalysis));
 
         // 6. Daily at 10:30: Check for late attendance
-        cron.schedule('30 10 * * *', () => this.lateAttendanceCheck());
+        cron.schedule('30 10 * * *', () => this.runForAllTenants(this.lateAttendanceCheck));
 
         // 7. 1st of every month at 01:00: Attendance Pattern Analysis
-        cron.schedule('0 1 1 * *', () => this.monthlyAttendancePatternCheck());
+        cron.schedule('0 1 1 * *', () => this.runForAllTenants(this.monthlyAttendancePatternCheck));
 
-        console.info('Cron Jobs Scheduled Successfully.');
+        // 8. Daily at 02:00: Run Sales CRM Stagnation Checks
+        cron.schedule('0 2 * * *', () => this.runForAllTenants(this.dailySalesStagnationCheck));
+
+        // 9. Daily at 03:00: Run Data Cleanup (Logs > 30 days)
+        cron.schedule('0 3 * * *', () => this.runForAllTenants(this.dataCleanup));
+
+        // 10. Every Hour: Auto Check-out for users who forgot to clock out
+        cron.schedule('0 * * * *', () => this.runForAllTenants(this.autoCheckOutWorker));
+
+        console.info('Multi-Tenant Cron Jobs Scheduled Successfully.');
     }
 
     /**
-     * Check for projects and tasks with deadlines in the next 24 hours
+     * Helper to run a task for all connected tenants
      */
-    async checkDeadlines() {
+    async runForAllTenants(taskFn) {
+        try {
+            const companies = await Company.find({ databaseConfigured: true, status: 'active' });
+            for (const company of companies) {
+                try {
+                    const tenantDb = await dbManager.getTenantConnection(company._id, company.mongoUri);
+                    // Pass tenantDb and company to the task function
+                    await taskFn.call(this, tenantDb, company);
+                } catch (err) {
+                    console.error(`[CronService] Failed for tenant ${company.name} (${company._id}):`, err.message);
+                }
+            }
+        } catch (err) {
+            console.error('[CronService] Failed to fetch companies:', err.message);
+        }
+    }
+
+    async checkDeadlines(tenantDb) {
+        const Project = tenantDb.model('Project');
+        const Task = tenantDb.model('Task');
+
         const tomorrow = new Date();
         tomorrow.setDate(tomorrow.getDate() + 1);
 
@@ -55,21 +83,17 @@ class CronService {
         const projects = await Project.find({
             dueDate: { $lte: tomorrow, $gt: new Date() },
             status: { $ne: 'Completed' }
-        }).populate('memberIds');
+        });
 
         for (const project of projects) {
-            try {
-                for (const memberId of project.memberIds) {
-                    await AutomationService.trigger({
-                        eventType: 'project_deadline',
-                        targetUser: memberId,
-                        relatedItem: { itemId: project._id, itemModel: 'Project' },
-                        description: `Deadline approaching for project: ${project.name}`,
-                        metadata: { projectName: project.name, dueDate: project.dueDate }
-                    });
-                }
-            } catch (err) {
-                console.error(`Error processing project deadline for ${project._id}:`, err.message);
+            for (const memberId of project.memberIds) {
+                await AutomationService.trigger({
+                    eventType: 'project_deadline',
+                    targetUser: memberId,
+                    relatedItem: { itemId: project._id, itemModel: 'Project' },
+                    description: `Deadline approaching for project: ${project.name}`,
+                    metadata: { projectName: project.name, dueDate: project.dueDate }
+                }, tenantDb);
             }
         }
 
@@ -77,45 +101,88 @@ class CronService {
         const tasks = await Task.find({
             dueDate: { $lte: tomorrow, $gt: new Date() },
             status: { $ne: 'Completed' }
-        }).populate('assigneeId');
+        });
 
         for (const task of tasks) {
-            try {
-                if (task.assigneeId) {
-                    await AutomationService.trigger({
-                        eventType: 'task_reminder',
-                        targetUser: task.assigneeId._id,
-                        relatedItem: { itemId: task._id, itemModel: 'Task' },
-                        description: `Task "${task.title}" is due soon.`,
-                        metadata: { taskName: task.title, dueDate: task.dueDate }
-                    });
-                }
+            if (task.assigneeId) {
+                await AutomationService.trigger({
+                    eventType: 'task_reminder',
+                    targetUser: task.assigneeId,
+                    relatedItem: { itemId: task._id, itemModel: 'Task' },
+                    description: `Task "${task.title}" is due soon.`,
+                    metadata: { taskName: task.title, dueDate: task.dueDate }
+                }, tenantDb);
+            }
 
-                // Automatic Task Escalation Check
-                if (AnalyticsService.shouldEscalateTask(task)) {
-                    await AutomationService.trigger({
-                        eventType: 'task_escalated',
-                        targetUser: task.assigneeId ? task.assigneeId._id : null,
-                        description: `URGENT: Task "${task.title}" is past due and has been escalated.`,
-                        metadata: { taskName: task.title, status: 'overdue' }
-                    });
-                    console.log(`Task escalated: ${task.title}`);
-                }
-            } catch (err) {
-                console.error(`Error processing task deadline for ${task._id}:`, err.message);
+            if (AnalyticsService.shouldEscalateTask(task)) {
+                await AutomationService.trigger({
+                    eventType: 'task_escalated',
+                    targetUser: task.assigneeId,
+                    description: `URGENT: Task "${task.title}" is past due and has been escalated.`,
+                    metadata: { taskName: task.title, status: 'overdue' }
+                }, tenantDb);
             }
         }
     }
 
-    /**
-     * Mark users as absent if no attendance record exists for today
-     */
-    async dailyAttendanceCheck() {
+    async checkOverdueTasks(tenantDb, company) {
+        const Task = tenantDb.model('Task');
+        const User = tenantDb.model('User');
+        const { sendTaskOverdueEmail } = require('./email.service');
+        const now = new Date();
+
+        // Find tasks that are past their due date, not done, and where we haven't already sent an overdue alert (we use a flag to prevent spamming to be added if needed, but for now we reduce performance score once by checking a custom property or just doing it if we want to add a flag)
+        // Wait, to not deduct continuously every hour, we should mark the task as 'overdue_notified'.
+        // Let's rely on adding a boolean flag 'isOverdueNotified' dynamically or modifying the task.
+        const overdueTasks = await Task.find({
+            dueDate: { $lt: now },
+            status: { $ne: 'done' },
+            isOverdueNotified: { $ne: true }
+        });
+
+        for (const task of overdueTasks) {
+            if (task.assigneeId) {
+                const assignee = await User.findById(task.assigneeId);
+                if (assignee) {
+                    // Reduce performance score (minimum 0)
+                    assignee.performanceScore = Math.max(0, (assignee.performanceScore || 100) - 1);
+                    await assignee.save();
+
+                    // Send Email
+                    const taskUrl = `${process.env.CLIENT_URL || company.websiteUrl}/dashboard/tasks`;
+                    await sendTaskOverdueEmail(
+                        assignee.email,
+                        assignee.name,
+                        task.title,
+                        task.dueDate ? new Date(task.dueDate).toLocaleDateString() : 'Unknown',
+                        taskUrl
+                    );
+
+                    // Send App Notification
+                    await AutomationService.trigger({
+                        eventType: 'task_overdue',
+                        targetUser: assignee._id,
+                        relatedItem: { itemId: task._id, itemModel: 'Task' },
+                        description: `Task "${task.title}" is overdue. 1 point deducted from performance score.`,
+                        metadata: { taskName: task.title, dueDate: task.dueDate }
+                    }, tenantDb);
+                }
+            }
+
+            // Mark as notified to prevent hourly deduction for the exact same task
+            task.isOverdueNotified = true;
+            await task.save();
+        }
+    }
+
+    async dailyAttendanceCheck(tenantDb) {
+        const User = tenantDb.model('User');
+        const Attendance = tenantDb.model('Attendance');
+
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
         const employees = await User.find({ role: 'employee', status: 'active' });
-
         for (const emp of employees) {
             const attendance = await Attendance.findOne({
                 user: emp._id,
@@ -134,24 +201,22 @@ class CronService {
                     targetUser: emp._id,
                     description: `You were marked absent for ${today.toDateString()}.`,
                     metadata: { date: today }
-                });
+                }, tenantDb);
             }
         }
     }
 
-    /**
-     * Auto-generate Monthly Salary Drafts based on Release Date
-     */
-    async monthlySalaryGeneration() {
+    async monthlySalaryGeneration(tenantDb) {
         const today = new Date();
-        const config = await CompanyConfig.findOne();
-        const releaseDate = config?.salaryReleaseDate || 1;
-        const workingDays = config?.workingDaysPerMonth || 22;
+        const Settings = tenantDb.model('Settings');
+        const User = tenantDb.model('User');
+        const Attendance = tenantDb.model('Attendance');
+        const Salary = tenantDb.model('Salary');
 
-        // Only run on the defined release date
+        const settings = await Settings.findOne() || {};
+        const releaseDate = settings.salaryReleaseDate || 1;
         if (today.getDate() !== releaseDate) return;
 
-        // Calculate for previous month
         const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
         const endOfLastMonth = new Date(today.getFullYear(), today.getMonth(), 0, 23, 59, 59);
         const monthName = lastMonth.toLocaleString('default', { month: 'long', year: 'numeric' });
@@ -159,11 +224,9 @@ class CronService {
         const employees = await User.find({ role: 'employee', status: 'active' });
 
         for (const emp of employees) {
-            // Check if already generated
             const existing = await Salary.findOne({ employeeId: emp._id, month: monthName });
             if (existing) continue;
 
-            // Calculate absences
             const absences = await Attendance.countDocuments({
                 user: emp._id,
                 date: { $gte: lastMonth, $lte: endOfLastMonth },
@@ -171,97 +234,111 @@ class CronService {
             });
 
             const baseSalary = emp.salary || 0;
-            const netSalary = AnalyticsService.calculateNetSalary(baseSalary, workingDays, absences, 0, 0, 0);
+            const netSalary = AnalyticsService.calculateNetSalary(baseSalary, 22, absences, 0, 0, 0);
 
             const salary = await Salary.create({
                 employeeId: emp._id,
                 month: monthName,
-                baseSalary: baseSalary,
-                netSalary: netSalary,
-                deductions: 0, // Manual deductions placeholder
-                bonuses: 0,
-                status: 'pending' // Drafts are pending HR review
+                baseSalary,
+                netSalary,
+                status: 'pending'
             });
 
-            // Notify HR/Admins
-            const hrs = await User.find({ role: { $in: ['hr', 'admin'] } }).select('_id');
-            for (const hr of hrs) {
+            const admins = await User.find({ role: 'admin' }).select('_id');
+            for (const admin of admins) {
                 await AutomationService.trigger({
                     eventType: 'salary_generated',
-                    targetUser: hr._id,
+                    targetUser: admin._id,
                     relatedItem: { itemId: salary._id, itemModel: 'Salary' },
                     description: `Salary draft for ${emp.name} (${monthName}) is ready for review.`,
                     metadata: { month: monthName, employeeName: emp.name }
-                });
+                }, tenantDb);
             }
         }
-        console.log(`Salary generation completed for ${monthName}`);
     }
 
-    /**
-     * Run AI Risk Analysis for all active projects
-     */
-    async runProjectRiskAnalysis() {
-        console.info('Running Algorithmic Project Risk Analysis...');
+    async meetingReminders(tenantDb) {
+        const CalendarEvent = tenantDb.model('CalendarEvent');
+        const now = new Date();
+        const in30Mins = new Date(now.getTime() + 30 * 60 * 1000);
+
+        const upcoming = await CalendarEvent.find({
+            startTime: { $gte: now, $lte: in30Mins },
+            remindersSent: { $ne: true }
+        });
+
+        for (const event of upcoming) {
+            for (const participant of event.participants) {
+                await AutomationService.trigger({
+                    eventType: 'meeting_reminder',
+                    targetUser: participant.userId,
+                    relatedItem: { itemId: event._id, itemModel: 'CalendarEvent' },
+                    description: `Reminder: Meeting "${event.title}" starts at ${new Date(event.startTime).toLocaleTimeString()}`,
+                    metadata: { title: event.title, startTime: event.startTime, roomId: event.roomId }
+                }, tenantDb);
+            }
+            event.remindersSent = true;
+            await event.save();
+        }
+    }
+
+    async runProjectRiskAnalysis(tenantDb) {
+        const Project = tenantDb.model('Project');
+        const Task = tenantDb.model('Task');
+        const Settings = tenantDb.model('Settings');
+
         const activeProjects = await Project.find({ status: { $in: ['in_progress', 'on_hold'] } });
+        const settings = await Settings.findOne() || {};
 
         for (const project of activeProjects) {
-            const tasks = await Task.find({ projectId: project._id }).select('status dueDate').lean();
+            const tasks = await Task.find({ projectId: project._id }).select('title status dueDate').lean();
             if (tasks.length === 0) continue;
 
-            const overdueTasks = tasks.filter(t => t.dueDate && new Date(t.dueDate) < new Date() && t.status !== 'Completed').length;
-            const delayDays = project.deadline ? Math.max(0, Math.ceil((new Date() - new Date(project.deadline)) / (1000 * 60 * 60 * 24))) : 0;
+            const aiResult = await AIAutomationService.predictProjectRisk(tasks, settings);
 
-            // Calculate Risk Score (Suggestion 15)
-            const riskScore = AnalyticsService.calculateProjectRiskScore(delayDays, overdueTasks, 1); // 1 = placeholder for load
-
-            if (riskScore > 10) {
-                await AutomationService.trigger({
-                    eventType: 'project_risk_alert',
-                    relatedItem: { itemId: project._id, itemModel: 'Project' },
-                    description: `High risk detected for project "${project.name}" (Score: ${riskScore}).`,
-                    metadata: { projectName: project.name, riskScore }
-                });
+            if (aiResult.risk === 'High') {
+                const admins = await tenantDb.model('User').find({ role: 'admin' }).select('_id');
+                for (const admin of admins) {
+                    await AutomationService.trigger({
+                        eventType: 'project_risk_alert',
+                        targetUser: admin._id,
+                        relatedItem: { itemId: project._id, itemModel: 'Project' },
+                        description: `High risk detected for project "${project.name}": ${aiResult.reason}`,
+                        metadata: { projectName: project.name, risk: aiResult.risk, reason: aiResult.reason }
+                    }, tenantDb);
+                }
             }
         }
     }
 
-    /**
-     * Notify users who haven't checked in by 10:30 AM
-     */
-    async lateAttendanceCheck() {
+    async lateAttendanceCheck(tenantDb) {
+        const User = tenantDb.model('User');
+        const Attendance = tenantDb.model('Attendance');
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
         const employees = await User.find({ role: 'employee', status: 'active' });
-
         for (const emp of employees) {
-            const attendance = await Attendance.findOne({
-                user: emp._id,
-                date: { $gte: today }
-            });
-
+            const attendance = await Attendance.findOne({ user: emp._id, date: { $gte: today } });
             if (!attendance) {
                 await AutomationService.trigger({
                     eventType: 'attendance_late',
                     targetUser: emp._id,
                     description: `Reminder: You haven't checked in for today yet.`,
                     metadata: { currentTime: new Date().toLocaleTimeString() }
-                });
+                }, tenantDb);
             }
         }
     }
 
-    /**
-     * Monthly Check for Attendance Patterns (Suggestion 6)
-     */
-    async monthlyAttendancePatternCheck() {
+    async monthlyAttendancePatternCheck(tenantDb) {
+        const User = tenantDb.model('User');
+        const Attendance = tenantDb.model('Attendance');
         const firstDayOfMonth = new Date();
         firstDayOfMonth.setDate(1);
         firstDayOfMonth.setHours(0, 0, 0, 0);
 
         const employees = await User.find({ role: 'employee', status: 'active' });
-
         for (const emp of employees) {
             const lateCount = await Attendance.countDocuments({
                 user: emp._id,
@@ -270,17 +347,76 @@ class CronService {
             });
 
             if (AnalyticsService.isAttendanceIssue(lateCount)) {
-                // Send HR Alert
-                const hrAdmins = await User.find({ role: 'admin' }).select('_id');
-                for (const admin of hrAdmins) {
+                const admins = await User.find({ role: 'admin' }).select('_id');
+                for (const admin of admins) {
                     await AutomationService.trigger({
                         eventType: 'attendance_alert',
                         targetUser: admin._id,
                         description: `Attendance Alert: Employee ${emp.name} has ${lateCount} late entries this month.`,
                         metadata: { employeeName: emp.name, lateCount }
-                    });
+                    }, tenantDb);
                 }
             }
+        }
+    }
+
+    async dailySalesStagnationCheck(tenantDb) {
+        try {
+            await SalesRuleEngine.runDailyStagnationCheck(tenantDb);
+        } catch (err) {
+            console.error('[SalesRuleEngine Error]', err);
+        }
+    }
+
+    async dataCleanup(tenantDb) {
+        const AutomationLog = tenantDb.model('AutomationLog');
+        const Notification = tenantDb.model('Notification');
+
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+        try {
+            await AutomationLog.deleteMany({ timestamp: { $lt: thirtyDaysAgo } });
+            await Notification.deleteMany({ createdAt: { $lt: thirtyDaysAgo } });
+        } catch (err) {
+            console.error('[DataCleanup] Error:', err.message);
+        }
+    }
+
+    async autoCheckOutWorker(tenantDb, company) {
+        const Attendance = tenantDb.model('Attendance');
+        const CompanyConfig = tenantDb.model('CompanyConfig');
+        const config = await CompanyConfig.findOne().lean() || {};
+        const standardEnd = config.standardEndTime || '18:00';
+        
+        const now = new Date();
+        const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        
+        // Only run if current time is >= standardEnd
+        if (currentTime < standardEnd) return;
+
+        const todayStr = now.toISOString().split('T')[0];
+        
+        // Find all attendance records for today that have a checkIn but NO checkOut
+        const pending = await Attendance.find({
+            date: todayStr,
+            checkIn: { $ne: '' },
+            checkOut: ''
+        });
+
+        for (const record of pending) {
+            const [h1, m1] = record.checkIn.split(':').map(Number);
+            const [h2, m2] = standardEnd.split(':').map(Number);
+            const exitStatus = (actualTotal < standardTotal) ? 'early_exit' : 'on_time';
+
+            record.checkOut = standardEnd;
+            record.workHours = workHours;
+            // Only update shiftStatus if it was on_time/before_start to include early_exit
+            if (record.shiftStatus !== 'late' && exitStatus === 'early_exit') {
+                record.shiftStatus = 'early_exit';
+            }
+            record.notes = (record.notes || '') + ' [Auto Checked Out by system]';
+            await record.save();
         }
     }
 }

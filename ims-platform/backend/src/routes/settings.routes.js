@@ -8,6 +8,7 @@ router.put('/', protect, settingsController.updateSettings); // Admin only to up
 router.post('/test-email', protect, settingsController.testEmailConnection); // Admin only to test
 router.post('/test-ai', protect, settingsController.testAiConnection); // Admin only to test
 router.post('/test-storage', protect, settingsController.testStorageConnection); // Admin only to test
+router.post('/test-db', protect, settingsController.testDatabaseConnection); // Admin only to test
 router.post('/clear-data', protect, settingsController.clearDatabase); // Admin only to bulk delete data
 
 module.exports = router;

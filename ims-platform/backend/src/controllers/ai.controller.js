@@ -1,21 +1,18 @@
 const AIService = require('../services/ai.service');
-const Project = require('../models/Project');
-const Task = require('../models/Task');
-const User = require('../models/User');
-const Invoice = require('../models/Invoice');
-const Leave = require('../models/Leave');
-const { Job, Application } = require('../models/Job');
-const Attendance = require('../models/Attendance');
-const Document = require('../models/Document');
-const googleDriveService = require('../services/google-drive.service');
 const axios = require('axios');
+const googleDriveService = require('../services/google-drive.service');
 
 exports.getDashboardInsights = async (req, res, next) => {
     try {
-        const [projectCount, taskCount, overdueCount] = await Promise.all([
+        const Project = req.tenantDb.model('Project');
+        const Task = req.tenantDb.model('Task');
+        const Settings = req.tenantDb.model('Settings');
+
+        const [projectCount, taskCount, overdueCount, settings] = await Promise.all([
             Project.countDocuments({ status: { $ne: 'completed' } }),
             Task.countDocuments({ status: { $ne: 'done' } }),
-            Task.countDocuments({ dueDate: { $lt: new Date() }, status: { $ne: 'done' } })
+            Task.countDocuments({ dueDate: { $lt: new Date() }, status: { $ne: 'done' } }),
+            Settings.findOne().lean()
         ]);
 
         const prompt = `Analyze organizational health. 
@@ -24,7 +21,7 @@ Pending Tasks: ${taskCount}
 Overdue Items: ${overdueCount}
 Provide a brief, professional organizational health summary (2-3 sentences). Focus on efficiency and urgency.`;
 
-        const insight = await AIService.getInsights(prompt);
+        const insight = await AIService.getInsights(prompt, settings);
         return res.json({ insight });
     } catch (err) {
         next(err);
@@ -33,11 +30,18 @@ Provide a brief, professional organizational health summary (2-3 sentences). Foc
 
 exports.getProjectInsights = async (req, res, next) => {
     try {
-        const project = await Project.findById(req.params.id).lean();
+        const Project = req.tenantDb.model('Project');
+        const Settings = req.tenantDb.model('Settings');
+
+        const [project, settings] = await Promise.all([
+            Project.findById(req.params.id).lean(),
+            Settings.findOne().lean()
+        ]);
+
         if (!project) return res.status(404).json({ error: 'Project not found' });
 
         const prompt = `Analyze project risks and progress for project "${project.name}". Description: ${project.description || 'N/A'}. Status: ${project.status}. Provide a concise 2-sentence risk analysis.`;
-        const insight = await AIService.getInsights(prompt);
+        const insight = await AIService.getInsights(prompt, settings);
         return res.json({ insight });
     } catch (err) {
         next(err);
@@ -48,6 +52,16 @@ exports.chatWithAI = async (req, res, next) => {
     try {
         const { message, history } = req.body;
         const user = req.user;
+        const tenantDb = req.tenantDb;
+
+        const Project = tenantDb.model('Project');
+        const Task = tenantDb.model('Task');
+        const User = tenantDb.model('User');
+        const Invoice = tenantDb.model('Invoice');
+        const Leave = tenantDb.model('Leave');
+        const { Job, Application } = tenantDb.model('Job');
+        const Attendance = tenantDb.model('Attendance');
+        const Settings = tenantDb.model('Settings');
 
         // Gather system context
         let contextText = `System Context:\n`;
@@ -95,7 +109,8 @@ exports.chatWithAI = async (req, res, next) => {
 
         const finalPrompt = `${contextText}\n${chatHistory}\nUser: ${message}\nAssistant:`;
 
-        const reply = await AIService.getInsights(finalPrompt);
+        const settings = await Settings.findOne().lean();
+        const reply = await AIService.getInsights(finalPrompt, settings);
         return res.json({ reply });
     } catch (err) {
         next(err);
@@ -105,24 +120,30 @@ exports.chatWithAI = async (req, res, next) => {
 exports.analyzeDocument = async (req, res, next) => {
     try {
         const { documentId, message, summarizeOnly } = req.body;
-        const doc = await Document.findById(documentId);
+        const Document = req.tenantDb.model('Document');
+        const Settings = req.tenantDb.model('Settings');
+
+        const [doc, settings] = await Promise.all([
+            Document.findById(documentId),
+            Settings.findOne().lean()
+        ]);
+
         if (!doc) return res.status(404).json({ error: 'Document not found' });
 
         let content = "";
 
         if (doc.storageType === 'google_drive') {
             try {
-                content = await googleDriveService.getFileContent(doc.fileId);
+                // Pass settings to drive service if it needs tenant-specific credentials
+                content = await googleDriveService.getFileContent(doc.fileId, settings);
             } catch (err) {
                 console.warn('Failed to fetch from Drive, falling back to summary of meta:', err.message);
                 content = `Document Name: ${doc.name}\nDescription: ${doc.description || 'None'}`;
             }
         } else if (doc.fileUrl && (doc.fileUrl.endsWith('.html') || doc.fileType === 'link')) {
             try {
-                // If it's a web link or uploaded HTML, try to fetch it
                 const response = await axios.get(doc.fileUrl);
                 content = typeof response.data === 'string' ? response.data : JSON.stringify(response.data);
-                // Strip HTML tags for cleaner AI input
                 content = content.replace(/<[^>]*>?/gm, ' ').slice(0, 10000);
             } catch (err) {
                 content = `Document Name: ${doc.name}\nDescription: ${doc.description || 'None'}`;
@@ -135,7 +156,7 @@ exports.analyzeDocument = async (req, res, next) => {
             ? `Please provide a concise, professional summary (3-5 bullet points) of the following document content:\n\n${content}`
             : `You are a document assistant. Based on the following document content, answer the user's question accurately.\n\nDOCUMENT CONTENT:\n${content}\n\nUSER QUESTION: ${message}`;
 
-        const reply = await AIService.getInsights(prompt);
+        const reply = await AIService.getInsights(prompt, settings);
         return res.json({ reply });
     } catch (err) {
         next(err);
@@ -145,6 +166,8 @@ exports.analyzeDocument = async (req, res, next) => {
 exports.generateEmailDraft = async (req, res, next) => {
     try {
         const { idea, recipientName, tone = 'professional', context = '' } = req.body;
+        const Settings = req.tenantDb.model('Settings');
+        const settings = await Settings.findOne().lean();
 
         const prompt = `You are an expert business communicator and professional email writer. 
 Your goal is to draft a high-quality email based on the user's requirements.
@@ -156,7 +179,7 @@ ADDITIONAL CONTEXT: ${context}
 
 Draft the email with a clear subject line and a professional body. Use [Placeholder] for any missing info. No extra talk, just the email draft.`;
 
-        const draft = await AIService.getInsights(prompt);
+        const draft = await AIService.getInsights(prompt, settings);
         return res.json({ draft });
     } catch (err) {
         next(err);

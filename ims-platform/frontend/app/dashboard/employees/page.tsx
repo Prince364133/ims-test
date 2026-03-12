@@ -3,13 +3,14 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
-import { Users, Search, Plus, Trash2 } from 'lucide-react';
+import { Users, Search, Plus, Trash2, Eye } from 'lucide-react';
 import { SkeletonTable } from '../../../components/Skeleton';
 import clsx from 'clsx';
 import Link from 'next/link';
 import { useAuth } from '../../../lib/auth-context';
 import AddEmployeeModal from '../../../components/AddEmployeeModal';
 import ConfirmModal from '../../../components/ConfirmModal';
+import ContextActions from '../../../components/dashboard/ContextActions';
 import toast from 'react-hot-toast';
 
 const ROLE_COLORS: Record<string, string> = {
@@ -145,12 +146,22 @@ export default function EmployeesPage() {
                                         <td><span className={clsx('badge', emp.isActive ? 'badge-green' : 'badge-red')}>{emp.isActive ? 'Active' : 'Inactive'}</span></td>
                                         {user?.role === 'admin' && (
                                             <td className="text-right" onClick={(e) => e.stopPropagation()}>
-                                                <button
-                                                    onClick={() => setConfirmDelete(emp)}
-                                                    className="p-1.5 hover:bg-red-50 text-gray-400 hover:text-red-500 rounded-lg transition-colors"
-                                                >
-                                                    <Trash2 className="w-4 h-4" />
-                                                </button>
+                                                <ContextActions
+                                                    actions={[
+                                                        {
+                                                            label: 'View',
+                                                            icon: Eye,
+                                                            onClick: () => router.push(`/dashboard/profile/${emp._id}`),
+                                                            variant: 'primary'
+                                                        },
+                                                        {
+                                                            label: 'Delete',
+                                                            icon: Trash2,
+                                                            onClick: () => setConfirmDelete(emp),
+                                                            variant: 'danger'
+                                                        }
+                                                    ]}
+                                                />
                                             </td>
                                         )}
                                     </tr>

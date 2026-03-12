@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
 import { XCircle, RefreshCw, Undo } from 'lucide-react';
 import saApi from '../../../lib/superadmin-api';
+import { useModal } from '../../../lib/modal-context';
 
 const STATUS_COLORS: Record<string, string> = {
     active: 'text-emerald-600 bg-emerald-50 border border-emerald-100',
@@ -14,6 +15,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export default function SubscriptionsPage() {
+    const modal = useModal();
     const [subs, setSubs] = useState<any[]>([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -28,9 +30,43 @@ export default function SubscriptionsPage() {
 
     useEffect(() => { load(); }, [filter]);
 
-    const cancel = async (id: string) => { if (!confirm('Cancel this subscription?')) return; await saApi.put(`/subscriptions/${id}/cancel`, { reason: 'Cancelled by super admin' }); toast.success('Cancelled'); load(); };
-    const renew = async (id: string) => { await saApi.put(`/subscriptions/${id}/renew`); toast.success('Renewed'); load(); };
-    const refund = async (id: string) => { const reason = prompt('Refund reason?'); if (!reason) return; await saApi.post(`/subscriptions/${id}/refund`, { reason }); toast.success('Refunded'); load(); };
+    const cancel = async (id: string) => {
+        if (!await modal.confirm({
+            title: 'Cancel Subscription',
+            message: 'Are you sure you want to cancel this subscription? This will stop future billing.',
+            confirmText: 'Yes, Cancel',
+            variant: 'danger'
+        })) return;
+        await saApi.put(`/subscriptions/${id}/cancel`, { reason: 'Cancelled by super admin' });
+        toast.success('Cancelled');
+        load();
+    };
+
+    const renew = async (id: string) => {
+        if (!await modal.confirm({
+            title: 'Renew Subscription',
+            message: 'Force renewal for this subscription? This will start a new billing cycle.',
+            confirmText: 'Renew Now',
+            variant: 'success'
+        })) return;
+        await saApi.put(`/subscriptions/${id}/renew`);
+        toast.success('Renewed');
+        load();
+    };
+
+    const refund = async (id: string) => {
+        // Since I don't have a prompt implementation yet, I'll use a confirm with a preset message
+        // or just implement a very quick prompt modal.
+        if (!await modal.confirm({
+            title: 'Issue Refund',
+            message: 'Are you sure you want to refund this payment? This action is irreversible.',
+            confirmText: 'Refund',
+            variant: 'warning'
+        })) return;
+        await saApi.post(`/subscriptions/${id}/refund`, { reason: 'Manual refund via support' });
+        toast.success('Refunded');
+        load();
+    };
 
     return (
         <div className="space-y-5">

@@ -30,4 +30,5 @@ const reviewSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 reviewSchema.index({ employeeId: 1, period: 1 });
-module.exports = mongoose.model('Review', reviewSchema);
+module.exports = reviewSchema;
+

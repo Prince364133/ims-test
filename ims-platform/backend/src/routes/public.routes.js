@@ -48,7 +48,7 @@ router.get('/jobs/:id', publicController.getPublicJobDetails);
  */
 router.post('/apply', publicController.submitApplication);
 
-// ── IMS Internal Endpoints ────────────────────────────────────────────────────────
+// ── Platform Internal Endpoints ────────────────────────────────────────────────────────
 
 /**
  * @route   GET /api/public/api-key
@@ -61,5 +61,12 @@ router.get('/api-key', protect, requireRole('admin', 'hr'), publicController.get
  * @desc    Generate a new API key (Admin/HR only)
  */
 router.post('/api-key/generate', protect, requireRole('admin', 'hr'), publicController.generateApiKey);
+
+/**
+ * @route   GET /api/public/branding
+ * @desc    Fetch platform branding details
+ * @access  Public
+ */
+router.get('/branding', publicController.getBranding);
 
 module.exports = router;

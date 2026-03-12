@@ -25,3 +25,33 @@ exports.updateCompanyConfig = async (req, res, next) => {
         res.json({ config, message: 'Company configuration updated successfully' });
     } catch (err) { next(err); }
 };
+
+exports.updateEnabledApps = async (req, res, next) => {
+    try {
+        const { apps } = req.body;
+        if (!Array.isArray(apps)) return res.status(400).json({ error: 'Apps must be an array' });
+
+        let config = await CompanyConfig.findOne();
+        if (!config) config = await CompanyConfig.create({ enabledApps: apps });
+        else {
+            config.enabledApps = apps;
+            await config.save();
+        }
+        res.json({ config, message: 'Apps updated successfully' });
+    } catch (err) { next(err); }
+};
+
+exports.updateEnabledModules = async (req, res, next) => {
+    try {
+        const { modules } = req.body;
+        if (!Array.isArray(modules)) return res.status(400).json({ error: 'Modules must be an array' });
+
+        let config = await CompanyConfig.findOne();
+        if (!config) config = await CompanyConfig.create({ enabledModules: modules });
+        else {
+            config.enabledModules = modules;
+            await config.save();
+        }
+        res.json({ config, message: 'Modules updated successfully' });
+    } catch (err) { next(err); }
+};

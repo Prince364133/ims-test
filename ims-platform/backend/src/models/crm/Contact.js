@@ -1,0 +1,25 @@
+'use strict';
+const mongoose = require('mongoose');
+
+const contactSchema = new mongoose.Schema({
+    accountId: { type: mongoose.Schema.Types.ObjectId, ref: 'Account', required: true },
+    name: { type: String, required: true, trim: true },
+    role: { type: String, trim: true },
+    email: { type: String, trim: true, lowercase: true },
+    phone: { type: String, trim: true },
+    linkedin: { type: String, trim: true },
+    lastContacted: { type: Date, default: null },
+    notes: { type: String, default: '' },
+    deletedAt: { type: Date, default: null }
+}, { timestamps: true });
+
+contactSchema.index({ accountId: 1 });
+contactSchema.index({ email: 1 });
+
+contactSchema.pre(/^find/, function (next) {
+    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
+    next();
+});
+
+module.exports = contactSchema;
+
