@@ -1,0 +1,26 @@
+'use strict';
+const mongoose = require('mongoose');
+
+const accountSchema = new mongoose.Schema({
+    companyName: { type: String, required: true, trim: true },
+    industry: { type: String, trim: true },
+    website: { type: String, trim: true },
+    country: { type: String, trim: true },
+    employeeCount: { type: Number, default: 0 },
+    annualRevenue: { type: Number, default: 0 },
+    clv: { type: Number, default: 0 }, // Customer Lifetime Value calculation
+    assignedManager: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    notes: { type: String, default: '' },
+    deletedAt: { type: Date, default: null }
+}, { timestamps: true });
+
+accountSchema.index({ assignedManager: 1 });
+accountSchema.index({ industry: 1 });
+
+accountSchema.pre(/^find/, function (next) {
+    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
+    next();
+});
+
+module.exports = accountSchema;
+

@@ -1,0 +1,19 @@
+
+> platform-frontend@2.0.0 dev
+> next dev
+
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3000
+  - Environments: .env
+
+ ✓ Starting...
+ ✓ Ready in 8.5s
+ ○ Compiling /middleware ...
+ ✓ Compiled /middleware in 1172ms (72 modules)
+ ○ Compiling /login ...
+ ✓ Compiled /login in 3.3s (695 modules)
+ GET /login 200 in 4388ms
+ ○ Compiling /signup ...
+ ✓ Compiled /signup in 675ms (753 modules)
+ GET /login 200 in 1056ms
+ GET /login?returnUrl=%2Fsuperadmin%2Flogin 200 in 59ms
