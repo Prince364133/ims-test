@@ -180,8 +180,7 @@ function isUserOnline(userId) {
 }
 
 function getIo() {
-    if (!ioInstance) throw new Error('Socket.IO is not initialized');
-    return ioInstance;
+    return ioInstance || null;
 }
 
 module.exports = { initSocket, isUserOnline, onlineUsers, getIo };

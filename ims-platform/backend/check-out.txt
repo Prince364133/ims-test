@@ -1,0 +1,7 @@
+﻿Company found:
+  Name: IMS
+  Email: ims@ims.live
+  databaseConfigured: true
+  isOnboardingComplete: true
+  mongoUri (virtual): mongodb://zsnapypro_db_user:364133@ac-ieyxlqj-shard-00-00.7gdrptp.mongodb.net:27017,ac-ieyxlqj-shard-00-01.7gdrptp.mongodb.net:27017,ac-ieyxlqj-shard-00-02.7gdrptp.mongodb.net:27017/ims_db?ssl=true&replicaSet=atlas-boz8g8-shard-0&authSource=admin&retryWrites=true&w=majority
+  _mongoUri (raw): f8d5df148ffc284a75c0011467c5e9da:7ba8976971ef13c283c46ef1a5033978d8995cfff2b8b7312727255faa5e91446009937bcff1d9d5f96878bb709e22877b44adc17fa86f4bf2421ba95208898ef8f05e52b1f283db85a7ff0629cf07d8dfc890a85d6e8d247ee458b43a874bc28a8f9bcf8ad38e38df878600a102c7ec0fc2b5ecd7cf48d3eff3c600f26fddb652853f57eaec9b4a60941c2b952fb40b237b80e6b6e62d05746d4c7bc46782e6c55e742947a3f1e3351ed06f1de9b0fc389d0e9ad4033a2592aafca99feec9ab5cd117d89eb878f9c759161ea4f4c0e3696ba3126734ad34fd2f33b4cc82d17fbee84558c532429870b7cd52b6b618468f28399fef61d9d352cc488cc26c4e3a2a2c8e8097f69029df2c853e70eaf08be94a:dd1cd38dcb4ed65d2bfbce531dfece65

@@ -307,6 +307,8 @@ function Sidebar({ isCollapsed, setIsCollapsed, isHovered, setIsHovered }: Sideb
                         <button
                             onClick={() => setIsCollapsed(!isCollapsed)}
                             className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-indigo-600 transition-colors"
+                            aria-label={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+                            title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
                         >
                             <ChevronLeft className={clsx("w-4 h-4 transition-transform", isCollapsed && "rotate-180")} />
                         </button>
@@ -315,6 +317,8 @@ function Sidebar({ isCollapsed, setIsCollapsed, isHovered, setIsHovered }: Sideb
                         <button
                             onClick={() => setIsCollapsed(false)}
                             className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-indigo-600 transition-colors absolute right-4"
+                            aria-label="Expand Sidebar"
+                            title="Expand Sidebar"
                         >
                             <Menu className="w-4 h-4" />
                         </button>

@@ -143,6 +143,14 @@ exports.register = async (req, res, next) => {
             }
         }
 
+        // Send Welcome Email (Proactive)
+        try {
+            // Note: password is the plaintext password from req.body
+            await EmailService.sendWelcomeEmail(user, password, req.tenantDb);
+        } catch (emailErr) {
+            console.error('[Auth] Failed to send welcome email:', emailErr.message);
+        }
+
         await logAction(user._id, 'REGISTER', 'user', user._id, {}, req);
         res.status(201).json({ token, refreshToken, user: sanitizeUser(user, req.company._id) });
     } catch (err) { next(err); }
@@ -257,7 +265,16 @@ exports.login = async (req, res, next) => {
 
         // 2. Obtain Dynamic Connection for this specific Tenant
         const dbManager = require('../utils/dbManager');
-        const tenantDb = await dbManager.getTenantConnection(company._id, company.mongoUri);
+        let tenantDb;
+        try {
+            tenantDb = await dbManager.getTenantConnection(company._id, company.mongoUri);
+        } catch (dbErr) {
+            console.error(`[Auth] Tenant DB connection failed for ${company.companyName}:`, dbErr.message);
+            return next({ 
+                status: 500, 
+                message: 'We\'re having trouble connecting to your workspace data. Please try again in a few moments or contact support.' 
+            });
+        }
 
         // 3. Authenticate User against their Isolated Database
         const TenantUser = tenantDb.model('User');

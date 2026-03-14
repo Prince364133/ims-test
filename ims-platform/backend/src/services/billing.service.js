@@ -16,6 +16,7 @@ const User = require('../models/User');
 const PaymentHistory = require('../models/superadmin/PaymentHistory');
 const PaymentService = require('./payment/PaymentService');
 const mongoose = require('mongoose');
+const dbManager = require('../utils/dbManager');
 
 // SYSTEM_TENANT_ID removed for multi-tenancy support
 
@@ -499,7 +500,15 @@ exports.enforceUserLimit = async (companyId) => {
     const maxUsers = sub.planId.maxUsers;
     if (!maxUsers || maxUsers <= 0) return { allowed: true, current: 0, max: Infinity };
 
-    const current = await User.countDocuments({ isActive: true, deletedAt: null });
+    // Get tenant connection via DB Manager
+    const tenantDb = await dbManager.getTenantDb(companyId);
+    if (!tenantDb) {
+        // Fallback or early return if DB mapping fails
+        return { allowed: true, current: 0, max: Infinity };
+    }
+
+    const TenantUser = tenantDb.model('User');
+    const current = await TenantUser.countDocuments({ isActive: true, deletedAt: null });
     const allowed = current < maxUsers;
 
     return { allowed, current, max: maxUsers, plan: sub.planId.planName };

@@ -1,0 +1,33 @@
+﻿Connected to MongoDB
+
+Found 4 company/companies:
+
+  Name: Saavik Solutions Pvt Ltd.
+  Admin Email: saaviksolutions@gmail.com
+  databaseConfigured: true
+  isOnboardingComplete: true
+  mongoUri: [NOT SET]
+
+  Name: Zsnapy
+  Admin Email: zsnapypro@gmail.com
+  databaseConfigured: true
+  isOnboardingComplete: true
+  mongoUri: [NOT SET]
+
+  Name: IMS
+  Admin Email: ims@ims.live
+  databaseConfigured: true
+  isOnboardingComplete: true
+  mongoUri: [NOT SET]
+
+  Name: IMS_TEST_NEW
+  Admin Email: testadmin_new@example.com
+  databaseConfigured: true
+  isOnboardingComplete: true
+  mongoUri: [NOT SET]
+
+
+Γ£à Updated 0 company record(s).
+All companies now have databaseConfigured=true and isOnboardingComplete=true
+
+Done!

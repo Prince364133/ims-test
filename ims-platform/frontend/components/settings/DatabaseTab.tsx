@@ -7,6 +7,8 @@ import toast from 'react-hot-toast';
 import { useSettings } from '@/lib/settings-context';
 import clsx from 'clsx';
 
+import MigrationProgressBar from './MigrationProgressBar';
+
 export default function DatabaseTab() {
     const { settings: globalSettings, refreshSettings: refreshGlobalSettings } = useSettings();
     const [saving, setSaving] = useState(false);
@@ -23,6 +25,24 @@ export default function DatabaseTab() {
     // Test Connection State
     const [testing, setTesting] = useState(false);
     const [testResult, setTestResult] = useState<{ status: 'success' | 'failure' | 'none', error?: string } | null>(null);
+
+    // Migration State
+    const [migrating, setMigrating] = useState(false);
+    const [migrationStatus, setMigrationStatus] = useState<{
+        status: 'none' | 'in-progress' | 'completed' | 'failed';
+        currentModel: string;
+        progress: number;
+        error: string | null;
+        completedModels: number;
+        totalModels: number;
+    }>({
+        status: 'none',
+        currentModel: '',
+        progress: 0,
+        error: null,
+        completedModels: 0,
+        totalModels: 0
+    });
 
     // Data Management State
     const [clearAll, setClearAll] = useState(true);
@@ -50,6 +70,47 @@ export default function DatabaseTab() {
             }
         }
     }, [globalSettings]);
+
+    // Check for active migration on mount
+    useEffect(() => {
+        const checkActiveMigration = async () => {
+            try {
+                const { data } = await api.get('/api/settings/migration-status');
+                if (data.status === 'in-progress') {
+                    setMigrating(true);
+                    setMigrationStatus(data);
+                    startPolling();
+                }
+            } catch (err) {
+                console.error('Failed to check migration status');
+            }
+        };
+        checkActiveMigration();
+    }, []);
+
+    let pollInterval: NodeJS.Timeout | null = null;
+
+    const startPolling = () => {
+        if (pollInterval) clearInterval(pollInterval);
+        
+        pollInterval = setInterval(async () => {
+            try {
+                const { data } = await api.get('/api/settings/migration-status');
+                setMigrationStatus(data);
+                
+                if (data.status === 'completed' || data.status === 'failed') {
+                    if (pollInterval) clearInterval(pollInterval);
+                    setMigrating(false);
+                    if (data.status === 'completed') {
+                        toast.success('Migration Completed Successfully!');
+                        await refreshGlobalSettings();
+                    }
+                }
+            } catch (err) {
+                console.error('Migration polling error:', err);
+            }
+        }, 2000);
+    };
 
     const saveDatabaseSettings = async () => {
         // Smart Auto-Correction Logic
@@ -96,6 +157,35 @@ export default function DatabaseTab() {
             toast.error(e?.response?.data?.error || 'Failed to update database settings');
         } finally {
             setSaving(false);
+        }
+    };
+
+    const startMigration = async () => {
+        if (!window.confirm("CRITICAL: This will migrate ALL existing data to the new database. During this time, the system will be in read-only mode for some operations. Current data in the TARGET database (if any) will be EXTERMINATED. Proceed?")) {
+            return;
+        }
+
+        const isUri = dbHost.startsWith('mongodb+srv://') || dbHost.startsWith('mongodb://');
+        
+        setMigrating(true);
+        try {
+            const { data } = await api.post('/api/settings/migrate-db', {
+                dbHost: isUri ? '' : dbHost,
+                dbPort,
+                dbUser,
+                dbPass,
+                dbName,
+                dbSrv: true,
+                useManualUri: isUri,
+                manualUri: isUri ? dbHost : ''
+            });
+            
+            setMigrationStatus(data.status);
+            startPolling();
+            toast.success('Data migration started...');
+        } catch (e: any) {
+            toast.error(e?.response?.data?.error || 'Failed to start migration');
+            setMigrating(false);
         }
     };
 
@@ -311,24 +401,45 @@ export default function DatabaseTab() {
                         </div>
                     )}
 
+                    {/* Migration Progress Bar */}
+                    <MigrationProgressBar 
+                        status={migrationStatus.status}
+                        currentModel={migrationStatus.currentModel}
+                        progress={migrationStatus.progress}
+                        error={migrationStatus.error}
+                        completedModels={migrationStatus.completedModels}
+                        totalModels={migrationStatus.totalModels}
+                    />
+
                     <div className="pt-8 flex flex-wrap gap-4 justify-between border-t border-gray-50">
                         <button 
                             onClick={testConnection}
-                            disabled={testing || !dbHost}
+                            disabled={testing || migrating || !dbHost}
                             className="flex items-center gap-3 px-8 py-4 bg-emerald-50 text-emerald-700 rounded-2xl text-sm font-black uppercase tracking-widest hover:bg-emerald-100 active:scale-95 transition-all disabled:opacity-50 border border-emerald-100 shadow-sm"
                         >
                             {testing ? <Loader2 className="w-5 h-5 animate-spin" /> : <Activity className="w-5 h-5" />}
                             {testing ? 'Verifying Path...' : 'Test Connection'}
                         </button>
 
-                        <button 
-                            onClick={saveDatabaseSettings}
-                            disabled={saving}
-                            className="flex items-center gap-3 px-12 py-4 bg-gray-900 text-white rounded-2xl text-sm font-black uppercase tracking-widest shadow-xl shadow-gray-200 hover:bg-gray-800 hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-50"
-                        >
-                            {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-                            {saving ? 'UPDATING...' : 'Save Configuration'}
-                        </button>
+                        {testResult?.status === 'success' && !migrating ? (
+                            <button 
+                                onClick={startMigration}
+                                disabled={migrating}
+                                className="flex items-center gap-3 px-12 py-4 bg-indigo-600 text-white rounded-2xl text-sm font-black uppercase tracking-widest shadow-xl shadow-indigo-200 hover:bg-indigo-700 hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-50 animate-in zoom-in-95"
+                            >
+                                <Database className="w-5 h-5" />
+                                Save & Migrate Data
+                            </button>
+                        ) : (
+                            <button 
+                                onClick={saveDatabaseSettings}
+                                disabled={saving || migrating}
+                                className="flex items-center gap-3 px-12 py-4 bg-gray-900 text-white rounded-2xl text-sm font-black uppercase tracking-widest shadow-xl shadow-gray-200 hover:bg-gray-800 hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-50"
+                            >
+                                {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+                                {saving ? 'UPDATING...' : 'Save Configuration'}
+                            </button>
+                        )}
                     </div>
                 </div>
             </div>

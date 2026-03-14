@@ -49,27 +49,41 @@ async function getCompanyInfo(tenantDb) {
 }
 
 /**
- * Get dynamic transporter based on database settings
+ * Get dynamic transporter based on database settings or system fallback
  */
 async function getTransporter(tenantDb) {
-    if (!tenantDb) return null;
-    const Settings = tenantDb.model('Settings');
-    const settings = await Settings.findOne();
-
-    if (!settings || !settings.smtpHost || !settings.smtpUser || !settings.smtpPass) {
-        console.warn('Email service: SMTP not configured. Emails will not be sent.');
-        return null;
+    // 1. Try Tenant Settings first if tenantDb exists
+    if (tenantDb) {
+        const Settings = tenantDb.model('Settings');
+        const settings = await Settings.findOne();
+        if (settings && settings.smtpHost && settings.smtpUser && settings.smtpPass) {
+            return nodemailer.createTransport({
+                host: settings.smtpHost,
+                port: settings.smtpPort,
+                secure: settings.smtpSecure,
+                auth: {
+                    user: settings.smtpUser,
+                    pass: settings.smtpPass,
+                },
+            });
+        }
     }
 
-    return nodemailer.createTransport({
-        host: settings.smtpHost,
-        port: settings.smtpPort,
-        secure: settings.smtpSecure,
-        auth: {
-            user: settings.smtpUser,
-            pass: settings.smtpPass,
-        },
-    });
+    // 2. System Fallback (from .env)
+    if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+        return nodemailer.createTransport({
+            host: process.env.SMTP_HOST,
+            port: parseInt(process.env.SMTP_PORT) || 587,
+            secure: process.env.SMTP_SECURE === 'true',
+            auth: {
+                user: process.env.SMTP_USER,
+                pass: process.env.SMTP_PASS,
+            },
+        });
+    }
+
+    console.warn('Email service: SMTP not configured (neither tenant nor system fallback).');
+    return null;
 }
 
 /**
@@ -78,30 +92,40 @@ async function getTransporter(tenantDb) {
 async function send(options, tenantDb) {
     let logId = null;
     try {
-        if (!tenantDb) throw new Error('Tenant DB connection required for logging and settings');
-        const Settings = tenantDb.model('Settings');
-        const EmailLog = tenantDb.model('EmailLog');
-        
-        const settings = await Settings.findOne();
         const transporter = await getTransporter(tenantDb);
 
-        const log = await EmailLog.create({
-            to: options.to,
-            subject: options.subject,
-            templateName: options.templateName || 'generic',
-            templateData: options.templateData || {},
-            sentBy: options.sentBy || null,
-            status: 'failed',
-        });
-        logId = log._id;
+        // Logging only if tenantDb provided
+        if (tenantDb) {
+            const EmailLog = tenantDb.model('EmailLog');
+            const log = await EmailLog.create({
+                to: options.to,
+                subject: options.subject,
+                templateName: options.templateName || 'generic',
+                templateData: options.templateData || {},
+                sentBy: options.sentBy || null,
+                status: 'failed',
+            });
+            logId = log._id;
+        }
 
         if (!transporter) {
-            await EmailLog.findByIdAndUpdate(logId, { errorMessage: 'SMTP not configured' });
+            if (logId && tenantDb) {
+                const EmailLog = tenantDb.model('EmailLog');
+                await EmailLog.findByIdAndUpdate(logId, { errorMessage: 'SMTP not configured' });
+            }
             return { success: false, error: 'SMTP not configured' };
         }
 
+        // Get "from" address
+        let fromAddress = options.from || process.env.EMAIL_FROM || 'noreply@internal.system';
+        if (tenantDb) {
+            const Settings = tenantDb.model('Settings');
+            const settings = await Settings.findOne();
+            if (settings && settings.emailFrom) fromAddress = settings.emailFrom;
+        }
+
         const info = await transporter.sendMail({
-            from: settings.emailFrom || options.from || 'noreply@internal.system',
+            from: fromAddress,
             to: options.to,
             subject: options.subject,
             html: options.html,
@@ -109,7 +133,10 @@ async function send(options, tenantDb) {
         });
 
         console.log('Email sent:', info.messageId);
-        await EmailLog.findByIdAndUpdate(logId, { status: 'sent' });
+        if (logId && tenantDb) {
+            const EmailLog = tenantDb.model('EmailLog');
+            await EmailLog.findByIdAndUpdate(logId, { status: 'sent' });
+        }
         return { success: true, messageId: info.messageId };
     } catch (error) {
         console.error('Email send error:', error);
@@ -124,45 +151,162 @@ async function send(options, tenantDb) {
 // ── Email templates HTML constructor ────────────────────────────────────────────────────────────
 
 function baseLayout(title, content, company) {
-    const brandColor = company.brandColor || '#cf1d29';
+    const brandColor = company.brandColor || '#4f46e5';
     const logoHtml = company.emailLogo || company.companyLogo
-        ? `<img src="${company.emailLogo || company.companyLogo}" alt="${company.companyName}" style="max-height: 50px; margin-bottom: 10px;">`
-        : `<h1>${company.companyName}</h1>`;
+        ? `<img src="${company.emailLogo || company.companyLogo}" alt="${company.companyName}" style="max-height: 48px; width: auto; display: block; margin: 0 auto;">`
+        : `<span style="font-size: 24px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px;">${company.companyName}</span>`;
 
-    return `
-<!DOCTYPE html>
-<html>
+    return `<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f4f6f8; margin: 0; padding: 0; }
-    .container { max-width: 600px; margin: 40px auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
-    .header { background: linear-gradient(135deg, #1a1a2e, #16213e); padding: 32px; text-align: center; }
-    .header h1 { color: white; margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
-    .header p { color: rgba(255,255,255,0.85); margin: 8px 0 0; font-size: 14px; }
-    .body { padding: 32px; }
-    .body h2 { color: #1a1a2e; font-size: 20px; margin: 0 0 16px; }
-    .body p { color: #4b5563; line-height: 1.7; margin: 0 0 16px; }
-    .button { display: inline-block; background: ${brandColor}; color: white !important; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px; margin: 16px 0; }
-    .badge { display: inline-block; background: #fff5f5; color: ${brandColor}; border: 1px solid #feb2b2; padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; }
-    .box { background: #f8fafc; padding: 20px; border-radius: 8px; margin: 16px 0; border: 1px solid #e5e7eb; }
-    .box p { margin: 0; font-size: 13px; color: #64748b; }
-    .box p strong { display: block; margin-top: 4px; font-size: 15px; font-weight: 600; color: #1a1a2e; }
-    .footer { background: #f8fafc; padding: 20px 32px; text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; }
-  </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${title}</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        body { 
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            background-color: #f8fafc; 
+            margin: 0; 
+            padding: 0; 
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        .wrapper {
+            width: 100%;
+            table-layout: fixed;
+            background-color: #f8fafc;
+            padding-bottom: 40px;
+        }
+
+        .container { 
+            max-width: 600px; 
+            margin: 0 auto; 
+            background-color: #ffffff; 
+            border-radius: 16px; 
+            overflow: hidden; 
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+            margin-top: 40px;
+        }
+
+        .header { 
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); 
+            padding: 48px 32px; 
+            text-align: center; 
+        }
+
+        .header p { 
+            color: #94a3b8; 
+            margin: 12px 0 0; 
+            font-size: 14px; 
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .content { 
+            padding: 48px 40px; 
+        }
+
+        .content h2 { 
+            color: #0f172a; 
+            font-size: 24px; 
+            font-weight: 700; 
+            margin: 0 0 20px; 
+            letter-spacing: -0.025em;
+        }
+
+        .content p { 
+            color: #475569; 
+            line-height: 1.6; 
+            margin: 0 0 20px; 
+            font-size: 16px;
+        }
+
+        .button { 
+            display: inline-block; 
+            background-color: ${brandColor}; 
+            color: #ffffff !important; 
+            padding: 16px 32px; 
+            border-radius: 12px; 
+            text-decoration: none; 
+            font-weight: 600; 
+            font-size: 15px; 
+            margin: 20px 0;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .credential-box { 
+            background-color: #f1f5f9; 
+            padding: 32px; 
+            border-radius: 12px; 
+            margin: 24px 0; 
+            border: 1px solid #e2e8f0; 
+        }
+
+        .credential-item { 
+            margin-bottom: 20px; 
+        }
+
+        .credential-item:last-child { 
+            margin-bottom: 0; 
+        }
+
+        .credential-label { 
+            display: block;
+            font-size: 12px; 
+            text-transform: uppercase; 
+            letter-spacing: 0.05em; 
+            color: #64748b; 
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .credential-value { 
+            display: block;
+            font-size: 16px; 
+            font-weight: 600; 
+            color: #0f172a; 
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+        }
+
+        .footer { 
+            padding: 32px 40px; 
+            text-align: center; 
+            color: #94a3b8; 
+            font-size: 13px; 
+            border-top: 1px solid #f1f5f9;
+        }
+
+        .footer a {
+            color: ${brandColor};
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        @media (max-width: 600px) {
+            .container { margin-top: 0; border-radius: 0; }
+            .content { padding: 32px 24px; }
+            .header { padding: 40px 24px; }
+        }
+    </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      ${logoHtml}
-      <p>${company.tagline || ''}</p>
+    <div class="wrapper">
+        <div class="container">
+            <div class="header">
+                ${logoHtml}
+                <p>${company.tagline || ''}</p>
+            </div>
+            <div class="content">${content}</div>
+            <div class="footer">
+                <p>&copy; ${new Date().getFullYear()} ${company.companyName}. All rights reserved.</p>
+                <p>This is an automated system message from <a href="${company.websiteUrl}">${company.companyName}</a>.</p>
+            </div>
+        </div>
     </div>
-    <div class="body">${content}</div>
-    <div class="footer">
-      © ${new Date().getFullYear()} ${company.companyName}. All rights reserved.<br>
-      This email was sent automatically — please do not reply.
-    </div>
-  </div>
 </body>
 </html>`;
 }
@@ -174,16 +318,36 @@ async function buildTemplate(templateId, data, tenantDb) {
 
     switch (templateId) {
         case 'welcome':
-            subject = `Welcome to ${company.companyName} — Your Account is Ready`;
+            subject = `Welcome to the Team — Your ${company.companyName} account is ready`;
             content = `
-                <h2>Welcome aboard, ${data.name}! 🚀</h2>
-                <p>Your account has been created successfully. You can now log in to the ${company.companyName} system using the credentials below:</p>
-                <div class="box">
-                    <p>Email Address<strong>${data.email}</strong></p>
-                    <p style="margin-top: 12px;">Temporary Password<strong>${data.password}</strong></p>
+                <div style="text-align: center; margin-bottom: 32px;">
+                    <h2 style="margin-bottom: 8px;">Welcome aboard, ${data.name}! 🚀</h2>
+                    <p style="color: #64748b;">We're excited to have you join us at <strong>${company.companyName}</strong>. Your professional workspace is ready for use.</p>
                 </div>
-                <a href="${process.env.CLIENT_URL || company.websiteUrl}" class="button">Log In to Dashboard</a>
-                <p style="margin-top:24px;font-size:13px;color:#9ca3af;">We recommend changing your password after your first login.</p>
+                
+                <p>An administrator has created your account. You can access the platform using the secure credentials provided below:</p>
+                
+                <div class="credential-box">
+                    <div class="credential-item">
+                        <span class="credential-label">Access Email</span>
+                        <span class="credential-value">${data.email}</span>
+                    </div>
+                    <div class="credential-item" style="margin-top: 24px; padding-top: 24px; border-top: 1px dashed #cbd5e1;">
+                        <span class="credential-label">Temporary Password</span>
+                        <span class="credential-value" style="color: ${brandColor}; font-size: 18px;">${data.password}</span>
+                    </div>
+                </div>
+                
+                <div style="text-align: center; margin: 40px 0;">
+                    <a href="${process.env.CLIENT_URL || company.websiteUrl}" class="button">Access My Dashboard</a>
+                </div>
+                
+                <div style="background-color: #fffbeb; border: 1px solid #fef3c7; border-radius: 12px; padding: 20px; margin-top: 32px;">
+                    <p style="color: #92400e; font-size: 14px; margin: 0; display: flex; align-items: flex-start;">
+                        <span style="font-size: 18px; margin-right: 12px; line-height: 1;">⚠️</span>
+                        <span><strong>Security Note:</strong> For your protection, please change your password immediately after your first login to ensure your account remains secure.</span>
+                    </p>
+                </div>
             `;
             break;
         case 'project_assigned':

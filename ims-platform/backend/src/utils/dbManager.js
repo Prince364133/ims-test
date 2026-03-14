@@ -84,7 +84,7 @@ exports.getTenantConnection = async (companyId, mongoUri) => {
     });
 
     // Load models into this specific connection
-    loadTenantModels(db);
+    exports.loadTenantModels(db);
 
     tenantConnections[tenantIdStr] = { db, lastAccessed: Date.now() };
     return db;
@@ -104,14 +104,25 @@ exports.destroyTenantConnection = async (companyId) => {
 
 /**
  * Injects all schemas into the tenant connection.
- * We require the existing model files and extract their schemas.
  */
-function loadTenantModels(conn) {
+exports.loadTenantModels = (conn) => {
+    const schemas = exports.getTenantSchemas();
+    for (const [name, schema] of Object.entries(schemas)) {
+        if (!conn.models[name]) {
+            conn.model(name, schema);
+        }
+    }
+};
+
+/**
+ * Returns a mapping of all tenant model names to their schemas.
+ */
+exports.getTenantSchemas = () => {
     const jobModels = require('../models/Job');
     const chatModels = require('../models/Chat');
     const getS = (mod) => mod.schema || mod;
 
-    const schemas = {
+    return {
         'User': getS(require('../models/User')),
         'Project': getS(require('../models/Project')),
         'Task': getS(require('../models/Task')),
@@ -145,7 +156,6 @@ function loadTenantModels(conn) {
         'UserPreference': getS(require('../models/UserPreference')),
         'Holiday': getS(require('../models/Holiday')),
         'Goal': getS(require('../models/Goal')),
-        // CRM Models
         'Lead': getS(require('../models/crm/Lead')),
         'Account': getS(require('../models/crm/Account')),
         'Contact': getS(require('../models/crm/Contact')),
@@ -154,16 +164,8 @@ function loadTenantModels(conn) {
         'SalesActivity': getS(require('../models/crm/SalesActivity')),
         'SalesTask': getS(require('../models/crm/SalesTask')),
         'SalesForecast': getS(require('../models/crm/SalesForecast')),
-        // Finance Phase 8 Models
         'Vendor': getS(require('../models/Vendor')),
         'VendorBill': getS(require('../models/VendorBill')),
         'Note': getS(require('../models/Note')),
     };
-
-
-    for (const [name, schema] of Object.entries(schemas)) {
-        if (!conn.models[name]) {
-            conn.model(name, schema);
-        }
-    }
-}
+};

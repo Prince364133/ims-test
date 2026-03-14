@@ -19,8 +19,9 @@ const GLOBAL_CONFIG_GROUPS = [
         color: 'indigo',
         href: '/dashboard/settings/ai',
         description: 'Used in CRM, HR, Analytics & Chat.',
-        // Refined rule: Need at least one provider key
-        check: (s: any) => !!(s.openaiKey || s.geminiKey || s.groqKey)
+        check: (s: any) => s.lastAiTestStatus === 'success',
+        rawCheck: (s: any) => !!(s.openaiKey || s.geminiKey || s.groqKey),
+        status: (s: any) => s.lastAiTestStatus
     },
     {
         id: 'db',
@@ -29,8 +30,9 @@ const GLOBAL_CONFIG_GROUPS = [
         color: 'emerald',
         href: '/dashboard/settings/database',
         description: 'Main operational data & session store.',
-        // Refined rule: Need host and name
-        check: (s: any) => !!(s.dbHost && s.dbName)
+        check: (s: any) => s.lastDbTestStatus === 'success',
+        rawCheck: (s: any) => !!(s.dbHost && s.dbName) || !!s.useManualUri,
+        status: (s: any) => s.lastDbTestStatus
     },
     {
         id: 'storage',
@@ -39,8 +41,9 @@ const GLOBAL_CONFIG_GROUPS = [
         color: 'blue',
         href: '/dashboard/settings/storage',
         description: 'Used for Docs, HR, Finance & CRM.',
-        // Refined rule: Need cloud name OR service account
-        check: (s: any) => !!(s.cloudinaryCloudName || s.googleDriveServiceAccount)
+        check: (s: any) => s.lastStorageTestStatus === 'success',
+        rawCheck: (s: any) => !!(s.cloudinaryCloudName || s.googleDriveServiceAccount),
+        status: (s: any) => s.lastStorageTestStatus
     },
     {
         id: 'email',
@@ -49,8 +52,9 @@ const GLOBAL_CONFIG_GROUPS = [
         color: 'purple',
         href: '/dashboard/settings/email',
         description: 'Sends notifications & verification codes.',
-        // Refined rule: Need host and from address
-        check: (s: any) => !!(s.smtpHost && s.emailFrom)
+        check: (s: any) => s.lastEmailTestStatus === 'success',
+        rawCheck: (s: any) => !!(s.smtpHost && s.emailFrom),
+        status: (s: any) => s.lastEmailTestStatus
     },
     {
         id: 'webhooks',
@@ -59,7 +63,9 @@ const GLOBAL_CONFIG_GROUPS = [
         color: 'orange',
         href: '/dashboard/settings/webhooks',
         description: 'Streams events to automation tools.',
-        check: (s: any) => !!s.webhookUrl
+        check: (s: any) => !!s.webhookUrl,
+        rawCheck: (s: any) => !!s.webhookUrl,
+        status: (s: any) => s.webhookUrl ? 'success' : 'none'
     },
     {
         id: 'crm',
@@ -68,7 +74,9 @@ const GLOBAL_CONFIG_GROUPS = [
         color: 'emerald',
         href: '/dashboard/settings/crm',
         description: 'Weights for lead and deal scoring.',
-        check: (s: any) => !!s.salesConfig
+        check: (s: any) => !!s.salesConfig,
+        rawCheck: (s: any) => !!s.salesConfig,
+        status: (s: any) => s.salesConfig ? 'success' : 'none'
     },
     {
         id: 'integrations',
@@ -77,7 +85,9 @@ const GLOBAL_CONFIG_GROUPS = [
         color: 'blue',
         href: '/dashboard/settings/integrations',
         description: 'Plausible Analytics & meta integrations.',
-        check: (s: any) => !!s.plausibleApiKey
+        check: (s: any) => !!s.plausibleApiKey,
+        rawCheck: (s: any) => !!s.plausibleApiKey,
+        status: (s: any) => s.plausibleApiKey ? 'success' : 'none'
     }
 ];
 
@@ -138,9 +148,28 @@ export default function GlobalConfigsPage() {
 
             {/* Compact 4-Column Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                {GLOBAL_CONFIG_GROUPS.map((group, index) => {
+                                {GLOBAL_CONFIG_GROUPS.map((group, index) => {
                     const colors = COLOR_MAP[group.color];
-                    const isFullySet = group.check(settings || {});
+                    const testStatus = group.status(settings || {});
+                    const isRawSet = group.rawCheck(settings || {});
+                    
+                    let statusLabel = 'Pending';
+                    let statusColor = 'bg-gray-50 text-gray-400';
+                    let dotColor = 'bg-gray-300';
+
+                    if (testStatus === 'success') {
+                        statusLabel = 'Connected';
+                        statusColor = 'bg-emerald-50 text-emerald-600';
+                        dotColor = 'bg-emerald-500 animate-pulse';
+                    } else if (testStatus === 'failure') {
+                        statusLabel = 'Failed';
+                        statusColor = 'bg-red-50 text-red-600';
+                        dotColor = 'bg-red-500';
+                    } else if (isRawSet) {
+                        statusLabel = 'Untested';
+                        statusColor = 'bg-amber-50 text-amber-600';
+                        dotColor = 'bg-amber-500';
+                    }
 
                     return (
                         <motion.div
@@ -156,10 +185,10 @@ export default function GlobalConfigsPage() {
                                 </div>
                                 <div className={clsx(
                                     "px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5",
-                                    isFullySet ? "bg-emerald-50 text-emerald-600" : "bg-gray-50 text-gray-400"
+                                    statusColor
                                 )}>
-                                    <div className={clsx("w-1.5 h-1.5 rounded-full", isFullySet ? "bg-emerald-500 animate-pulse" : "bg-gray-300")} />
-                                    {isFullySet ? 'Connected' : 'Pending'}
+                                    <div className={clsx("w-1.5 h-1.5 rounded-full", dotColor)} />
+                                    {statusLabel}
                                 </div>
                             </div>
 
