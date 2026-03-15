@@ -97,12 +97,23 @@ async function queueEmail({ to, subject, html, template, data, tenantId }) {
     if (!emailQueue) {
         const EmailService = require('./email.service');
         const { getTenantDb } = require('../utils/dbManager');
-        const tenantDb = await getTenantDb(tenantId);
-
-        if (template) {
-            return EmailService.sendTransactEmail({ to, subject, template, data }, tenantDb);
+        
+        // If no queue, send immediately using the internal send method
+        // We use sendEmail({options}, db) to bypass recursion
+        try {
+            const tenantDb = await getTenantDb(tenantId);
+            return EmailService.sendEmail({ 
+                to, 
+                subject, 
+                html, 
+                templateName: template, 
+                templateData: data 
+            }, tenantDb);
+        } catch (err) {
+            console.error('[Queue Fallback] Failed to send email:', err.message);
+            // Don't throw here to prevent crashing the main thread, just return failure
+            return { success: false, error: err.message };
         }
-        return EmailService.sendEmail({ to, subject, html }, tenantDb); // fallback: send directly
     }
     return emailQueue.add('send', { to, subject, html, template, data, tenantId }, { attempts: 3, backoff: { type: 'exponential', delay: 2000 } });
 }

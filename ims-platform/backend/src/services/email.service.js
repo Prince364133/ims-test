@@ -334,7 +334,7 @@ async function buildTemplate(templateId, data, tenantDb) {
                     </div>
                     <div class="credential-item" style="margin-top: 24px; padding-top: 24px; border-top: 1px dashed #cbd5e1;">
                         <span class="credential-label">Temporary Password</span>
-                        <span class="credential-value" style="color: ${brandColor}; font-size: 18px;">${data.password}</span>
+                        <span class="credential-value" style="color: ${company.brandColor || '#4f46e5'}; font-size: 18px;">${data.password}</span>
                     </div>
                 </div>
                 
@@ -630,7 +630,8 @@ async function buildTemplate(templateId, data, tenantDb) {
 async function sendEmailTemplate(to, templateName, templateData, tenantDb) {
     const { queueEmail } = require('./queue.service');
     const { subject, html } = await buildTemplate(templateName, templateData, tenantDb);
-    return queueEmail({ to, subject, html, template: templateName, data: templateData, tenantId: tenantDb?.tenantId || tenantDb?.db?.name }); // tenantId hack if not directly on object
+    const tenantId = tenantDb?.companyId || tenantDb?.tenantId || tenantDb?.db?.name;
+    return queueEmail({ to, subject, html, template: templateName, data: templateData, tenantId });
 }
 
 module.exports = {

@@ -85,6 +85,7 @@ exports.getTenantConnection = async (companyId, mongoUri) => {
 
     // Load models into this specific connection
     exports.loadTenantModels(db);
+    db.companyId = companyId; // Attach for service usage
 
     tenantConnections[tenantIdStr] = { db, lastAccessed: Date.now() };
     return db;
