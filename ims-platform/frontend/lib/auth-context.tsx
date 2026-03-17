@@ -19,6 +19,7 @@ interface User {
 
 interface Company {
     id: string;
+    _id?: string;
     name: string;
     slug: string;
     settings?: any;

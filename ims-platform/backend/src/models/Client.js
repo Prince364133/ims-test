@@ -30,7 +30,7 @@ const clientSchema = new mongoose.Schema(
         // ── Soft delete ────────────────────────────────────────────────────────────
         deletedAt: { type: Date, default: null },
     },
-    { timestamps: true }
+    { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );
 
 clientSchema.index({ email: 1 });

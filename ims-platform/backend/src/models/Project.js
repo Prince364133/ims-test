@@ -35,7 +35,7 @@ const projectSchema = new mongoose.Schema(
         // ── Soft delete ────────────────────────────────────────────────────────────
         deletedAt: { type: Date, default: null },
     },
-    { timestamps: true }
+    { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );
 
 projectSchema.index({ ownerId: 1, deletedAt: 1 });

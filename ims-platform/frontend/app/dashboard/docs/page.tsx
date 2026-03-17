@@ -7,7 +7,7 @@ import {
     FileText, ShieldCheck, HelpCircle, Save, X, Loader2,
     ChevronRight, ChevronDown, Clock, BarChart, Share2, Printer,
     MessageSquare, ThumbsUp, ThumbsDown, ArrowLeft, ArrowRight,
-    Search as SearchIcon, List, Eye, Sparkles, Hash
+    Search as SearchIcon, List, Eye, EyeOff, Sparkles, Hash
 } from 'lucide-react';
 import { useSettings } from '../../../lib/settings-context';
 import { useAuth } from '../../../lib/auth-context';

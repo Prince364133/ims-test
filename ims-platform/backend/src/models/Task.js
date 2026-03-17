@@ -34,7 +34,7 @@ const taskSchema = new mongoose.Schema(
         // ── Soft delete ────────────────────────────────────────────────────────────
         deletedAt: { type: Date, default: null },
     },
-    { timestamps: true }
+    { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } }
 );
 
 taskSchema.index({ projectId: 1, status: 1 });

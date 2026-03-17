@@ -290,7 +290,7 @@ export default function ProjectDetailPage() {
     const doneTasks = tasks.filter(t => t.status === 'done').length;
     const progressCalc = tasks.length > 0 ? Math.round((doneTasks / tasks.length) * 100) : project.progress || 0;
 
-    const userId = user?.id || (user as any)?._id;
+    const userId = user?._id || user?.id;
     const visibleTasks = isPrivileged ? tasks : tasks.filter(t => 
         (t.assigneeId?._id || t.assigneeId) === userId
     );
@@ -770,7 +770,7 @@ export default function ProjectDetailPage() {
                                         </div>
                                         <div className="flex items-center gap-3">
                                             <span className="text-xs text-gray-400">{format(new Date(note.createdAt), 'MMM d, yyyy h:mm a')}</span>
-                                            {(user?.role === 'admin' || user?.id === note.createdBy?._id || (user as any)._id === note.createdBy?._id) && (
+                                            {(user?.role === 'admin' || user?._id === note.createdBy?._id || user?.id === note.createdBy?._id) && (
                                                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                                     <button
                                                         onClick={() => { setEditingNoteId(note._id); setEditNoteContent(note.content); }}

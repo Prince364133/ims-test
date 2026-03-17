@@ -19,7 +19,7 @@ const COLUMNS = [
 ];
 
 interface Lead {
-    id: string;
+    _id: string;
     name: string;
     contact: string;
     value: number;
@@ -49,7 +49,7 @@ export default function PipelinePage() {
         if (draggedLeadId) {
             setLeads(currentLeads =>
                 currentLeads.map(lead =>
-                    lead.id === draggedLeadId ? { ...lead, status } : lead
+                    lead._id === draggedLeadId ? { ...lead, status } : lead
                 )
             );
             setDraggedLeadId(null);
@@ -116,6 +116,7 @@ export default function PipelinePage() {
                                 <button
                                     onClick={() => setActiveModal(`Create New Lead in ${col.title}`)}
                                     className="text-gray-400 hover:text-gray-600 p-1"
+                                    title="Add Lead"
                                 >
                                     <Plus className="w-4 h-4" />
                                 </button>
@@ -128,20 +129,20 @@ export default function PipelinePage() {
                             >
                                 {getLeadsByStatus(col.id).map(lead => (
                                     <div
-                                        key={lead.id}
+                                        key={lead._id}
                                         draggable
-                                        onDragStart={() => handleDragStart(lead.id)}
+                                        onDragStart={() => handleDragStart(lead._id)}
                                         onDragEnd={() => setDraggedLeadId(null)}
                                         className="cursor-grab active:cursor-grabbing group"
                                     >
                                         <motion.div
-                                            layoutId={lead.id}
+                                            layoutId={lead._id}
                                             initial={{ opacity: 0, scale: 0.95 }}
                                             animate={{ opacity: 1, scale: 1 }}
                                             whileHover={{ y: -4, boxShadow: '0 10px 25px -5px rgb(0 0 0 / 0.1)' }}
                                             className={clsx(
                                                 "bg-white p-4 rounded-xl shadow-sm border transition-all",
-                                                draggedLeadId === lead.id ? "border-indigo-500 opacity-50 shadow-lg" : "border-gray-200"
+                                                draggedLeadId === lead._id ? "border-indigo-500 opacity-50 shadow-lg" : "border-gray-200"
                                             )}
                                         >
                                             <div className="flex items-start justify-between mb-3">
@@ -155,6 +156,7 @@ export default function PipelinePage() {
                                                 <button
                                                     onClick={() => setActiveModal(`Options for ${lead.name}`)}
                                                     className="text-gray-300 hover:text-gray-600 opacity-0 group-hover:opacity-100 transition-opacity"
+                                                    title="More Options"
                                                 >
                                                     <MoreVertical className="w-4 h-4" />
                                                 </button>

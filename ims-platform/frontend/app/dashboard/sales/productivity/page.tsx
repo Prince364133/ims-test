@@ -8,7 +8,7 @@ import Skeleton, { SkeletonStatsCard } from '../../../../components/Skeleton';
 import clsx from 'clsx';
 
 interface RepData {
-    id: string;
+    _id: string;
     name: string;
     email: string;
     score: number;
@@ -22,7 +22,7 @@ export default function RepProductivityPage() {
     const [data, setData] = useState<{
         myScore: number;
         leaderboard: RepData[];
-        suggestedRepForNextLead: { id: string, name: string } | null;
+        suggestedRepForNextLead: { _id: string, name: string } | null;
     } | null>(null);
 
     useEffect(() => {
@@ -130,7 +130,7 @@ export default function RepProductivityPage() {
                             </thead>
                             <tbody className="bg-white divide-y divide-gray-200">
                                 {data?.leaderboard.map((rep, index) => (
-                                    <tr key={rep.id} className="hover:bg-gray-50">
+                                    <tr key={rep._id} className="hover:bg-gray-50">
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <span className={clsx(
                                                 "inline-flex items-center justify-center w-8 h-8 rounded-full font-bold text-sm",

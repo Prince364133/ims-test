@@ -199,6 +199,7 @@ export default function UserManagementPage() {
                         <select
                             value={logUserFilter}
                             onChange={(e) => setLogUserFilter(e.target.value)}
+                            aria-label="Filter logs by user"
                             className="w-full pl-11 pr-4 py-2.5 bg-white border border-gray-100 rounded-xl text-sm font-medium appearance-none focus:border-indigo-500 transition-all"
                         >
                             <option value="">All Users</option>
@@ -210,6 +211,7 @@ export default function UserManagementPage() {
                     </div>
                     <button 
                         onClick={() => fetchLogs(1)}
+                        aria-label="Refresh audit logs"
                         className="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl hover:bg-indigo-100 transition-all"
                     >
                         <RefreshCw className={clsx("w-5 h-5", loadingLogs && "animate-spin")} />
@@ -350,7 +352,7 @@ function MembersTable({ users, loading, currentUser, updating, onToggleStatus, o
                                 </td>
                                 <td className="py-5 px-8">
                                     <div className="flex items-center justify-end gap-3 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
-                                        {currentUser?.id !== u._id && (
+                                        {currentUser?._id !== u._id && (
                                             <>
                                                 <button
                                                     onClick={() => onToggleStatus(u._id, u.isActive)}

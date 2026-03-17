@@ -96,7 +96,7 @@ export default function HomePage() {
                             </button>
                         ) : (
                             <button
-                                onClick={() => window.location.href = `http://localhost:3000/login?subdomain=${activeSubdomain}`}
+                                onClick={() => window.location.href = `${window.location.origin}/login?subdomain=${activeSubdomain}`}
                                 className="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary-dark shadow-lg shadow-primary/20 active:scale-95 transition-all flex items-center gap-2"
                             >
                                 Sign In to Portal
@@ -156,7 +156,7 @@ export default function HomePage() {
                                 </button>
                             ) : (
                                 <button
-                                    onClick={() => window.location.href = `http://localhost:3000/login?subdomain=${activeSubdomain}`}
+                                    onClick={() => window.location.href = `${window.location.origin}/login?subdomain=${activeSubdomain}`}
                                     className="group px-8 py-4 rounded-2xl bg-gray-900 text-white font-bold text-lg hover:bg-gray-800 shadow-2xl shadow-gray-200 transition-all flex items-center gap-3"
                                 >
                                     Get Started
@@ -283,7 +283,7 @@ export default function HomePage() {
 
                         <div className="flex-shrink-0 relative z-10">
                             <button
-                                onClick={() => window.location.href = `http://localhost:3000/login?subdomain=${activeSubdomain}`}
+                                onClick={() => window.location.href = `${window.location.origin}/login?subdomain=${activeSubdomain}`}
                                 className="px-12 py-6 rounded-[2rem] bg-primary text-white font-black text-xl hover:bg-primary-dark shadow-2xl shadow-primary/30 transition-all hover:scale-105 flex items-center gap-4 group"
                             >
                                 Launch Your Workspace

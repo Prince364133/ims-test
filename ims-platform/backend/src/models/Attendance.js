@@ -22,7 +22,7 @@ const attendanceSchema = new mongoose.Schema(
         notes: { type: String, default: '' },
         markedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     },
-    { timestamps: true }
+    { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );
 
 // Unique per employee per day

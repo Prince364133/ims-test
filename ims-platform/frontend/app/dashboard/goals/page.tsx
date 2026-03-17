@@ -15,19 +15,19 @@ const STATUS_COLORS: Record<string, string> = {
     paused: 'badge-orange',
 };
 
-interface KeyResult { id: string; text: string; done: boolean; }
+interface KeyResult { _id: string; text: string; done: boolean; }
 
 function GoalCard({ goal, onEdit, onProgressUpdate, canEdit }: { goal: any; onEdit: () => void; onProgressUpdate: (id: string, progress: number) => void; canEdit: boolean }) {
     const [expanded, setExpanded] = useState(false);
     const [keyResults, setKeyResults] = useState<KeyResult[]>(
-        goal.keyResults?.map((kr: any, i: number) => ({ id: i.toString(), text: kr.text || kr, done: kr.done || false })) || []
+        goal.keyResults?.map((kr: any, i: number) => ({ _id: kr._id || i.toString(), text: kr.text || kr, done: kr.done || false })) || []
     );
     const [newKR, setNewKR] = useState('');
     const [savingKR, setSavingKR] = useState(false);
 
     async function addKeyResult() {
         if (!newKR.trim()) return;
-        const updated = [...keyResults, { id: Date.now().toString(), text: newKR.trim(), done: false }];
+        const updated = [...keyResults, { _id: Date.now().toString(), text: newKR.trim(), done: false }];
         setKeyResults(updated);
         setNewKR('');
         try {
@@ -36,8 +36,8 @@ function GoalCard({ goal, onEdit, onProgressUpdate, canEdit }: { goal: any; onEd
         } catch { toast.error('Failed to save key result'); }
     }
 
-    async function toggleKR(id: string) {
-        const updated = keyResults.map(kr => kr.id === id ? { ...kr, done: !kr.done } : kr);
+    async function toggleKR(_id: string) {
+        const updated = keyResults.map(kr => kr._id === _id ? { ...kr, done: !kr.done } : kr);
         setKeyResults(updated);
         // auto-update progress based on done KRs
         const pct = updated.length > 0 ? Math.round((updated.filter(k => k.done).length / updated.length) * 100) : goal.progress;
@@ -105,9 +105,9 @@ function GoalCard({ goal, onEdit, onProgressUpdate, canEdit }: { goal: any; onEd
             {expanded && (
                 <div className="mt-3 space-y-2">
                     {keyResults.map(kr => (
-                        <div key={kr.id} className="flex items-center gap-2 group">
+                        <div key={kr._id} className="flex items-center gap-2 group">
                             <button
-                                onClick={() => toggleKR(kr.id)}
+                                onClick={() => toggleKR(kr._id)}
                                 className={clsx(
                                     'w-4 h-4 rounded border-2 flex items-center justify-center transition-all flex-shrink-0',
                                     kr.done ? 'bg-indigo-500 border-indigo-500 text-white' : 'border-gray-300 hover:border-indigo-400'
@@ -165,10 +165,10 @@ export default function GoalsPage() {
         : goals;
 
     // unique owners from goals
-    const owners: { id: string; name: string }[] = [];
+    const owners: { _id: string; name: string }[] = [];
     goals.forEach(g => {
-        if (g.ownerId && !owners.find(o => o.id === (g.ownerId._id || g.ownerId))) {
-            owners.push({ id: g.ownerId._id || g.ownerId, name: g.ownerId.name || 'Unknown' });
+        if (g.ownerId && !owners.find(o => o._id === (g.ownerId._id || g.ownerId))) {
+            owners.push({ _id: g.ownerId._id || g.ownerId, name: g.ownerId.name || 'Unknown' });
         }
     });
 
@@ -209,7 +209,7 @@ export default function GoalsPage() {
                         title="Search by owner"
                     >
                         <option value="">All Owners</option>
-                        {owners.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                        {owners.map(o => <option key={o._id} value={o._id}>{o.name}</option>)}
                     </select>
                 </div>
             )}
