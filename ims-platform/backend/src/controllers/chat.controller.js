@@ -124,6 +124,12 @@ exports.sendMessage = async (req, res, next) => {
             lastActivity: new Date(),
         });
         await msg.populate('senderId', 'name email photoUrl');
+        if (msg.replyTo) {
+            await msg.populate({
+                path: 'replyTo',
+                populate: { path: 'senderId', select: 'name email photoUrl' }
+            });
+        }
         await msg.populate('mentions', 'name');
         res.status(201).json({ message: msg });
     } catch (err) { next(err); }

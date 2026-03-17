@@ -18,7 +18,7 @@ import { useSettings } from '../../../lib/settings-context';
 import toast from 'react-hot-toast';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-interface User { _id: string; name: string; email: string; photoUrl?: string; role: string; companyId?: string; }
+interface User { _id?: string; id?: string; name?: string; email?: string; photoUrl?: string; role?: string; companyId?: string; }
 interface Message {
     _id: string; chatId: string;
     senderId: User;
@@ -440,12 +440,13 @@ export default function ChatPage() {
 }
 
 function ChatPageContent({ platform }: { platform: any }) {
-    const { user } = useAuth();
+    const { user, company } = useAuth();
     const router = useRouter();
     const searchParams = useSearchParams();
     const userIdQuery = searchParams.get('userId');
     const [chats, setChats] = useState<Chat[]>([]);
     const [activeChat, setActiveChat] = useState<Chat | null>(null);
+    const activeChatRef = useRef<Chat | null>(null);
     const [messages, setMessages] = useState<Message[]>([]);
     const [text, setText] = useState('');
     const [loadingChats, setLoadingChats] = useState(true);
@@ -517,9 +518,22 @@ function ChatPageContent({ platform }: { platform: any }) {
     // Socket events
     useEffect(() => {
         socket.on('chat:message', (msg: Message) => {
-            setMessages(prev => prev.find(m => m._id === msg._id) ? prev : [...prev, msg]);
+            console.log('[Socket] Received message:', msg);
             setChats(prev => prev.map(c => c._id === msg.chatId ? { ...c, lastMessage: msg, lastActivity: msg.createdAt } : c));
-            setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+            
+            // Use ref to avoid stale closure
+            const currentActiveChat = activeChatRef.current;
+            
+            setMessages(prev => {
+                // If the message is for the chat we're currently looking at
+                if (currentActiveChat && msg.chatId === currentActiveChat._id) {
+                    return prev.find(m => m._id === msg._id) ? prev : [...prev, msg];
+                }
+                return prev;
+            });
+            if (currentActiveChat && msg.chatId === currentActiveChat._id) {
+                setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+            }
         });
         socket.on('chat:typing', ({ userId }: { userId: string }) => setTypingUsers(p => p.includes(userId) ? p : [...p, userId]));
         socket.on('chat:stop_typing', ({ userId }: { userId: string }) => setTypingUsers(p => p.filter(id => id !== userId)));
@@ -534,7 +548,7 @@ function ChatPageContent({ platform }: { platform: any }) {
         socket.on('call:response', ({ accepted, roomId, callerId }) => {
             if (accepted) {
                 router.push(`/dashboard/meeting/${roomId}`);
-            } else if (callerId === user?._id) {
+            } else if (callerId === user?.id) {
                 toast.error('Call rejected');
             }
         });
@@ -548,11 +562,12 @@ function ChatPageContent({ platform }: { platform: any }) {
             socket.off('call:request');
             socket.off('call:response');
         };
-    }, [user?._id]);
+    }, [user?.id]);
 
     const selectChat = async (chat: Chat) => {
         if (activeChat) socket.emit('chat:leave', { chatId: activeChat._id });
         setActiveChat(chat);
+        activeChatRef.current = chat;
         setMessages([]);
         setReplyTo(null);
         setShowGroupInfo(false);
@@ -571,22 +586,39 @@ function ChatPageContent({ platform }: { platform: any }) {
     const sendMessage = (e: FormEvent) => {
         e.preventDefault();
         if (!text.trim() || !activeChat) return;
-        socket.emit('chat:message', {
-            chatId: activeChat._id,
-            content: text.trim(),
-            replyTo: replyTo?._id || null,
-            mentions: extractMentionIds(text),
-        });
-        setText('');
-        setReplyTo(null);
-        if (typingTimeout.current) clearTimeout(typingTimeout.current);
-        socket.emit('chat:stop_typing', { chatId: activeChat._id });
+        
+        try {
+            console.log('[Socket] Sending message to chat:', activeChat._id);
+            const mentions = extractMentionIds(text);
+            socket.emit('chat:message', {
+                chatId: activeChat._id,
+                content: text.trim(),
+                replyTo: replyTo?._id || null,
+                mentions,
+            });
+            setText('');
+            setReplyTo(null);
+            if (typingTimeout.current) clearTimeout(typingTimeout.current);
+            socket.emit('chat:stop_typing', { chatId: activeChat._id });
+        } catch (err) {
+            console.error('[Chat] Send message error:', err);
+            toast.error('Failed to send message');
+        }
     };
 
     function extractMentionIds(msg: string): string[] {
-        if (!activeChat) return [];
-        const names = [...(msg.matchAll(/@(\w[\w\s]*)/g))].map(m => m[1].toLowerCase());
-        return activeChat.members.filter(m => names.some(n => m.name.toLowerCase().startsWith(n))).map(m => m._id);
+        if (!activeChat || !activeChat.members) return [];
+        try {
+            const matches = [...(msg.matchAll(/@(\w[\w\s]*)/g))];
+            if (matches.length === 0) return [];
+            const names = matches.map(m => m[1].toLowerCase());
+            return activeChat.members
+                .filter(m => m && m.name && names.some(n => m.name.toLowerCase().startsWith(n)))
+                .map(m => m._id);
+        } catch (err) {
+            console.error('[Chat] Mention extraction error:', err);
+            return [];
+        }
     }
 
     const handleTyping = (e: React.ChangeEvent<HTMLInputElement> | string) => {
@@ -659,10 +691,10 @@ function ChatPageContent({ platform }: { platform: any }) {
 
     const getChatName = (chat: Chat) => {
         if (chat.isGroup) return chat.name || 'Group Chat';
-        const other = chat.members.find(m => m._id !== user?._id);
+        const other = chat.members.find(m => m._id !== user?.id);
         return other?.name || 'Chat';
     };
-    const getChatOther = (chat: Chat) => chat.members.find(m => m._id !== user?._id);
+    const getChatOther = (chat: Chat) => chat.members.find(m => m._id !== user?.id);
     const isOtherOnline = (chat: Chat) => { const o = getChatOther(chat); return o ? onlineUsers.has(o._id) : false; };
 
     const handleCallResponse = (accepted: boolean) => {
@@ -683,7 +715,7 @@ function ChatPageContent({ platform }: { platform: any }) {
         const other = getChatOther(activeChat);
         if (!other) return toast.error('Group calling coming soon!');
 
-        const roomId = `v-${user?.companyId}-call-${Date.now()}`;
+        const roomId = `v-${company?.id}-call-${Date.now()}`;
         socket.emit('call:initiate', {
             recipientId: other._id,
             roomId,
@@ -697,7 +729,7 @@ function ChatPageContent({ platform }: { platform: any }) {
 
     const startAdHocMeeting = () => {
         if (!activeChat) return;
-        const roomId = `v-${user?.companyId}-meeting-${Date.now()}`;
+        const roomId = `v-${company?.id}-meeting-${Date.now()}`;
         // In a real app, you might want to send a system message to the chat
         socket.emit('chat:message', {
             chatId: activeChat._id,
@@ -708,7 +740,7 @@ function ChatPageContent({ platform }: { platform: any }) {
     };
 
     const mentionSuggestions = allUsers.filter(u =>
-        u._id !== user?._id &&
+        u._id !== user?.id &&
         (clientChatAllowed || u.role !== 'client') &&
         u.name.toLowerCase().includes(mentionQuery.toLowerCase())
     ) || [];

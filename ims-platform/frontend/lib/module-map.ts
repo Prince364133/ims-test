@@ -54,6 +54,7 @@ export const MODULE_MAP: Record<string, ModuleInfo> = {
   // Communication & Productivity Tools
   '/dashboard/chat': { appId: 'tools', moduleId: 'chat' },
   '/dashboard/calendar': { appId: 'tools', moduleId: 'calendar' },
+  '/dashboard/content-calendar': { appId: 'tools', moduleId: 'content-calendar' },
   '/dashboard/meeting': { appId: 'tools', moduleId: 'meeting' },
   '/dashboard/emails': { appId: 'tools', moduleId: 'emails' },
   '/dashboard/documents': { appId: 'tools', moduleId: 'documents' },
@@ -168,6 +169,7 @@ export const APPS_CONFIG: AppConfig[] = [
         modules: [
             { id: 'chat', name: 'Internal Chat' },
             { id: 'calendar', name: 'Shared Calendar' },
+            { id: 'content-calendar', name: 'AI Content Calendar' },
             { id: 'meeting', name: 'Video Meetings' },
             { id: 'emails', name: 'Email Integration' },
             { id: 'documents', name: 'Document Cloud' },

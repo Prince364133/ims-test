@@ -73,7 +73,9 @@ function initSocket(httpServer) {
         // ── Send message ─────────────────────────────────────────────────────────
         socket.on('chat:message', async (data) => {
             try {
-                const { chatId, content, attachmentUrl, attachmentType } = data;
+                const { chatId, content, attachmentUrl, attachmentType, replyTo, mentions } = data;
+                console.log(`[Socket] Message from ${userId} to chat ${chatId}: ${content?.substring(0, 20)}...`);
+
                 const tenantDb = await dbManager.getTenantConnection(companyId);
                 const Message = tenantDb.model('Message');
                 const Chat = tenantDb.model('Chat');
@@ -84,16 +86,32 @@ function initSocket(httpServer) {
                     content,
                     attachmentUrl,
                     attachmentType,
+                    replyTo: replyTo || null,
+                    mentions: mentions || [],
                     readBy: [userId],
                 });
+                
                 await msg.populate('senderId', 'name email photoUrl');
+                if (msg.replyTo) {
+                    await msg.populate({
+                        path: 'replyTo',
+                        populate: { path: 'senderId', select: 'name email photoUrl' }
+                    });
+                }
+                if (msg.mentions && msg.mentions.length > 0) {
+                    await msg.populate('mentions', 'name email');
+                }
 
                 // Broadcast to room
+                console.log(`[Socket] Broadcasting message ${msg._id} to room chat:${chatId}`);
                 io.to(`chat:${chatId}`).emit('chat:message', msg);
 
                 // Update chat lastActivity
-                await Chat.findByIdAndUpdate(chatId, { lastMessage: msg._id, lastActivity: new Date() });
+                await Chat.findByIdAndUpdate(chatId, { lastMessage: msg._id, lastActivity: new Date() }).catch(e => {
+                    console.error('[Socket] Update chat error:', e.message);
+                });
             } catch (err) {
+                console.error('[Socket] Chat message error:', err);
                 socket.emit('error', { message: err.message });
             }
         });

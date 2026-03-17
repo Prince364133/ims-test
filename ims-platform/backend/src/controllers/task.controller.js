@@ -47,13 +47,21 @@ exports.createTask = async (req, res, next) => {
 
         // Notify assignee
         if (task.assigneeId && task.assigneeId.toString() !== req.user._id.toString()) {
+            const project = task.projectId ? await Project.findById(task.projectId).select('name') : null;
             await AutomationService.trigger({
                 eventType: 'task_assigned',
                 triggeredBy: req.user._id,
                 targetUser: task.assigneeId,
                 relatedItem: { itemId: task._id, itemModel: 'Task' },
                 description: `You were assigned to task: ${task.title}`,
-                metadata: { taskName: task.title, projectName: task.projectId ? (await Project.findById(task.projectId).select('name'))?.name : 'Personal' }
+                metadata: { 
+                    taskName: task.title, 
+                    projectName: project ? project.name : 'Personal',
+                    priority: task.priority || 'medium',
+                    dueDate: task.dueDate ? new Date(task.dueDate).toLocaleDateString() : 'No due date',
+                    description: task.description || 'No description provided.',
+                    assignedBy: req.user.name || 'System'
+                }
             }, req.tenantDb);
         }
 
@@ -109,17 +117,25 @@ exports.updateTask = async (req, res, next) => {
 
         // Trigger reassignment automation
         if (req.body.assigneeId && req.body.assigneeId !== oldTask.assigneeId?.toString()) {
+            const project = task.projectId ? await Project.findById(task.projectId).select('name') : null;
             await AutomationService.trigger({
                 eventType: 'task_assigned',
                 triggeredBy: req.user._id,
                 targetUser: req.body.assigneeId,
                 relatedItem: { itemId: task._id, itemModel: 'Task' },
                 description: `You were reassigned to task: ${task.title}`,
-                metadata: { taskName: task.title, projectName: task.projectId ? (await Project.findById(task.projectId).select('name'))?.name : 'Personal' }
+                metadata: { 
+                    taskName: task.title, 
+                    projectName: project ? project.name : (task.projectId ? 'Loading...' : 'Personal'),
+                    priority: task.priority || 'medium',
+                    dueDate: task.dueDate ? new Date(task.dueDate).toLocaleDateString() : 'No due date',
+                    description: task.description || 'No description provided.',
+                    assignedBy: req.user.name || 'System'
+                }
             }, req.tenantDb);
         }
 
-        // ── Award +1 point on on-time task completion ─────────────────────────────
+        // ── Award +1 point on task completion ─────────────────────────────────────
         if (req.body.status === 'done' && oldTask.status !== 'done') {
             const now = new Date();
             const isOnTime = oldTask.dueDate ? now <= new Date(oldTask.dueDate) : true;
@@ -130,9 +146,9 @@ exports.updateTask = async (req, res, next) => {
                 completedAt: now,
             });
 
-            // Award +1 point to assignee if on time and not already awarded
+            // Award +1 point to assignee for completing the task (always, not just on-time)
             const freshTask = await Task.findById(req.params.id);
-            if (isOnTime && !freshTask.pointAwarded && oldTask.assigneeId) {
+            if (!freshTask.pointAwarded && oldTask.assigneeId) {
                 const User = req.tenantDb.model('User');
                 const assignee = await User.findById(oldTask.assigneeId);
                 if (assignee) {
@@ -146,7 +162,7 @@ exports.updateTask = async (req, res, next) => {
                 eventType: 'task_completed',
                 triggeredBy: req.user._id,
                 relatedItem: { itemId: task._id, itemModel: 'Task' },
-                description: `Task "${task.title}" has been completed${isOnTime ? ' on time! +1 point' : ' (late).'}`,
+                description: `Task "${task.title}" has been completed! +1 achievement point awarded.`,
                 metadata: { taskName: task.title, completedOnTime: isOnTime }
             }, req.tenantDb);
 

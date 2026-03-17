@@ -8,11 +8,13 @@ const {
     getMe, changePassword,
     setupMFA, enableMFA,
     completeWorkspaceSetup,
-    findWorkspaces
+    findWorkspaces, forgotPassword, checkForgotEligibility
 } = require('../controllers/auth.controller');
 
 router.post('/register', register);
 router.post('/login', login);
+router.post('/forgot-password', forgotPassword);
+router.get('/check-forgot-eligibility', checkForgotEligibility);
 router.get('/find-workspaces', findWorkspaces);
 router.post('/logout', protect, logout);
 router.post('/refresh', refreshToken);

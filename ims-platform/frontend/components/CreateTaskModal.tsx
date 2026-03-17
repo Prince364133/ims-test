@@ -27,6 +27,7 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
         priority: 'medium',
         status: 'todo',
         dueDate: '',
+        estimatedHours: '',
     });
 
     useEffect(() => {
@@ -63,10 +64,8 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
 
     const selectedProject = projects.find(p => p._id === form.projectId);
 
-    // Filter available assignees: if project is selected, only show project members. Else show all employees.
-    const availableAssignees = selectedProject 
-        ? selectedProject.memberIds || []
-        : employees;
+    // Use all employees as available assignees
+    const availableAssignees = employees;
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
@@ -78,7 +77,7 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
                         </div>
                         <h2 className="text-lg font-semibold text-gray-900">Create Task</h2>
                     </div>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
+                    <button onClick={onClose} title="Close modal" className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
                         <X className="w-4 h-4 text-gray-500" />
                     </button>
                 </div>
@@ -104,7 +103,7 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
                         {!projectId && (
                             <div>
                                 <label className="label">Project</label>
-                                <select value={form.projectId} onChange={set('projectId')} className="select">
+                                <select value={form.projectId} onChange={set('projectId')} className="select" title="Select project">
                                     <option value="">No project</option>
                                     {projects.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
                                 </select>
@@ -112,7 +111,7 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
                         )}
                         <div className={clsx(!projectId ? "col-span-1" : "col-span-2")}>
                             <label className="label">Assignee</label>
-                            <select value={form.assigneeId} onChange={set('assigneeId')} className="select">
+                            <select value={form.assigneeId} onChange={set('assigneeId')} className="select" title="Select assignee">
                                 <option value="">Unassigned</option>
                                 {availableAssignees.map((u: any) => <option key={u._id} value={u._id}>{u.name}</option>)}
                             </select>
@@ -137,22 +136,19 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
                             <p className="text-xs text-indigo-700/80 line-clamp-2 leading-relaxed">
                                 {selectedProject.description || 'No description provided for this project.'}
                             </p>
-                            <div className="mt-2 text-[10px] text-indigo-600/70 font-medium">
-                                Assignee selection is limited to {availableAssignees.length} project member(s).
-                            </div>
                         </div>
                     )}
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className="label">Priority</label>
-                            <select value={form.priority} onChange={set('priority')} className="select">
+                            <select value={form.priority} onChange={set('priority')} className="select" title="Select priority">
                                 {PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
                             </select>
                         </div>
                         <div>
                             <label className="label">Status</label>
-                            <select value={form.status} onChange={set('status')} className="select">
+                            <select value={form.status} onChange={set('status')} className="select" title="Select status">
                                 {STATUSES.map(s => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
                             </select>
                         </div>
@@ -163,7 +159,7 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
                             <label className="label">Due Date</label>
                             <div className="relative">
                                 <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <input value={form.dueDate} onChange={set('dueDate')} type="date" className="input pl-9" />
+                                <input value={form.dueDate} onChange={set('dueDate')} type="date" className="input pl-9" title="Due date" />
                             </div>
                         </div>
                         <div>

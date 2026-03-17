@@ -86,7 +86,7 @@ class AutomationService {
                         break;
                     case 'task_assigned':
                         subject = `New Task Assigned: ${params.metadata.taskName || 'A new task'}`;
-                        message = `You have been assigned to the task: ${params.metadata.taskName}.`;
+                        message = `Assignee: You. Task: ${params.metadata.taskName}. Project: ${params.metadata.projectName || 'N/A'}. Due: ${params.metadata.dueDate || 'N/A'}. Priority: ${params.metadata.priority || 'medium'}. Assigned by: ${params.metadata.assignedBy || 'Admin'}`;
                         actionUrl = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
                         break;
                     case 'salary_generated':
@@ -99,15 +99,32 @@ class AutomationService {
                         message = `Our system recorded a late check-in today. Please ensure you mark your attendance on time.`;
                         actionUrl = `${clientUrl}/dashboard`;
                         break;
+                    case 'task_deadline_approaching':
+                    case 'task_reminder':
+                        subject = `Task Reminder: ${params.metadata.taskName}`;
+                        message = `Friendly reminder: The task "${params.metadata.taskName}" is approaching its deadline (${params.metadata.dueDate ? new Date(params.metadata.dueDate).toLocaleDateString() : 'soon'}).`;
+                        actionUrl = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
+                        break;
+                    case 'project_deadline':
                     case 'project_deadline_approaching':
                         subject = `Project Deadline Approaching: ${params.metadata.projectName}`;
-                        message = `The deadline for project "${params.metadata.projectName}" is approaching. Please review your tasks.`;
+                        message = `The deadline for project "${params.metadata.projectName}" is approaching. Please review the timeline.`;
                         actionUrl = `${clientUrl}/dashboard/projects/${params.relatedItem.itemId}`;
                         break;
-                    case 'task_deadline_approaching':
-                        subject = `Task Deadline Approaching: ${params.metadata.taskName}`;
-                        message = `The deadline for task "${params.metadata.taskName}" is approaching.`;
+                    case 'task_completed':
+                        subject = `Task Completed: ${params.metadata.taskName}`;
+                        message = params.description || `Task "${params.metadata.taskName}" has been marked as completed.`;
                         actionUrl = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
+                        break;
+                    case 'task_overdue':
+                        subject = `⚠️ Task Overdue: ${params.metadata.taskName}`;
+                        message = `The task "${params.metadata.taskName}" is now overdue. Please update the status as soon as possible.`;
+                        actionUrl = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
+                        break;
+                    case 'project_status_changed':
+                        subject = `Project Status Update: ${params.metadata.projectName}`;
+                        message = `The status of project "${params.metadata.projectName}" has been updated to: ${params.metadata.newStatus}.`;
+                        actionUrl = `${clientUrl}/dashboard/projects/${params.relatedItem.itemId}`;
                         break;
                     case 'new_announcement':
                         subject = `New Announcement: ${params.metadata.title}`;
@@ -206,7 +223,7 @@ class AutomationService {
                         break;
                     case 'task_escalated':
                         subject = `Escalation Notice: Task "${params.metadata.taskName}"`;
-                        message = `A task you are assigned to has been escalated due to delays.`;
+                        message = `The task "${params.metadata.taskName}" has been escalated due to delays. Please prioritize this item.`;
                         actionUrl = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
                         break;
                     case 'attendance_alert':
@@ -332,8 +349,22 @@ class AutomationService {
                 break;
             case 'task_assigned':
                 subject = `New Task Assigned: ${params.metadata.taskName || 'A new task'}`;
-                templateData.message = `You have been assigned to the task: ${params.metadata.taskName}.`;
-                templateData.ctaText = 'View Task';
+                templateData.message = `
+                    <div style="margin-bottom: 20px; padding: 15px; background-color: #f8fafc; border-radius: 8px; border-left: 4px solid #4f46e5;">
+                        <h3 style="margin-top: 0; color: #1e293b;">Task Assignment Details</h3>
+                        <p><strong>Task:</strong> ${params.metadata.taskName}</p>
+                        <p><strong>Project:</strong> ${params.metadata.projectName || 'Personal'}</p>
+                        <p><strong>Priority:</strong> <span style="text-transform: capitalize;">${params.metadata.priority || 'medium'}</span></p>
+                        <p><strong>Due Date:</strong> ${params.metadata.dueDate || 'No due date'}</p>
+                        <p><strong>Assigned By:</strong> ${params.metadata.assignedBy || 'System'}</p>
+                        <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid #e2e8f0;">
+                            <strong>Description:</strong><br/>
+                            <p style="white-space: pre-wrap; color: #475569;">${params.metadata.description || 'No description provided.'}</p>
+                        </div>
+                    </div>
+                    You have been assigned to a new task. Please review the details above and begin working when ready.
+                `;
+                templateData.ctaText = 'View Task in Dashboard';
                 templateData.ctaLink = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
                 break;
             case 'salary_generated':
@@ -353,9 +384,41 @@ class AutomationService {
                 templateData.ctaText = 'Analyze Risk';
                 templateData.ctaLink = `${clientUrl}/dashboard/projects/${params.relatedItem.itemId}`;
                 break;
+            case 'task_deadline_approaching':
+            case 'task_reminder':
+                subject = `Reminder: Task "${params.metadata.taskName}"`;
+                templateData.message = `The task "${params.metadata.taskName}" is due soon. Please check your progress.`;
+                templateData.ctaText = 'View Task';
+                templateData.ctaLink = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
+                break;
+            case 'project_deadline':
+            case 'project_deadline_approaching':
+                subject = `Deadline: Project "${params.metadata.projectName}"`;
+                templateData.message = `Project "${params.metadata.projectName}" is nearing its deadline.`;
+                templateData.ctaText = 'Open Project';
+                templateData.ctaLink = `${clientUrl}/dashboard/projects/${params.relatedItem.itemId}`;
+                break;
+            case 'task_completed':
+                subject = `Completed: ${params.metadata.taskName}`;
+                templateData.message = params.description;
+                templateData.ctaText = 'View Task Details';
+                templateData.ctaLink = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
+                break;
+            case 'task_overdue':
+                subject = `Overdue Alert: ${params.metadata.taskName}`;
+                templateData.message = `Urgent: The task "${params.metadata.taskName}" is past its due date.`;
+                templateData.ctaText = 'View Task';
+                templateData.ctaLink = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
+                break;
+            case 'project_status_changed':
+                subject = `Status Update: ${params.metadata.projectName}`;
+                templateData.message = `The status of "${params.metadata.projectName}" is now ${params.metadata.newStatus}.`;
+                templateData.ctaText = 'View Project';
+                templateData.ctaLink = `${clientUrl}/dashboard/projects/${params.relatedItem.itemId}`;
+                break;
             case 'task_escalated':
-                subject = `Escalation Notice: Task "${params.metadata.taskName}"`;
-                templateData.message = `Your task "${params.metadata.taskName}" has been escalated to management.`;
+                subject = `Escalation: Task "${params.metadata.taskName}"`;
+                templateData.message = `Task "${params.metadata.taskName}" has been escalated.`;
                 templateData.ctaText = 'View Task';
                 templateData.ctaLink = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
                 break;

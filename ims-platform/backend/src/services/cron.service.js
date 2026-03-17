@@ -118,6 +118,7 @@ class CronService {
                 await AutomationService.trigger({
                     eventType: 'task_escalated',
                     targetUser: task.assigneeId,
+                    relatedItem: { itemId: task._id, itemModel: 'Task' },
                     description: `URGENT: Task "${task.title}" is past due and has been escalated.`,
                     metadata: { taskName: task.title, status: 'overdue' }
                 }, tenantDb);
@@ -155,7 +156,8 @@ class CronService {
                         assignee.name,
                         task.title,
                         task.dueDate ? new Date(task.dueDate).toLocaleDateString() : 'Unknown',
-                        taskUrl
+                        taskUrl,
+                        tenantDb
                     );
 
                     // Send App Notification

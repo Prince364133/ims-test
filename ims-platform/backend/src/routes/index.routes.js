@@ -82,6 +82,7 @@ router.use('/onboarding', protect, moduleGuard('hr'), require('./onboarding.rout
 router.use('/reviews', protect, moduleGuard('hr'), require('./review.routes'));
 router.use('/milestones', protect, moduleGuard('projects'), require('./milestone.routes'));
 router.use('/assets', protect, require('./asset.routes'));
+router.use('/content-calendar', protect, moduleGuard('tools'), require('./content-calendar.routes'));
 router.use('/company-config', protect, require('./company-config.routes'));
 router.use('/analytics', protect, moduleGuard('insights'), analyticsRoutes);
 router.use('/sales', protect, moduleGuard('crm'), salesRoutes);

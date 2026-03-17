@@ -1,20 +1,19 @@
 'use client';
 
-import { useState, useEffect, FormEvent } from 'react';
+import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 import toast from 'react-hot-toast';
-import { Eye, EyeOff, Lock, Mail, Loader2, Database, Info, User, Key, Globe } from 'lucide-react';
-import { AuthProvider, useAuth } from '../../lib/auth-context';
+import { Eye, EyeOff, Lock, Mail, Loader2, Info, Key, Globe, X } from 'lucide-react';
+import { useAuth } from '../../lib/auth-context';
 import { useSettings } from '../../lib/settings-context';
 import { useSearchParams } from 'next/navigation';
 import api from '../../lib/api';
 
 function LoginForm() {
-    const { login, isLoading } = useAuth();
+    const { login } = useAuth();
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { settings, company, platform } = useSettings();
+    const { platform } = useSettings();
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -24,7 +23,13 @@ function LoginForm() {
     // MFA state
     const [mfaRequired, setMfaRequired] = useState(false);
     const [mfaToken, setMfaToken] = useState('');
-    const [mfaUserId, setMfaUserId] = useState('');
+
+    // Forgot Password state
+    const [showForgotModal, setShowForgotModal] = useState(false);
+    const [forgotEmail, setForgotEmail] = useState('');
+    const [forgotLoading, setForgotLoading] = useState(false);
+    const [forgotSent, setForgotSent] = useState(false);
+    const [forgotNotEligible, setForgotNotEligible] = useState<boolean | null>(null);
 
     const handleLogin = async (e: FormEvent) => {
         e.preventDefault();
@@ -33,25 +38,21 @@ function LoginForm() {
             const result = await login(email, password);
             if (result.mfaRequired) {
                 setMfaRequired(true);
-                setMfaUserId(result.userId || '');
                 toast.success('Enter your 6-digit authenticator code');
             } else {
                 handlePostLoginRedirect(result.company);
             }
         } catch (err: any) {
-            // ── Workspace not configured: redirect to DB setup ──────────────
             if (err.setupToken) {
                 toast('Redirecting to complete your workspace setup...', { icon: '⚙️' });
                 router.push(`/signup?step=db_config&token=${err.setupToken}`);
                 return;
             }
-            // ── Onboarding incomplete: redirect to workspace setup ──────────
             if (err.onboardingRequired && err.onboardingToken) {
                 toast('Redirecting to complete workspace onboarding...', { icon: '🚀' });
                 router.push(`/workspace-setup?onboardingToken=${err.onboardingToken}`);
                 return;
             }
-            // ── All other errors: show toast ────────────────────────────────
             toast.error(err?.message || err?.response?.data?.error || 'Login failed. Please check your credentials.');
         } finally {
             setLoading(false);
@@ -71,38 +72,51 @@ function LoginForm() {
         }
     };
 
-    const handlePostLoginRedirect = (company?: any) => {
-        // Show welcome message
-        if (company?.name) {
-            toast.success(`Welcome back to ${company.name}!`, {
-                icon: '👋',
-                duration: 5000,
-            });
-        }
+    const handleForgotPassword = async (e: FormEvent) => {
+        e.preventDefault();
+        setForgotLoading(true);
+        setForgotNotEligible(null);
+        try {
+            // First check if the email belongs to an Admin/Manager
+            const eligRes = await api.get(`/api/auth/check-forgot-eligibility?email=${encodeURIComponent(forgotEmail)}`);
+            if (!eligRes.data.eligible) {
+                setForgotNotEligible(true);
+                setForgotLoading(false);
+                return;
+            }
 
-        // ── Guard: DB not configured ────────────────────────────────────────
-        // (This should already be caught by the catch block, but guard here too)
+            // If eligible, send the reset email
+            await api.post('/api/auth/forgot-password', { email: forgotEmail });
+            setForgotSent(true);
+        } catch (err: any) {
+            toast.error(err?.response?.data?.error || 'Something went wrong. Please try again.');
+        } finally {
+            setForgotLoading(false);
+        }
+    };
+
+    const closeForgotModal = () => {
+        setShowForgotModal(false);
+        setForgotSent(false);
+        setForgotEmail('');
+        setForgotNotEligible(null);
+    };
+
+    const handlePostLoginRedirect = (company?: any) => {
+        if (company?.name) {
+            toast.success(`Welcome back to ${company.name}!`, { icon: '👋', duration: 5000 });
+        }
         if (company && !company.databaseConfigured && company.setupToken) {
             router.push(`/signup?step=db_config&token=${company.setupToken}`);
             return;
         }
-
-        // ── Guard: Onboarding incomplete ────────────────────────────────────
         if (company && company.isOnboardingComplete === false && company.onboardingToken) {
             router.push(`/workspace-setup?onboardingToken=${company.onboardingToken}`);
             return;
         }
-
         const returnUrl = searchParams.get('returnUrl');
-
-        // Trigger auto-checkin in background
         api.post('/api/attendance/auto-checkin').catch(() => {});
-
-        if (returnUrl) {
-            router.push(decodeURIComponent(returnUrl));
-        } else {
-            router.push('/dashboard');
-        }
+        router.push(returnUrl ? decodeURIComponent(returnUrl) : '/dashboard');
     };
 
     return (
@@ -112,11 +126,85 @@ function LoginForm() {
             <div className="absolute -top-24 -left-24 w-96 h-96 bg-primary/5 rounded-full blur-3xl opacity-50" />
             <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-primary/5 rounded-full blur-3xl opacity-50" />
 
+            {/* ── Forgot Password Modal ─────────────────────────── */}
+            {showForgotModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+                    <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={closeForgotModal} />
+                    <div className="relative z-10 bg-white rounded-3xl shadow-2xl w-full max-w-md p-8 border border-gray-100">
+                        <button
+                            title="Close"
+                            onClick={closeForgotModal}
+                            className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors p-1.5 rounded-lg hover:bg-gray-100"
+                        >
+                            <X className="w-5 h-5" />
+                        </button>
+
+                        {!forgotSent ? (
+                            <>
+                                <div className="text-center mb-6">
+                                    <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 mb-4">
+                                        <Key className="w-6 h-6 text-primary" />
+                                    </div>
+                                    <h3 className="text-xl font-extrabold text-gray-900">Forgot Password?</h3>
+                                    <p className="text-sm text-gray-500 mt-1.5 leading-relaxed">
+                                        Enter your admin email and we&apos;ll send you a new temporary password.
+                                    </p>
+                                </div>
+                                <form onSubmit={handleForgotPassword} className="space-y-4">
+                                    <div className="relative group/input">
+                                        <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within/input:text-primary transition-colors" />
+                                        <input
+                                            type="email"
+                                            value={forgotEmail}
+                                            onChange={(e) => setForgotEmail(e.target.value)}
+                                            placeholder="admin@company.com"
+                                            required
+                                            className="w-full bg-gray-50 border border-gray-100 rounded-xl pl-11 pr-4 py-3.5 text-gray-900 placeholder-gray-400 text-sm focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary/40 focus:bg-white transition-all"
+                                        />
+                                    </div>
+
+                                    {forgotNotEligible && (
+                                        <div className="p-3 bg-red-50 text-red-600 text-xs rounded-lg font-medium">
+                                            Self-service password reset is restricted to Admin or Manager accounts. If you are an employee, please contact your administrator.
+                                        </div>
+                                    )}
+
+                                    <button
+                                        type="submit"
+                                        disabled={forgotLoading || !forgotEmail}
+                                        className="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-primary hover:bg-primary-dark transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed shadow-lg shadow-primary/20"
+                                    >
+                                        {forgotLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
+                                        {forgotLoading ? 'Checking...' : 'Send New Password'}
+                                    </button>
+                                </form>
+                            </>
+                        ) : (
+                            <div className="text-center py-4">
+                                <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-50 mb-5">
+                                    <span className="text-3xl">✉️</span>
+                                </div>
+                                <h3 className="text-xl font-extrabold text-gray-900 mb-2">Check Your Email</h3>
+                                <p className="text-sm text-gray-500 leading-relaxed max-w-xs mx-auto">
+                                    If <strong className="text-gray-700">{forgotEmail}</strong> is registered, a new temporary password has been sent to that address.
+                                </p>
+                                <button
+                                    onClick={closeForgotModal}
+                                    className="mt-6 px-6 py-2.5 rounded-xl font-bold text-sm text-primary bg-primary/10 hover:bg-primary/20 transition-colors"
+                                >
+                                    Back to Login
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+
             <div className="sm:mx-auto sm:w-full sm:max-w-[480px] relative z-10">
                 {/* Logo and Header */}
                 <div className="text-center mb-10">
                     <div className="inline-flex justify-center mb-6 relative">
-                        <div className="absolute inset-0 bg-primary/10 blur-2xl rounded-full scale-150 transform transition-transform duration-500 group-hover:scale-175" />
+                        <div className="absolute inset-0 bg-primary/10 blur-2xl rounded-full scale-150 transform transition-transform duration-500" />
                         {platform?.logo ? (
                             <img
                                 src={platform.logo}
@@ -131,7 +219,7 @@ function LoginForm() {
                     </div>
 
                     <div className="space-y-2">
-                        <h2 className="text-4xl font-extrabold tracking-tight text-gray-900 sm:text-4xl">
+                        <h2 className="text-4xl font-extrabold tracking-tight text-gray-900">
                             {platform?.name || 'IMS Platform'}
                         </h2>
                         <div className="flex items-center justify-center gap-2">
@@ -145,7 +233,7 @@ function LoginForm() {
                 </div>
 
                 {/* Main Card */}
-                <div className="bg-white/70 backdrop-blur-2xl border border-white rounded-[2.5rem] p-8 sm:p-12 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.08)] relative overflow-hidden group">
+                <div className="bg-white/70 backdrop-blur-2xl border border-white rounded-[2.5rem] p-8 sm:p-12 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.08)] relative overflow-hidden">
                     <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
 
                     {!mfaRequired ? (
@@ -153,6 +241,7 @@ function LoginForm() {
                             <div className="space-y-2">
                                 <label className="text-xs font-bold text-gray-400 uppercase tracking-wider ml-1">Authentication</label>
                                 <div className="space-y-4">
+                                    {/* Email */}
                                     <div className="relative group/input">
                                         <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within/input:text-primary transition-colors" />
                                         <input
@@ -165,6 +254,7 @@ function LoginForm() {
                                         />
                                     </div>
 
+                                    {/* Password */}
                                     <div className="relative group/input">
                                         <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within/input:text-primary transition-colors" />
                                         <input
@@ -177,10 +267,22 @@ function LoginForm() {
                                         />
                                         <button
                                             type="button"
+                                            title={showPassword ? 'Hide password' : 'Show password'}
                                             onClick={() => setShowPassword(!showPassword)}
                                             className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-primary transition-colors p-1"
                                         >
                                             {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                                        </button>
+                                    </div>
+
+                                    {/* Forgot Password link */}
+                                    <div className="flex justify-end">
+                                        <button
+                                            type="button"
+                                            onClick={() => { setShowForgotModal(true); setForgotEmail(email); }}
+                                            className="text-xs font-semibold text-primary hover:text-primary-dark transition-colors hover:underline"
+                                        >
+                                            Forgot password?
                                         </button>
                                     </div>
                                 </div>
@@ -221,7 +323,7 @@ function LoginForm() {
                                     <Lock className="w-8 h-8 text-primary relative z-10" />
                                 </div>
                                 <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">Security Check</h2>
-                                <p className="text-gray-500 text-base mt-2 font-medium px-4 leading-relaxed">Please enter the verification code sent to your trusted device</p>
+                                <p className="text-gray-500 text-base mt-2 font-medium px-4 leading-relaxed">Please enter the verification code from your authenticator app</p>
                             </div>
                             <div className="space-y-4">
                                 <input
@@ -233,7 +335,7 @@ function LoginForm() {
                                     required
                                     className="w-full bg-gray-50/50 border border-gray-100 rounded-3xl px-4 py-5 text-gray-900 placeholder-gray-200 text-center text-4xl font-mono tracking-[0.5em] focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary/40 focus:bg-white transition-all shadow-sm"
                                 />
-                                <p className="text-xs text-center text-gray-400 font-medium italic">Didn't get a code? Try opening your authenticator app.</p>
+                                <p className="text-xs text-center text-gray-400 font-medium italic">Open your authenticator app to get the code.</p>
                             </div>
                             <button
                                 type="submit"
@@ -249,17 +351,15 @@ function LoginForm() {
                     )}
                 </div>
 
-                {/* Footer Info (Company Details) */}
-                <div className="mt-12 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000">
+                {/* Footer */}
+                <div className="mt-12 space-y-6">
                     {platform?.address && (
                         <div className="flex flex-col items-center text-center px-4">
                             <div className="flex items-center gap-2 mb-3">
-                                < Globe className="w-4 h-4 text-primary" />
+                                <Globe className="w-4 h-4 text-primary" />
                                 <span className="text-xs font-black text-gray-900 uppercase tracking-[0.2em]">Contact Us</span>
                             </div>
-                            <p className="text-sm text-gray-500 font-medium leading-relaxed max-w-sm">
-                                {platform.address}
-                            </p>
+                            <p className="text-sm text-gray-500 font-medium leading-relaxed max-w-sm">{platform.address}</p>
                             <div className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-bold">
                                 {platform.email && (
                                     <a href={`mailto:${platform.email}`} className="text-primary hover:text-primary-dark transition-colors flex items-center gap-2">
@@ -276,10 +376,9 @@ function LoginForm() {
                             </div>
                         </div>
                     )}
-
                     <div className="text-center">
                         <p className="text-xs text-gray-400 font-medium">
-                            &copy; {new Date().getFullYear()} {platform?.name || 'IMS'}. All rights reserved secure enterprise portal.
+                            &copy; {new Date().getFullYear()} {platform?.name || 'IMS'}. All rights reserved.
                         </p>
                     </div>
                 </div>
@@ -289,7 +388,5 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
-    return (
-        <LoginForm />
-    );
+    return <LoginForm />;
 }

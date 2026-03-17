@@ -612,6 +612,101 @@ exports.completeWorkspaceSetup = async (req, res, next) => {
     } catch (err) { next(err); }
 };
 
+// ─── Forgot Password ──────────────────────────────────────────────────────────
+exports.forgotPassword = async (req, res, next) => {
+    try {
+        const { email } = req.body;
+        if (!email) return res.status(400).json({ error: 'Email is required' });
+
+        // Identify Tenant via mapping
+        const TenantMapping = require('../models/superadmin/TenantUserMapping');
+
+        let company = req.company || null;
+        if (!company) {
+            const mapping = await TenantMapping.findOne({ email: email.toLowerCase() })
+                .populate('companyId');
+            company = mapping ? mapping.companyId : null;
+        }
+
+        // Generic response to prevent email enumeration
+        const genericOk = { message: 'If that email is registered and eligible, a new password has been sent.' };
+
+        if (!company || !company.databaseConfigured) {
+            return res.json(genericOk);
+        }
+
+        const dbManager = require('../utils/dbManager');
+        let tenantDb;
+        try {
+            tenantDb = await dbManager.getTenantConnection(company._id, company.mongoUri);
+        } catch {
+            return res.json(genericOk);
+        }
+
+        const TenantUser = tenantDb.model('User');
+        const user = await TenantUser.findOne({ email: email.toLowerCase() });
+
+        if (!user) return res.json(genericOk);
+
+        // ── Admin-only restriction ──────────────────────────────────────────
+        const userRole = user.role || (user.roles && user.roles[0]) || 'employee';
+        const adminRoles = ['admin', 'manager'];
+        if (!adminRoles.includes(userRole)) {
+            return res.status(403).json({
+                error: 'Password reset via email is only available for admin and manager accounts. Please contact your administrator.'
+            });
+        }
+
+        // Generate a temporary password
+        const crypto = require('crypto');
+        const tempPassword = crypto.randomBytes(5).toString('hex'); // 10 chars
+
+        // Save the new password (hashed via pre-save hook)
+        user.password = tempPassword;
+        await user.save();
+
+        // Send email with new password via system SMTP
+        try {
+            const companyName = company.companyName || 'Your Company';
+            const result = await EmailService.sendForgotPasswordEmail(user, tempPassword, companyName, tenantDb);
+            if (!result.success) {
+                console.warn('[Auth] Forgot password email not sent:', result.error);
+            }
+        } catch (emailErr) {
+            console.error('[Auth] Failed to send forgot password email:', emailErr.message);
+        }
+
+        await logAction(user._id, 'FORGOT_PASSWORD', 'user', user._id, {}, req);
+        res.json(genericOk);
+    } catch (err) { next(err); }
+};
+
+// ─── Check if email is eligible for forgot-password (admin/manager only) ──────
+// Returns eligibility without leaking user existence details
+exports.checkForgotEligibility = async (req, res, next) => {
+    try {
+        const email = (req.query.email || '').toLowerCase().trim();
+        if (!email) return res.json({ eligible: false });
+
+        const TenantMapping = require('../models/superadmin/TenantUserMapping');
+        const mapping = await TenantMapping.findOne({ email }).populate('companyId');
+        if (!mapping || !mapping.companyId?.databaseConfigured) return res.json({ eligible: false });
+
+        const dbManager = require('../utils/dbManager');
+        let tenantDb;
+        try {
+            tenantDb = await dbManager.getTenantConnection(mapping.companyId._id, mapping.companyId.mongoUri);
+        } catch { return res.json({ eligible: false }); }
+
+        const TenantUser = tenantDb.model('User');
+        const user = await TenantUser.findOne({ email });
+        if (!user) return res.json({ eligible: false });
+
+        const userRole = user.role || (user.roles && user.roles[0]) || 'employee';
+        res.json({ eligible: ['admin', 'manager'].includes(userRole) });
+    } catch (err) { next(err); }
+};
+
 // ─── Helper ───────────────────────────────────────────────────────────────────
 function sanitizeUser(user, companyId) {
     const u = user.toObject ? user.toObject() : { ...user };

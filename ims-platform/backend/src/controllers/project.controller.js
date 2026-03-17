@@ -12,19 +12,6 @@ exports.getProjects = async (req, res, next) => {
         const { search, status, page = 1, limit = 50 } = req.query;
         const query = {};
 
-        // Employees only see projects they're members of
-        if (req.user.role === 'employee') {
-            query.memberIds = req.user._id;
-        }
-        // Clients only see their linked projects
-        if (req.user.role === 'client') {
-            const client = await Client.findOne({ userId: req.user._id });
-            if (client) {
-                query.clientIds = client._id;
-            } else {
-                return res.json({ projects: [], total: 0, page: Number(page) });
-            }
-        }
         if (status) query.status = status;
         // Smart search fallback if $text index is not ready or complex
         if (search) query.name = { $regex: search, $options: 'i' };

@@ -2,6 +2,7 @@
 
 const { logAction } = require('../middleware/audit');
 const { deleteFromCloudinary } = require('../config/cloudinary');
+const TenantUserMapping = require('../models/superadmin/TenantUserMapping');
 
 exports.getUsers = async (req, res, next) => {
     try {
@@ -70,14 +71,82 @@ exports.deleteUser = async (req, res, next) => {
     try {
         const User = req.tenantDb.model('User');
         const { id } = req.params;
+
         if (id === req.user._id.toString()) {
             return res.status(400).json({ error: 'Cannot delete your own account' });
         }
-        await User.findByIdAndUpdate(id, { deletedAt: new Date(), isActive: false });
-        await logAction(req.user._id, 'DELETE_USER', 'user', id, {}, req);
-        res.json({ message: 'User deleted successfully' });
+
+        // Fetch the user first so we have their email for TenantUserMapping cleanup
+        const targetUser = await User.findById(id).select('+password +refreshTokens +mfaSecret +apiKey +bankAccount').lean();
+        if (!targetUser) {
+            return res.status(404).json({ error: 'User not found' });
+        }
+
+        const originalEmail = targetUser.email;
+
+        // 1. Delete photo from Cloudinary if exists
+        if (targetUser.photoUrl) {
+            try {
+                const publicId = targetUser.photoUrl.split('/').pop().split('.')[0];
+                await deleteFromCloudinary(publicId);
+            } catch (_) { /* non-critical */ }
+        }
+
+        // 2. Scrub ALL PII from the user document, keep _id & company-data fields
+        //    (department, position, employeeId, performanceScore, salary, leaveBalance, joinDate)
+        //    so that tasks / projects / attendance records don't break.
+        const scrubbed = {
+            // Identity — wiped
+            name: `Deleted User`,
+            email: `deleted_${id}@removed.invalid`,  // unique placeholder, not a real email
+            password: 'REDACTED',                     // unusable hash placeholder
+            phone: '',
+            photoUrl: '',
+            emergencyContact: '',
+
+            // Auth tokens — revoked
+            refreshTokens: [],
+            mfaEnabled: false,
+            mfaSecret: null,
+
+            // API access — revoked
+            apiKey: null,
+            apiKeyEnabled: false,
+
+            // Bank / sensitive — wiped
+            bankAccount: '',
+            bankDetails: {
+                accountHolderName: '',
+                accountNumber: '',
+                ifscCode: '',
+                bankName: '',
+                verificationStatus: 'unverified',
+                verificationId: ''
+            },
+
+            // Status
+            isActive: false,
+            deletedAt: new Date(),
+        };
+
+        await User.findByIdAndUpdate(id, { $set: scrubbed }, { runValidators: false });
+
+        // 3. Remove from TenantUserMapping so they can no longer log in
+        //    (uses the system/main DB connection — TenantUserMapping model is registered on the main mongoose connection)
+        try {
+            await TenantUserMapping.deleteOne({
+                email: originalEmail.toLowerCase(),
+                companyId: req.company._id
+            });
+        } catch (mappingErr) {
+            console.warn('[deleteUser] Could not remove TenantUserMapping:', mappingErr.message);
+        }
+
+        await logAction(req.user._id, 'DELETE_USER', 'user', id, { originalEmail }, req);
+        res.json({ message: 'User account and personal data deleted successfully. Company data has been retained.' });
     } catch (err) { next(err); }
 };
+
 
 exports.updatePhoto = async (req, res, next) => {
     try {

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { updateSocketAuth } from './socket';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -78,6 +79,7 @@ api.interceptors.response.use(
                     { refreshToken }
                 );
                 localStorage.setItem('platform_auth_token', data.token);
+                updateSocketAuth(data.token);
                 original.headers.Authorization = `Bearer ${data.token}`;
                 return api(original);
             } catch {

@@ -38,8 +38,8 @@ exports.getDashboardStats = async (req, res) => {
             // My tasks
             Task.find({ assigneeId: userId }).sort({ dueDate: 1 }).limit(20).lean(),
 
-            // Projects I am a member of
-            Project.find({ memberIds: userId, status: { $ne: 'cancelled' } }).sort({ updatedAt: -1 }).limit(10).lean(),
+            // Projects I am a member of (no limit for stats)
+            Project.find({ memberIds: userId, status: { $ne: 'cancelled' } }).sort({ updatedAt: -1 }).lean(),
 
             // Today's attendance record
             Attendance.findOne({

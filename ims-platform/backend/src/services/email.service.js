@@ -809,4 +809,78 @@ module.exports = {
         const html = baseLayout(subject, content, company);
         return send({ to, subject, html, templateName: 'deletion_warning' }, tenantDb);
     },
+
+    // ── Forgot Password ─────────────────────────────────────────────────────────
+    // Always sends via system SMTP (PlatformSettings → .env fallback)
+    async sendForgotPasswordEmail(user, tempPassword, companyName, tenantDb) {
+        const to = user.email;
+        const name = user.name || 'User';
+        const company = await getCompanyInfo(tenantDb);
+        const loginUrl = process.env.CLIENT_URL || 'http://localhost:3000';
+        const subject = `🔑 Your New Password – ${company.companyName || companyName}`;
+        const content = `
+            <h2 style="color: #1e293b; margin-bottom: 8px;">Password Reset</h2>
+            <p>Hi <strong>${name}</strong>,</p>
+            <p>We received a request to reset your password. A new temporary password has been generated for your account.</p>
+            <div style="background: #f1f5f9; border: 1px solid #e2e8f0; border-left: 4px solid ${company.brandColor || '#4f46e5'}; border-radius: 10px; padding: 20px 24px; margin: 24px 0; text-align: center;">
+                <p style="font-size: 12px; color: #64748b; margin: 0 0 8px 0; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Your New Temporary Password</p>
+                <p style="font-size: 28px; font-weight: 800; color: #1e293b; letter-spacing: 0.15em; margin: 0; font-family: 'Courier New', monospace;">${tempPassword}</p>
+            </div>
+            <p style="font-size: 13px; color: #64748b;">Please log in and change your password immediately after signing in.</p>
+            <a href="${loginUrl}/login" class="button">Login Now →</a>
+            <p style="font-size: 12px; color: #94a3b8; margin-top: 24px;">If you did not request a password reset, please contact your administrator immediately.</p>
+        `;
+        const html = baseLayout(subject, content, company);
+
+        // --- Build system-only transporter (PlatformSettings SMTP → .env fallback) ---
+        let transporter = null;
+        let fromAddress = process.env.EMAIL_FROM || 'noreply@internal.system';
+
+        try {
+            const PlatformSettings = require('../models/superadmin/PlatformSettings');
+            const ps = await PlatformSettings.getInstance();
+            if (ps && ps.smtpHost && ps.smtpUser && ps.smtpPass) {
+                const nodemailer = require('nodemailer');
+                transporter = nodemailer.createTransport({
+                    host: ps.smtpHost,
+                    port: ps.smtpPort || 587,
+                    secure: (ps.smtpPort === 465),
+                    auth: { user: ps.smtpUser, pass: ps.smtpPass },
+                });
+                if (ps.smtpFrom) fromAddress = ps.smtpFrom;
+                console.log('[ForgotPassword] Using PlatformSettings SMTP:', ps.smtpHost);
+            }
+        } catch (psErr) {
+            console.warn('[ForgotPassword] Could not load PlatformSettings SMTP:', psErr.message);
+        }
+
+        // Fallback to .env SMTP
+        if (!transporter) {
+            if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+                const nodemailer = require('nodemailer');
+                transporter = nodemailer.createTransport({
+                    host: process.env.SMTP_HOST,
+                    port: parseInt(process.env.SMTP_PORT) || 587,
+                    secure: process.env.SMTP_SECURE === 'true',
+                    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+                });
+                if (process.env.EMAIL_FROM) fromAddress = process.env.EMAIL_FROM;
+                console.log('[ForgotPassword] Using .env SMTP:', process.env.SMTP_HOST);
+            }
+        }
+
+        if (!transporter) {
+            console.warn('[ForgotPassword] No system SMTP configured — email not sent.');
+            return { success: false, error: 'System SMTP not configured' };
+        }
+
+        try {
+            const info = await transporter.sendMail({ from: fromAddress, to, subject, html });
+            console.log('[ForgotPassword] Email sent successfully to', to, '| messageId:', info.messageId);
+            return { success: true, messageId: info.messageId };
+        } catch (err) {
+            console.error('[ForgotPassword] Email send error:', err.message);
+            return { success: false, error: err.message };
+        }
+    },
 };

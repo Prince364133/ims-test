@@ -1,0 +1,37 @@
+﻿Γ£à MongoDB Atlas connected: ac-ieyxlqj-shard-00-00.7gdrptp.mongodb.net
+[DB Manager] Creating new connection for tenant: 69b4cf37437b39c5ad0e8048
+[DB Manager] Waiting for connection to open for 69b4cf37437b39c5ad0e8048...
+[DB Manager] Connection OPENED for 69b4cf37437b39c5ad0e8048
+Recent Email Logs for tenant: undefined
+[
+  {
+    "_id": "69b5c2817b21a8a4f6db175b",
+    "to": "princekumar364108@gmail.com",
+    "subject": "IMS ΓÇö Task Completed: sdfsdf",
+    "templateName": "task_completed",
+    "templateData": {
+      "name": "fsdf",
+      "taskTitle": "sdfsdf",
+      "projectName": "sdfsdf",
+      "ctaUrl": "dfsdf"
+    },
+    "sentBy": "69abf65f4f8da720caa3519f",
+    "status": "sent",
+    "errorMessage": null,
+    "createdAt": "2026-03-14T20:18:09.118Z",
+    "updatedAt": "2026-03-14T20:18:13.060Z",
+    "__v": 0
+  },
+  {
+    "_id": "69b4d221437b39c5ad0e82ad",
+    "to": "saaviksolutions@gmail.com",
+    "subject": "Γ£à Payment confirmed ΓÇö Starter (Trial) Plan activated",
+    "templateName": "subscription_confirmation",
+    "sentBy": null,
+    "status": "failed",
+    "errorMessage": "SMTP not configured",
+    "createdAt": "2026-03-14T03:12:33.505Z",
+    "updatedAt": "2026-03-14T03:12:33.547Z",
+    "__v": 0
+  }
+]

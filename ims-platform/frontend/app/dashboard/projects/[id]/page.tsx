@@ -45,6 +45,7 @@ export default function ProjectDetailPage() {
     const { id } = useParams() as { id: string };
     const router = useRouter();
     const { user } = useAuth();
+    const isPrivileged = user?.role === 'admin' || user?.role === 'manager';
 
     const [project, setProject] = useState<any>(null);
     const [tasks, setTasks] = useState<any[]>([]);
@@ -52,10 +53,11 @@ export default function ProjectDetailPage() {
     const [notes, setNotes] = useState<any[]>([]);
     const [milestones, setMilestones] = useState<any[]>([]);
     const [invoices, setInvoices] = useState<any[]>([]);
+    const [projectLogs, setProjectLogs] = useState<any[]>([]);
     const [newNote, setNewNote] = useState('');
     const [submittingNote, setSubmittingNote] = useState(false);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'files' | 'notes' | 'milestones'>('overview');
+    const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'files' | 'notes' | 'milestones' | 'timelogs'>('overview');
     const [showUpload, setShowUpload] = useState(false);
     const [showAI, setShowAI] = useState(false);
     const [showAddTask, setShowAddTask] = useState(false);
@@ -88,9 +90,10 @@ export default function ProjectDetailPage() {
             api.get('/api/files', { params: { relatedId: id, relatedModel: 'Project' } }),
             api.get(`/api/projects/${id}/notes`).catch(() => ({ data: { notes: [] } })),
             api.get(`/api/milestones/project/${id}`).catch(() => ({ data: { milestones: [] } })),
-            api.get('/api/invoices', { params: { projectId: id } }).catch(() => ({ data: { invoices: [] } }))
+            api.get('/api/invoices', { params: { projectId: id } }).catch(() => ({ data: { invoices: [] } })),
+            api.get('/api/timelogs', { params: { projectId: id } }).catch(() => ({ data: { logs: [] } }))
         ])
-            .then(([pRes, tRes, fRes, nRes, mRes, iRes]) => {
+            .then(([pRes, tRes, fRes, nRes, mRes, iRes, tlRes]) => {
                 const projectData = pRes.data.project;
                 setProject(projectData);
                 setTasks(tRes.data.tasks);
@@ -98,6 +101,7 @@ export default function ProjectDetailPage() {
                 setNotes(nRes.data.notes || []);
                 setMilestones(mRes.data.milestones || []);
                 setInvoices(iRes.data.invoices || []);
+                setProjectLogs(tlRes.data.logs || []);
 
                 // Track Visit (Phase 6)
                 api.post('/api/user-preferences/recent', {
@@ -286,8 +290,13 @@ export default function ProjectDetailPage() {
     const doneTasks = tasks.filter(t => t.status === 'done').length;
     const progressCalc = tasks.length > 0 ? Math.round((doneTasks / tasks.length) * 100) : project.progress || 0;
 
+    const userId = user?.id || (user as any)?._id;
+    const visibleTasks = isPrivileged ? tasks : tasks.filter(t => 
+        (t.assigneeId?._id || t.assigneeId) === userId
+    );
+
     const tasksByStatus = ['todo', 'in_progress', 'in_review', 'done'].reduce<Record<string, any[]>>((acc, s) => {
-        acc[s] = tasks.filter(t => t.status === s);
+        acc[s] = visibleTasks.filter(t => t.status === s);
         return acc;
     }, {});
 
@@ -371,7 +380,11 @@ export default function ProjectDetailPage() {
                     )}
                     <div className="flex items-center gap-1.5">
                         <CheckSquare className="w-4 h-4 text-gray-400" />
-                        {doneTasks}/{tasks.length} tasks done
+                        {isPrivileged ? (
+                            <>{doneTasks}/{tasks.length} tasks done</>
+                        ) : (
+                            <>{visibleTasks.filter(t => t.status === 'done').length}/{visibleTasks.length} your tasks done</>
+                        )}
                     </div>
                     <div className="flex items-center gap-1.5">
                         <Paperclip className="w-4 h-4 text-gray-400" />
@@ -382,7 +395,7 @@ export default function ProjectDetailPage() {
 
             {/* Tabs */}
             <div className="flex gap-1 mb-4 bg-gray-100 rounded-xl p-1 w-max overflow-x-auto">
-                {(['overview', 'tasks', 'milestones', 'files', 'notes'] as const).map((t) => (
+                {(['overview', 'tasks', 'milestones', 'files', 'notes', 'timelogs'] as const).map((t) => (
                     <button
                         key={t}
                         onClick={() => setActiveTab(t)}
@@ -391,11 +404,12 @@ export default function ProjectDetailPage() {
                             activeTab === t ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
                         )}
                     >
-                        {t}
-                        {t === 'tasks' && <span className="ml-1.5 text-xs text-gray-400">{tasks.length}</span>}
+                        {t === 'timelogs' ? 'Time Logs' : t}
+                        {t === 'tasks' && <span className="ml-1.5 text-xs text-gray-400">{visibleTasks.length}</span>}
                         {t === 'milestones' && <span className="ml-1.5 text-xs text-gray-400">{milestones.length}</span>}
                         {t === 'files' && <span className="ml-1.5 text-xs text-gray-400">{files.length}</span>}
                         {t === 'notes' && <span className="ml-1.5 text-xs text-gray-400">{notes.length}</span>}
+                        {t === 'timelogs' && <span className="ml-1.5 text-xs text-gray-400">{projectLogs.length}</span>}
                     </button>
                 ))}
             </div>
@@ -406,26 +420,28 @@ export default function ProjectDetailPage() {
                     {/* Stats */}
                     <div className="lg:col-span-2 space-y-4">
                         {/* Financial Summary */}
-                        <div className="card p-5">
-                            <h3 className="font-semibold text-gray-900 mb-4 flex items-center justify-between">
-                                <span>Financial Summary</span>
-                                <Building2 className="w-4 h-4 text-gray-400" />
-                            </h3>
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                <div className="bg-gray-50 rounded-xl p-4">
-                                    <p className="text-xs text-gray-500 mb-1">Total Budget</p>
-                                    <p className="text-xl font-bold text-gray-900">₹{project.budget?.toLocaleString() || 0}</p>
-                                </div>
-                                <div className="bg-green-50 rounded-xl p-4 border border-green-100">
-                                    <p className="text-xs text-green-600 mb-1">Total Invoiced</p>
-                                    <p className="text-xl font-bold text-green-700">₹{invoices.reduce((s, i) => s + (i.totalAmount || 0), 0).toLocaleString()}</p>
-                                </div>
-                                <div className="bg-amber-50 rounded-xl p-4 border border-amber-100">
-                                    <p className="text-xs text-amber-600 mb-1">Pending Milestones</p>
-                                    <p className="text-xl font-bold text-amber-700">₹{milestones.filter(m => !m.completed).reduce((s, m) => s + (m.invoiceAmount || 0), 0).toLocaleString()}</p>
+                        {isPrivileged && (
+                            <div className="card p-5">
+                                <h3 className="font-semibold text-gray-900 mb-4 flex items-center justify-between">
+                                    <span>Financial Summary</span>
+                                    <Building2 className="w-4 h-4 text-gray-400" />
+                                </h3>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div className="bg-gray-50 rounded-xl p-4">
+                                        <p className="text-xs text-gray-500 mb-1">Total Budget</p>
+                                        <p className="text-xl font-bold text-gray-900">₹{project.budget?.toLocaleString() || 0}</p>
+                                    </div>
+                                    <div className="bg-green-50 rounded-xl p-4 border border-green-100">
+                                        <p className="text-xs text-green-600 mb-1">Total Invoiced</p>
+                                        <p className="text-xl font-bold text-green-700">₹{invoices.reduce((s, i) => s + (i.totalAmount || 0), 0).toLocaleString()}</p>
+                                    </div>
+                                    <div className="bg-amber-50 rounded-xl p-4 border border-amber-100">
+                                        <p className="text-xs text-amber-600 mb-1">Pending Milestones</p>
+                                        <p className="text-xl font-bold text-amber-700">₹{milestones.filter(m => !m.completed).reduce((s, m) => s + (m.invoiceAmount || 0), 0).toLocaleString()}</p>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        )}
 
                         {/* Task Breakdown */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -445,14 +461,14 @@ export default function ProjectDetailPage() {
 
                     {/* Recent tasks & Overdue tasks */}
                     <div className="space-y-4">
-                        {tasks.filter(t => t.status !== 'done' && new Date(t.dueDate) < new Date()).length > 0 && (
+                        {visibleTasks.filter(t => t.status !== 'done' && new Date(t.dueDate) < new Date()).length > 0 && (
                             <div className="card p-5 border-rose-100 bg-rose-50/30">
                                 <h3 className="font-semibold text-rose-900 mb-3 flex items-center gap-2">
                                     <AlertCircle className="w-5 h-5 text-rose-500" />
                                     Overdue Tasks
                                 </h3>
                                 <div className="space-y-2">
-                                    {tasks.filter(t => t.status !== 'done' && new Date(t.dueDate) < new Date()).slice(0, 5).map((task) => {
+                                    {visibleTasks.filter(t => t.status !== 'done' && new Date(t.dueDate) < new Date()).slice(0, 5).map((task) => {
                                         return (
                                             <div key={task._id} onClick={() => setSelectedTaskId(task._id)} className="flex items-center gap-3 py-2 border-b border-rose-100 last:border-0 cursor-pointer hover:bg-rose-50/50 rounded-lg px-2 transition-colors">
                                                 <div className="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0" />
@@ -468,14 +484,14 @@ export default function ProjectDetailPage() {
                             </div>
                         )}
 
-                        {tasks.slice(0, 5).length > 0 && (
+                        {visibleTasks.slice(0, 5).length > 0 && (
                             <div className="card p-5">
                                 <div className="flex items-center justify-between mb-3">
                                     <h3 className="font-semibold text-gray-900">Recent Tasks</h3>
                                     <button onClick={() => setActiveTab('tasks')} className="text-xs text-indigo-600 hover:underline">View all</button>
                                 </div>
                                 <div className="space-y-2">
-                                    {tasks.slice(0, 5).map((task) => {
+                                    {visibleTasks.slice(0, 5).map((task) => {
                                         const cfg = TASK_STATUS_CONFIG[task.status] || TASK_STATUS_CONFIG.todo;
                                         const Icon = cfg.icon;
                                         return (
@@ -560,36 +576,38 @@ export default function ProjectDetailPage() {
                         </div>
 
                         {/* Clients Section */}
-                        <div className="card p-5">
-                            <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
-                                <Building2 className="w-4 h-4 text-amber-500" />
-                                Clients <span className="text-gray-400 text-sm font-normal">({project.clientIds?.length || 0})</span>
-                            </h3>
-                            <div className="space-y-2.5">
-                                {(project.clientIds || []).map((c: any) => (
-                                    <div key={c._id} className="flex items-center gap-3">
-                                        <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
-                                            <Building2 className="w-4 h-4 text-amber-600" />
+                        {isPrivileged && (
+                            <div className="card p-5">
+                                <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                                    <Building2 className="w-4 h-4 text-amber-500" />
+                                    Clients <span className="text-gray-400 text-sm font-normal">({project.clientIds?.length || 0})</span>
+                                </h3>
+                                <div className="space-y-2.5">
+                                    {(project.clientIds || []).map((c: any) => (
+                                        <div key={c._id} className="flex items-center gap-3">
+                                            <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                                                <Building2 className="w-4 h-4 text-amber-600" />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-sm font-medium text-gray-900 truncate">{c.name}</p>
+                                                <p className="text-xs text-gray-400 truncate">{c.company || 'Individual Client'}</p>
+                                            </div>
                                         </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-sm font-medium text-gray-900 truncate">{c.name}</p>
-                                            <p className="text-xs text-gray-400 truncate">{c.company || 'Individual Client'}</p>
-                                        </div>
-                                    </div>
-                                ))}
-                                {(!project.clientIds || project.clientIds.length === 0) && (
-                                    <p className="text-xs text-gray-400 italic">No clients linked</p>
+                                    ))}
+                                    {(!project.clientIds || project.clientIds.length === 0) && (
+                                        <p className="text-xs text-gray-400 italic">No clients linked</p>
+                                    )}
+                                </div>
+                                {(user?.role === 'admin' || user?.role === 'manager') && (
+                                    <button
+                                        onClick={() => setShowClientsModal(true)}
+                                        className="mt-3 w-full py-2 text-xs text-amber-600 hover:bg-amber-50 rounded-lg transition-colors flex items-center justify-center gap-1"
+                                    >
+                                        <Plus className="w-3.5 h-3.5" /> Manage Clients
+                                    </button>
                                 )}
                             </div>
-                            {(user?.role === 'admin' || user?.role === 'manager') && (
-                                <button
-                                    onClick={() => setShowClientsModal(true)}
-                                    className="mt-3 w-full py-2 text-xs text-amber-600 hover:bg-amber-50 rounded-lg transition-colors flex items-center justify-center gap-1"
-                                >
-                                    <Plus className="w-3.5 h-3.5" /> Manage Clients
-                                </button>
-                            )}
-                        </div>
+                        )}
 
                         {project.tags?.length > 0 && (
                             <div className="card p-5">
@@ -612,7 +630,7 @@ export default function ProjectDetailPage() {
             {activeTab === 'tasks' && (
                 <div>
                     <div className="flex items-center justify-between mb-4">
-                        <p className="text-sm text-gray-500">{tasks.length} tasks total</p>
+                        <p className="text-sm text-gray-500">{visibleTasks.length} tasks total</p>
                         {(user?.role === 'admin' || user?.role === 'manager') && (
                             <button 
                                 onClick={() => setShowAddTask(true)}
@@ -880,13 +898,13 @@ export default function ProjectDetailPage() {
                                                     <Calendar className="w-3.5 h-3.5" />
                                                     {format(new Date(m.dueDate), 'MMM d, yyyy')}
                                                 </span>
-                                                {m.autoInvoice && (
+                                                {isPrivileged && m.autoInvoice && (
                                                     <span className="flex items-center gap-1 text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
                                                         <Sparkles className="w-3 h-3" />
                                                         Auto-Invoice: ₹{m.invoiceAmount?.toLocaleString()}
                                                     </span>
                                                 )}
-                                                {m.invoiceId && (
+                                                {isPrivileged && m.invoiceId && (
                                                     <Link href="/dashboard/invoices" className="flex items-center gap-1 text-green-600 hover:underline">
                                                         <CheckCircle2 className="w-3 h-3" />
                                                         Invoiced
@@ -987,6 +1005,80 @@ export default function ProjectDetailPage() {
                 currentIds={project.clientIds?.map((c: any) => c._id) || []}
                 onSelect={handleUpdateClients}
             />
+
+            {activeTab === 'timelogs' && (
+                <div className="card p-6">
+                    <div className="flex items-center justify-between mb-6">
+                        <div>
+                            <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                                <Clock className="w-5 h-5 text-indigo-500" /> Project Time Logs
+                            </h3>
+                            <p className="text-sm text-gray-500">All time recorded for this project across all tasks</p>
+                        </div>
+                        <div className="text-right">
+                            <p className="text-xs text-gray-400 uppercase font-bold tracking-wider">Total Time Logged</p>
+                            <p className="text-2xl font-black text-indigo-600">
+                                {projectLogs.reduce((acc, l) => acc + (l.durationMinutes / 60), 0).toFixed(1)}h
+                            </p>
+                        </div>
+                    </div>
+
+                    {projectLogs.length === 0 ? (
+                        <div className="text-center py-20 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-100">
+                            <Clock className="w-12 h-12 text-gray-200 mx-auto mb-3" />
+                            <p className="text-gray-400 font-medium">No time logs recorded yet</p>
+                            <p className="text-xs text-gray-400 mt-1">Time logs will appear here once tasks are worked on</p>
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left">
+                                <thead>
+                                    <tr className="border-b border-gray-100">
+                                        <th className="pb-3 text-xs font-bold text-gray-400 uppercase tracking-wider">User</th>
+                                        <th className="pb-3 text-xs font-bold text-gray-400 uppercase tracking-wider">Task</th>
+                                        <th className="pb-3 text-xs font-bold text-gray-400 uppercase tracking-wider">Description</th>
+                                        <th className="pb-3 text-xs font-bold text-gray-400 uppercase tracking-wider text-right">Hours</th>
+                                        <th className="pb-3 text-xs font-bold text-gray-400 uppercase tracking-wider text-right">Date</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-50">
+                                    {projectLogs.map((log: any) => (
+                                        <tr key={log._id} className="group hover:bg-gray-50/50 transition-colors">
+                                            <td className="py-4">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center overflow-hidden">
+                                                        {log.userId?.photoUrl ? (
+                                                            <img src={log.userId.photoUrl} alt="" className="w-full h-full object-cover" />
+                                                        ) : (
+                                                            <span className="text-xs font-bold text-indigo-600">{log.userId?.name?.[0]?.toUpperCase()}</span>
+                                                        )}
+                                                    </div>
+                                                    <span className="text-sm font-medium text-gray-900">{log.userId?.name}</span>
+                                                </div>
+                                            </td>
+                                            <td className="py-4">
+                                                <div className="flex items-center gap-2">
+                                                    <CheckSquare className="w-3.5 h-3.5 text-gray-400" />
+                                                    <span className="text-sm text-gray-600 truncate max-w-[200px]">{log.taskId?.title}</span>
+                                                </div>
+                                            </td>
+                                            <td className="py-4">
+                                                <p className="text-sm text-gray-500 line-clamp-1">{log.description}</p>
+                                            </td>
+                                            <td className="py-4 text-right">
+                                                <span className="text-sm font-bold text-gray-900">{(log.durationMinutes / 60).toFixed(1)}h</span>
+                                            </td>
+                                            <td className="py-4 text-right">
+                                                <span className="text-xs text-gray-400">{format(new Date(log.startTime), 'MMM d, yyyy')}</span>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {showAddTask && (
                 <CreateTaskModal

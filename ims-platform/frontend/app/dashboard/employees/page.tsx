@@ -52,9 +52,9 @@ export default function EmployeesPage() {
 
             <ConfirmModal
                 isOpen={!!confirmDelete}
-                title="Delete Employee"
-                message={`Are you sure you want to delete ${confirmDelete?.name}? This action cannot be undone.`}
-                confirmText="Delete"
+                title="Delete Employee Account"
+                message={`Are you sure you want to delete ${confirmDelete?.name}? Their personal data (email, password, login access) will be permanently erased. Company records such as tasks and attendance will be retained.`}
+                confirmText="Delete Permanently"
                 onConfirm={() => {
                     setIsDeleting(true);
                     api.delete(`/api/users/${confirmDelete._id}`)

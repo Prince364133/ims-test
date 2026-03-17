@@ -168,5 +168,10 @@ exports.getTenantSchemas = () => {
         'Vendor': getS(require('../models/Vendor')),
         'VendorBill': getS(require('../models/VendorBill')),
         'Note': getS(require('../models/Note')),
+        'ContentCalendar': getS(require('../models/ContentCalendar')),
+        'CalendarContentPiece': getS(require('../models/CalendarContentPiece')),
+        'CalendarTemplate': getS(require('../models/CalendarTemplate')),
+        'AiRequestLog': getS(require('../models/AiRequestLog')),
     };
 };
+

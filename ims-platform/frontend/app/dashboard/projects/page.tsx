@@ -11,6 +11,7 @@ import ConfirmModal from '../../../components/ConfirmModal';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
 import CreateProjectModal from '../../../components/CreateProjectModal';
+import { useAuth } from '../../../lib/auth-context';
 
 const STATUS_COLORS: Record<string, string> = {
     planning: 'badge-gray',
@@ -36,6 +37,8 @@ export default function ProjectsPage() {
     const [projectToDelete, setProjectToDelete] = useState<any>(null);
     const [isActionLoading, setIsActionLoading] = useState(false);
     const router = useRouter();
+    const { user } = useAuth();
+    const canCreateProject = user?.role === 'admin' || user?.role === 'manager';
 
     const fetchProjects = async () => {
         setLoading(true);
@@ -96,10 +99,12 @@ export default function ProjectsPage() {
                     <h1 className="page-title">Projects</h1>
                     <p className="page-subtitle">{projects.length} projects found</p>
                 </div>
-                <button className="btn-primary" onClick={() => setShowCreate(true)}>
-                    <Plus className="w-4 h-4" />
-                    New Project
-                </button>
+                {canCreateProject && (
+                    <button className="btn-primary" onClick={() => setShowCreate(true)}>
+                        <Plus className="w-4 h-4" />
+                        New Project
+                    </button>
+                )}
             </div>
 
             {/* Filters */}
@@ -114,7 +119,7 @@ export default function ProjectsPage() {
                         className="input pl-9"
                     />
                 </div>
-                <select value={status} onChange={(e) => setStatus(e.target.value)} className="select w-44">
+                <select value={status} onChange={(e) => setStatus(e.target.value)} className="select w-44" title="Filter by status">
                     <option value="">All Statuses</option>
                     <option value="planning">Planning</option>
                     <option value="in_progress">In Progress</option>

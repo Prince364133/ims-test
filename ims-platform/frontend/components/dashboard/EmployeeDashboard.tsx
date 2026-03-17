@@ -101,6 +101,17 @@ export default function EmployeeDashboard({ userName }: { userName?: string }) {
         }
     };
 
+    const handleStatusChange = async (taskId: string, newStatus: string) => {
+        const loadingToast = toast.loading('Updating status...');
+        try {
+            await api.put(`/api/tasks/${taskId}`, { status: newStatus });
+            toast.success('Status updated!', { id: loadingToast });
+            fetchData(); // Refresh dashboard data
+        } catch (err: any) {
+            toast.error(err?.response?.data?.error || 'Failed to update status', { id: loadingToast });
+        }
+    };
+
     useEffect(() => {
         handleAutoCheckIn();
         fetchData();
@@ -246,9 +257,20 @@ export default function EmployeeDashboard({ userName }: { userName?: string }) {
                                                     />
                                                 )}
                                             </div>
-                                            <span className={clsx('text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-lg', STATUS_COLOR[task.status] || 'text-gray-400 bg-gray-50')}>
-                                                {task.status?.replace('_', ' ')}
-                                            </span>
+                                             <select
+                                                value={task.status}
+                                                onChange={(e) => handleStatusChange(task._id, e.target.value)}
+                                                className={clsx(
+                                                    'text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-lg border-none cursor-pointer outline-none transition-all hover:ring-1 hover:ring-indigo-300',
+                                                    STATUS_COLOR[task.status] || 'text-gray-400 bg-gray-50'
+                                                )}
+                                                title="Change status"
+                                            >
+                                                <option value="todo">Todo</option>
+                                                <option value="in_progress">In Progress</option>
+                                                <option value="in_review">In Review</option>
+                                                <option value="done">Done</option>
+                                            </select>
                                         </div>
                                     );
                                 })}

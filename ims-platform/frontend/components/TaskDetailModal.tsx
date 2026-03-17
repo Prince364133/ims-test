@@ -12,6 +12,7 @@ import FileUploadModal from './FileUploadModal';
 import ConfirmModal from './ConfirmModal';
 import { useAuth } from '../lib/auth-context';
 import TimeProgressBar from './TimeProgressBar';
+import { toast } from 'react-hot-toast';
 
 interface Props {
     taskId: string;
@@ -53,6 +54,13 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
     const [dueDate, setDueDate] = useState('');
     const [estimatedHours, setEst] = useState('');
 
+    // Time logging state
+    const [timeLogs, setTimeLogs] = useState<any[]>([]);
+    const [logHours, setLogHours] = useState('');
+    const [logDescription, setLogDescription] = useState('');
+    const [isLogging, setIsLogging] = useState(false);
+    const [loadingLogs, setLoadingLogs] = useState(false);
+
     useEffect(() => {
         Promise.all([
             api.get(`/api/tasks/${taskId}`),
@@ -68,8 +76,42 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
             setDueDate(t.dueDate ? t.dueDate.slice(0, 10) : '');
             setEst(t.estimatedHours?.toString() || '');
             setMembers(uRes.data.users);
+            fetchTimeLogs();
         }).finally(() => setLoading(false));
     }, [taskId]);
+
+    const fetchTimeLogs = async () => {
+        setLoadingLogs(true);
+        try {
+            const res = await api.get('/api/timelogs', { params: { taskId } });
+            setTimeLogs(res.data.logs || []);
+        } catch (error) {
+            console.error('Fetch timelogs error:', error);
+        } finally {
+            setLoadingLogs(false);
+        }
+    };
+
+    const handleLogTime = async () => {
+        if (!logHours || Number(logHours) <= 0) return toast.error('Enter valid hours');
+        setIsLogging(true);
+        try {
+            await api.post('/api/timelogs', {
+                taskId,
+                projectId: task.projectId?._id,
+                hours: Number(logHours),
+                description: logDescription || 'Worked on task'
+            });
+            toast.success('Time logged successfully');
+            setLogHours('');
+            setLogDescription('');
+            fetchTimeLogs();
+        } catch (error) {
+            toast.error('Failed to log time');
+        } finally {
+            setIsLogging(false);
+        }
+    };
 
     const save = async () => {
         setSaving(true);
@@ -131,7 +173,7 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                             <h2 className="flex-1 text-lg font-bold text-gray-900">{title}</h2>
                         )}
                     </div>
-                    <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors flex-shrink-0">
+                    <button onClick={onClose} title="Close modal" className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors flex-shrink-0">
                         <X className="w-4 h-4 text-gray-500" />
                     </button>
                 </div>
@@ -155,6 +197,7 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                         placeholder="Add a description..."
                                         rows={6}
                                         className="w-full text-sm text-gray-700 bg-gray-50 rounded-xl p-3 border border-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-300 resize-none transition-all placeholder-gray-300"
+                                        title="Task description"
                                     />
                                 ) : (
                                     <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{description || 'No description provided.'}</p>
@@ -242,6 +285,7 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                                     o.cls,
                                                     status === o.value ? 'ring-2 ring-offset-1 ring-indigo-400' : 'opacity-60 hover:opacity-100'
                                                 )}
+                                                title={`Set status to ${o.label}`}
                                             >{o.label}</button>
                                         ))}
                                     </div>
@@ -261,6 +305,7 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                                     o.cls,
                                                     priority === o.value ? 'ring-2 ring-offset-1 ring-indigo-400' : 'opacity-60 hover:opacity-100'
                                                 )}
+                                                title={`Set priority to ${o.label}`}
                                             >
                                                 <span className={clsx('w-1.5 h-1.5 rounded-full', o.dot)} />
                                                 {o.label}
@@ -279,11 +324,10 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                             value={assigneeId}
                                             onChange={(e) => setAssigneeId(e.target.value)}
                                             className="select w-full text-sm"
+                                            title="Select assignee"
                                         >
                                             <option value="">Unassigned</option>
-                                            {members
-                                                .filter(m => !task?.projectId || task.projectId.memberIds?.includes(m._id))
-                                                .map(m => (
+                                            {members.map(m => (
                                                     <option key={m._id} value={m._id}>{m.name}</option>
                                                 ))}
                                         </select>
@@ -313,6 +357,7 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                             value={dueDate}
                                             onChange={(e) => setDueDate(e.target.value)}
                                             className="input text-sm"
+                                            title="Task due date"
                                         />
                                     ) : (
                                         <div className="text-sm font-medium">{dueDate || 'No set date'}</div>
@@ -332,6 +377,7 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                             onChange={(e) => setEst(e.target.value)}
                                             placeholder="0"
                                             className="input text-sm"
+                                            title="Estimated hours"
                                         />
                                     ) : (
                                         <div className="text-sm font-medium">{estimatedHours || 'None'}</div>
@@ -358,6 +404,67 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                         />
                                     </div>
                                 )}
+
+                                {/* Log Time Section */}
+                                <div className="pt-5 border-t border-gray-100">
+                                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-3">
+                                        <Clock className="w-3.5 h-3.5 text-indigo-500" /> Log Time
+                                    </label>
+                                    <div className="space-y-3 bg-gray-50/50 p-4 rounded-2xl border border-gray-100 shadow-sm">
+                                        <div className="flex gap-2">
+                                            <div className="flex-1">
+                                                <input
+                                                    type="number"
+                                                    value={logHours}
+                                                    onChange={(e) => setLogHours(e.target.value)}
+                                                    placeholder="Hours"
+                                                    title="Log hours"
+                                                    className="w-full text-xs font-bold bg-white border border-gray-200 rounded-lg py-2 px-3 outline-none focus:ring-2 focus:ring-indigo-500/20"
+                                                />
+                                            </div>
+                                            <button
+                                                onClick={handleLogTime}
+                                                disabled={isLogging}
+                                                title="Log time"
+                                                className="bg-indigo-600 text-white p-2 rounded-lg hover:bg-indigo-700 transition-all disabled:opacity-50 shadow-sm"
+                                            >
+                                                {isLogging ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                            </button>
+                                        </div>
+                                        <input
+                                            type="text"
+                                            value={logDescription}
+                                            onChange={(e) => setLogDescription(e.target.value)}
+                                            placeholder="What did you do?"
+                                            title="Log description"
+                                            className="w-full text-xs bg-white border border-gray-200 rounded-lg py-2 px-3 outline-none focus:ring-2 focus:ring-indigo-500/20"
+                                        />
+                                        
+                                        {/* Recent logs for this task */}
+                                        {timeLogs.length > 0 && (
+                                            <div className="pt-2 border-t border-gray-100">
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Recent Logs</span>
+                                                    <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-full">
+                                                        Total: {timeLogs.reduce((acc, l) => acc + (l.durationMinutes / 60), 0).toFixed(1)}h
+                                                    </span>
+                                                </div>
+                                                <div className="max-h-32 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+                                                    {timeLogs.map((log: any) => (
+                                                        <div key={log._id} className="text-[10px] bg-white p-2 rounded-lg border border-gray-100 group hover:border-indigo-100 transition-colors">
+                                                            <div className="flex justify-between items-start mb-1">
+                                                                <span className="font-bold text-gray-900">{log.durationMinutes / 60}h</span>
+                                                                <span className="text-gray-400">{format(new Date(log.startTime), 'MMM d')}</span>
+                                                            </div>
+                                                            <p className="text-gray-500 line-clamp-1">{log.description}</p>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                        {loadingLogs && <div className="flex justify-center py-2"><Loader2 className="w-4 h-4 animate-spin text-gray-300" /></div>}
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>

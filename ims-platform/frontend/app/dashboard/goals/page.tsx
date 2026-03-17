@@ -17,7 +17,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 interface KeyResult { id: string; text: string; done: boolean; }
 
-function GoalCard({ goal, onEdit, onProgressUpdate }: { goal: any; onEdit: () => void; onProgressUpdate: (id: string, progress: number) => void }) {
+function GoalCard({ goal, onEdit, onProgressUpdate, canEdit }: { goal: any; onEdit: () => void; onProgressUpdate: (id: string, progress: number) => void; canEdit: boolean }) {
     const [expanded, setExpanded] = useState(false);
     const [keyResults, setKeyResults] = useState<KeyResult[]>(
         goal.keyResults?.map((kr: any, i: number) => ({ id: i.toString(), text: kr.text || kr, done: kr.done || false })) || []
@@ -64,9 +64,11 @@ function GoalCard({ goal, onEdit, onProgressUpdate }: { goal: any; onEdit: () =>
                 </div>
                 <div className="flex items-center gap-2">
                     <span className={clsx('badge flex-shrink-0', STATUS_COLORS[goal.status] || 'badge-gray')}>{goal.status}</span>
-                    <button onClick={onEdit} className="w-7 h-7 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
-                        <Pencil className="w-3.5 h-3.5 text-gray-400" />
-                    </button>
+                    {canEdit && (
+                        <button onClick={onEdit} className="w-7 h-7 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors" title="Edit goal">
+                            <Pencil className="w-3.5 h-3.5 text-gray-400" />
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -117,16 +119,19 @@ function GoalCard({ goal, onEdit, onProgressUpdate }: { goal: any; onEdit: () =>
                         </div>
                     ))}
                     {keyResults.length === 0 && <p className="text-xs text-gray-400 italic">No key results yet</p>}
-                    <div className="flex items-center gap-2 mt-2">
-                        <input
-                            value={newKR}
-                            onChange={e => setNewKR(e.target.value)}
-                            onKeyDown={e => e.key === 'Enter' && addKeyResult()}
-                            placeholder="Add key result..."
-                            className="input text-xs py-1.5 flex-1"
-                        />
-                        <button onClick={addKeyResult} className="btn-secondary text-xs px-3 py-1.5">Add</button>
-                    </div>
+                    {canEdit && (
+                        <div className="flex items-center gap-2 mt-2">
+                            <input
+                                value={newKR}
+                                onChange={e => setNewKR(e.target.value)}
+                                onKeyDown={e => e.key === 'Enter' && addKeyResult()}
+                                placeholder="Add key result..."
+                                className="input text-xs py-1.5 flex-1"
+                                title="New key result"
+                            />
+                            <button onClick={addKeyResult} className="btn-secondary text-xs px-3 py-1.5">Add</button>
+                        </div>
+                    )}
                 </div>
             )}
         </div>
@@ -140,6 +145,7 @@ export default function GoalsPage() {
     const [editGoal, setEditGoal] = useState<any>(null);
     const [filterOwner, setFilterOwner] = useState('');
     const { user } = useAuth();
+    const canManageGoals = user?.role === 'admin' || user?.role === 'manager';
 
     function loadGoals() {
         setLoading(true);
@@ -176,18 +182,32 @@ export default function GoalsPage() {
                 />
             )}
 
-            <div className="page-header flex items-center justify-between">
-                <div>
-                    <h1 className="page-title">Goals & OKRs</h1>
-                    <p className="page-subtitle">{goals.length} goals tracked</p>
+                <div className="flex items-center justify-between mb-4">
+                    <div>
+                        <h1 className="page-title">Goals & OKRs</h1>
+                        <p className="page-subtitle text-xs text-gray-400">
+                            {displayed.length !== goals.length 
+                                ? `Showing ${displayed.length} of ${goals.length} goals` 
+                                : `${goals.length} goals tracked`}
+                        </p>
+                    </div>
+                    {canManageGoals && (
+                        <button onClick={() => setShowCreate(true)} className="btn-primary">
+                            <Plus className="w-4 h-4" />
+                            New Goal
+                        </button>
+                    )}
                 </div>
-                <button onClick={() => setShowCreate(true)} className="btn-primary"><Plus className="w-4 h-4" />New Goal</button>
-            </div>
 
             {/* Owner filter */}
             {owners.length > 0 && (
                 <div className="flex gap-3 mb-5">
-                    <select value={filterOwner} onChange={e => setFilterOwner(e.target.value)} className="select w-52">
+                    <select 
+                        value={filterOwner} 
+                        onChange={e => setFilterOwner(e.target.value)} 
+                        className="select w-52"
+                        title="Search by owner"
+                    >
                         <option value="">All Owners</option>
                         {owners.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
                     </select>
@@ -206,16 +226,29 @@ export default function GoalsPage() {
                             goal={goal}
                             onEdit={() => setEditGoal(goal)}
                             onProgressUpdate={handleProgressUpdate}
+                            canEdit={canManageGoals}
                         />
                     ))}
                 </div>
             )}
 
             {!loading && displayed.length === 0 && (
-                <div className="text-center py-20">
-                    <Target className="w-12 h-12 text-gray-200 mx-auto mb-3" />
-                    <p className="text-gray-400 font-medium">No goals yet</p>
-                    <p className="text-gray-300 text-sm mt-1">Set your first goal to track progress</p>
+                <div className="text-center py-24 card border-dashed">
+                    <Target className="w-12 h-12 text-gray-200 mx-auto mb-4" />
+                    <p className="text-gray-900 font-semibold">
+                        {filterOwner ? 'No goals for this owner' : 'No goals yet'}
+                    </p>
+                    <p className="text-gray-500 text-sm mt-1 max-w-xs mx-auto">
+                        {filterOwner 
+                            ? 'Try selecting a different owner or clear the filter to see all goals.' 
+                            : 'Set your first goal to track progress and share OKRs with your team.'}
+                    </p>
+                    {!filterOwner && canManageGoals && (
+                        <button onClick={() => setShowCreate(true)} className="btn-primary mt-6 mx-auto">
+                            <Plus className="w-4 h-4" />
+                            Create First Goal
+                        </button>
+                    )}
                 </div>
             )}
         </div>
