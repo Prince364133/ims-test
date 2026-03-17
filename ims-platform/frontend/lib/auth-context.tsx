@@ -5,6 +5,7 @@ import api from './api';
 
 interface User {
     id: string;
+    _id?: string; // Support MongoDB _id
     email: string;
     firstName?: string;
     lastName?: string;
