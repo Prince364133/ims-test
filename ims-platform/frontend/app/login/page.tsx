@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
+import { useState, FormEvent, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Eye, EyeOff, Lock, Mail, Loader2, Info, Key, Globe, X } from 'lucide-react';
@@ -388,5 +388,9 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
-    return <LoginForm />;
+    return (
+        <Suspense fallback={null}>
+            <LoginForm />
+        </Suspense>
+    );
 }

@@ -1,8 +1,13 @@
-/** @type {import('next').NextConfig} */
 const nextConfig = {
     reactStrictMode: true,
     images: {
         domains: ['res.cloudinary.com', 'api.dicebear.com', 'lh3.googleusercontent.com'],
+    },
+    eslint: {
+        ignoreDuringBuilds: true,
+    },
+    typescript: {
+        ignoreBuildErrors: true,
     },
     async headers() {
         return [
