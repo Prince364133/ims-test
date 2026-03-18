@@ -35,7 +35,7 @@ const jobSchema = new mongoose.Schema(
         deadline: { type: Date },
         deletedAt: { type: Date, default: null },
     },
-    { timestamps: true }
+    { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } }
 );
 
 jobSchema.index({ status: 1 });
@@ -62,7 +62,7 @@ const applicationSchema = new mongoose.Schema(
         notes: { type: String, default: '' },
         reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     },
-    { timestamps: true }
+    { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } }
 );
 
 applicationSchema.index({ jobId: 1, status: 1 });

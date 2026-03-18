@@ -17,7 +17,7 @@ const chatSchema = new mongoose.Schema(
         pinnedMessages: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Message' }],
         isMuted: { type: Boolean, default: false },
     },
-    { timestamps: true }
+    { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } }
 );
 
 chatSchema.index({ members: 1 });
@@ -50,7 +50,7 @@ const messageSchema = new mongoose.Schema(
         // Starred
         starredBy: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     },
-    { timestamps: true }
+    { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } }
 );
 
 messageSchema.index({ chatId: 1, createdAt: -1 });

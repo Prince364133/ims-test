@@ -12,7 +12,7 @@ const accountSchema = new mongoose.Schema({
     assignedManager: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     notes: { type: String, default: '' },
     deletedAt: { type: Date, default: null }
-}, { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } });
+}, { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } });
 
 accountSchema.index({ assignedManager: 1 });
 accountSchema.index({ industry: 1 });

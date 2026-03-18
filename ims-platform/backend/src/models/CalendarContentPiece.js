@@ -24,7 +24,9 @@ const calendarContentPieceSchema = new mongoose.Schema({
     viralScore: { type: Number, min: 1, max: 10, default: 5 },
     performanceData: { type: mongoose.Schema.Types.Mixed, default: {} }
 }, {
-    timestamps: true
+    timestamps: true,
+    toJSON: { virtuals: true, getters: true },
+    toObject: { virtuals: true, getters: true }
 });
 
 module.exports = calendarContentPieceSchema;

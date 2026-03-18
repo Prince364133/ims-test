@@ -28,7 +28,7 @@ const userPreferenceSchema = new mongoose.Schema({
     favorites: [favoriteItemSchema],
     recentItems: [recentItemSchema],
     sidebarCollapsed: { type: Boolean, default: false }
-}, { timestamps: true });
+}, { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } });
 
 // Limit recent items to top 20
 userPreferenceSchema.pre('save', function (next) {

@@ -51,7 +51,7 @@ const vendorBillSchema = new mongoose.Schema({
     fingerprint: { type: String, index: true }, // For duplicate detection
     riskScore: { type: Number, default: 0 },
     riskNotes: [String],
-}, { timestamps: true });
+}, { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } });
 
 vendorBillSchema.index({ companyId: 1, vendorId: 1 });
 vendorBillSchema.index({ companyId: 1, status: 1 });

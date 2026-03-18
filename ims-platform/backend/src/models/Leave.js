@@ -13,7 +13,7 @@ const leaveSchema = new mongoose.Schema({
     reviewedAt: { type: Date },
     reviewNote: { type: String },
     days: { type: Number, default: 1 },
-}, { timestamps: true });
+}, { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } });
 
 module.exports = leaveSchema;
 

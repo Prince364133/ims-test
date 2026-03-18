@@ -43,7 +43,11 @@ const invoiceSchema = new mongoose.Schema({
     fingerprint: { type: String, unique: true, sparse: true },
     riskScore: { type: Number, default: 0 },
     riskNotes: [String],
-}, { timestamps: true });
+}, { 
+    timestamps: true,
+    toJSON: { virtuals: true, getters: true },
+    toObject: { virtuals: true, getters: true }
+});
 
 // Auto-calculation logic before save
 invoiceSchema.pre('save', function (next) {

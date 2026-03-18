@@ -19,7 +19,7 @@ const opportunitySchema = new mongoose.Schema({
     projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', default: null },
     notes: { type: String, default: '' },
     deletedAt: { type: Date, default: null }
-}, { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } });
+}, { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } });
 
 opportunitySchema.index({ accountId: 1 });
 opportunitySchema.index({ owner: 1 });

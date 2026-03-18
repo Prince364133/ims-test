@@ -12,7 +12,7 @@ const auditLogSchema = new mongoose.Schema(
         ipAddress: { type: String, default: '' },
         userAgent: { type: String, default: '' },
     },
-    { timestamps: true }
+    { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } }
 );
 
 auditLogSchema.index({ userId: 1, createdAt: -1 });

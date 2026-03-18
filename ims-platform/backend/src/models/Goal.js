@@ -26,7 +26,7 @@ const goalSchema = new mongoose.Schema(
         ],
         deletedAt: { type: Date, default: null },
     },
-    { timestamps: true }
+    { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } }
 );
 
 goalSchema.index({ ownerId: 1, status: 1 });

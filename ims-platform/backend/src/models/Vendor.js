@@ -48,7 +48,7 @@ const vendorSchema = new mongoose.Schema({
         enum: ['active', 'inactive'],
         default: 'active'
     }
-}, { timestamps: true });
+}, { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } });
 
 vendorSchema.index({ companyId: 1, name: 1 });
 vendorSchema.index({ companyId: 1, status: 1 });

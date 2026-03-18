@@ -21,7 +21,11 @@ const expenseSchema = new mongoose.Schema({
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     reviewedAt: { type: Date },
     reviewNote: { type: String, default: '' },
-}, { timestamps: true });
+}, { 
+    timestamps: true,
+    toJSON: { virtuals: true, getters: true },
+    toObject: { virtuals: true, getters: true }
+});
 
 expenseSchema.index({ companyId: 1, employeeId: 1, status: 1 });
 expenseSchema.index({ companyId: 1, projectId: 1 });

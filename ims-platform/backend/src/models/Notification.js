@@ -24,7 +24,7 @@ const notificationSchema = new mongoose.Schema(
         link: { type: String, default: '' }, // frontend URL to navigate to
         actionUrl: { type: String, default: '' }, // mailto: or other external action
     },
-    { timestamps: true }
+    { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } }
 );
 
 notificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });

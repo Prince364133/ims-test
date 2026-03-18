@@ -55,7 +55,9 @@ const quoteSchema = new mongoose.Schema({
     grandTotal: { type: Number, required: true, default: 0 },
     notes: { type: String }
 }, {
-    timestamps: true
+    timestamps: true,
+    toJSON: { virtuals: true, getters: true },
+    toObject: { virtuals: true, getters: true }
 });
 
 module.exports = quoteSchema;

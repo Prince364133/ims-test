@@ -11,7 +11,11 @@ const contactSchema = new mongoose.Schema({
     lastContacted: { type: Date, default: null },
     notes: { type: String, default: '' },
     deletedAt: { type: Date, default: null }
-}, { timestamps: true });
+}, { 
+    timestamps: true,
+    toJSON: { virtuals: true, getters: true },
+    toObject: { virtuals: true, getters: true }
+});
 
 contactSchema.index({ accountId: 1 });
 contactSchema.index({ email: 1 });

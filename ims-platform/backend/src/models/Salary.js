@@ -24,7 +24,11 @@ const salarySchema = new mongoose.Schema(
         payoutId: { type: String, default: '' }, // Provider payout ID
         payoutStatus: { type: String, default: '' },
     },
-    { timestamps: true }
+    { 
+        timestamps: true,
+        toJSON: { virtuals: true, getters: true },
+        toObject: { virtuals: true, getters: true }
+    }
 );
 
 // Unique salary record per employee per month per company

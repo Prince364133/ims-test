@@ -26,7 +26,9 @@ const contentCalendarSchema = new mongoose.Schema({
     carouselsCount: { type: Number, default: 0 },
     metadata: { type: mongoose.Schema.Types.Mixed, default: {} }
 }, {
-    timestamps: true
+    timestamps: true,
+    toJSON: { virtuals: true, getters: true },
+    toObject: { virtuals: true, getters: true }
 });
 
 module.exports = contentCalendarSchema;
