@@ -17,10 +17,13 @@ const accountSchema = new mongoose.Schema({
 accountSchema.index({ assignedManager: 1 });
 accountSchema.index({ industry: 1 });
 
-accountSchema.pre(/^find/, function (next) {
-    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
-    next();
+accountSchema.pre(/^find/, function () {
+    const filter = this.getFilter ? this.getFilter() : this._conditions;
+    if (filter && !filter.deletedAt) {
+        this.where({ deletedAt: null });
+    }
 });
+
 
 module.exports = accountSchema;
 

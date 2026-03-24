@@ -19,10 +19,13 @@ const salesTaskSchema = new mongoose.Schema({
 
 salesTaskSchema.index({ assignedTo: 1, status: 1 });
 
-salesTaskSchema.pre(/^find/, function (next) {
-    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
-    next();
+salesTaskSchema.pre(/^find/, function () {
+    const filter = this.getFilter ? this.getFilter() : this._conditions;
+    if (filter && !filter.deletedAt) {
+        this.where({ deletedAt: null });
+    }
 });
+
 
 module.exports = salesTaskSchema;
 

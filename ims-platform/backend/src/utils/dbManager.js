@@ -104,12 +104,22 @@ exports.destroyTenantConnection = async (companyId) => {
 };
 
 /**
+ * Helper to extract schema from a required module or model object.
+ */
+const getS = (obj) => (obj && (obj.schema || obj));
+
+/**
  * Injects all schemas into the tenant connection.
  */
 exports.loadTenantModels = (conn) => {
     const schemas = exports.getTenantSchemas();
-    for (const [name, schema] of Object.entries(schemas)) {
+    for (const [name, schemaData] of Object.entries(schemas)) {
         if (!conn.models[name]) {
+            const schema = getS(schemaData);
+            if (!schema) {
+                console.error(`[DB Manager] ERROR: No schema found for model "${name}"`);
+                continue;
+            }
             conn.model(name, schema);
         }
     }
@@ -119,59 +129,76 @@ exports.loadTenantModels = (conn) => {
  * Returns a mapping of all tenant model names to their schemas.
  */
 exports.getTenantSchemas = () => {
-    const jobModels = require('../models/Job');
-    const chatModels = require('../models/Chat');
-    const getS = (mod) => mod.schema || mod;
-
-    return {
-        'User': getS(require('../models/User')),
-        'Project': getS(require('../models/Project')),
-        'Task': getS(require('../models/Task')),
-        'Client': getS(require('../models/Client')),
-        'Attendance': getS(require('../models/Attendance')),
-        'Leave': getS(require('../models/Leave')),
-        'Job': getS(jobModels.Job),
-        'Application': getS(jobModels.Application),
-        'Settings': getS(require('../models/Settings')),
-        'Document': getS(require('../models/Document')),
-        'Notification': getS(require('../models/Notification')),
-        'Chat': getS(chatModels.Chat),
-        'Message': getS(chatModels.Message),
-        'AutomationLog': getS(require('../models/AutomationLog')),
-        'EmailLog': getS(require('../models/EmailLog')),
-        'AuditLog': getS(require('../models/AuditLog')),
-        'Salary': getS(require('../models/Salary')),
-        'Expense': getS(require('../models/Expense')),
-        'Invoice': getS(require('../models/Invoice')),
-        'Review': getS(require('../models/Review')),
-        'CalendarEvent': getS(require('../models/CalendarEvent')),
-        'Asset': getS(require('../models/Asset')),
-        'Category': getS(require('../models/Category')),
-        'Milestone': getS(require('../models/Milestone')),
-        'TimeLog': getS(require('../models/TimeLog')),
-        'MeetingLog': getS(require('../models/MeetingLog')),
-        'CompanyConfig': getS(require('../models/CompanyConfig')),
-        'Onboarding': getS(require('../models/Onboarding')),
-        'DocumentPage': getS(require('../models/DocumentPage')),
-        'TenantTransaction': getS(require('../models/TenantTransaction')),
-        'UserPreference': getS(require('../models/UserPreference')),
-        'Holiday': getS(require('../models/Holiday')),
-        'Goal': getS(require('../models/Goal')),
-        'Lead': getS(require('../models/crm/Lead')),
-        'Account': getS(require('../models/crm/Account')),
-        'Contact': getS(require('../models/crm/Contact')),
-        'Opportunity': getS(require('../models/crm/Opportunity')),
-        'Quote': getS(require('../models/crm/Quote')),
-        'SalesActivity': getS(require('../models/crm/SalesActivity')),
-        'SalesTask': getS(require('../models/crm/SalesTask')),
-        'SalesForecast': getS(require('../models/crm/SalesForecast')),
-        'Vendor': getS(require('../models/Vendor')),
-        'VendorBill': getS(require('../models/VendorBill')),
-        'Note': getS(require('../models/Note')),
-        'ContentCalendar': getS(require('../models/ContentCalendar')),
-        'CalendarContentPiece': getS(require('../models/CalendarContentPiece')),
-        'CalendarTemplate': getS(require('../models/CalendarTemplate')),
-        'AiRequestLog': getS(require('../models/AiRequestLog')),
+    const schemas = {};
+    const modelPaths = {
+        'User': '../models/User',
+        'Project': '../models/Project',
+        'Task': '../models/Task',
+        'Client': '../models/Client',
+        'Attendance': '../models/Attendance',
+        'Leave': '../models/Leave',
+        'Settings': '../models/Settings',
+        'Document': '../models/Document',
+        'Notification': '../models/Notification',
+        'AutomationLog': '../models/AutomationLog',
+        'EmailLog': '../models/EmailLog',
+        'AuditLog': '../models/AuditLog',
+        'Salary': '../models/Salary',
+        'Expense': '../models/Expense',
+        'Invoice': '../models/Invoice',
+        'Review': '../models/Review',
+        'CalendarEvent': '../models/CalendarEvent',
+        'Asset': '../models/Asset',
+        'Category': '../models/Category',
+        'Milestone': '../models/Milestone',
+        'TimeLog': '../models/TimeLog',
+        'MeetingLog': '../models/MeetingLog',
+        'CompanyConfig': '../models/CompanyConfig',
+        'Onboarding': '../models/Onboarding',
+        'DocumentPage': '../models/DocumentPage',
+        'TenantTransaction': '../models/TenantTransaction',
+        'UserPreference': '../models/UserPreference',
+        'Holiday': '../models/Holiday',
+        'Goal': '../models/Goal',
+        'Lead': '../models/crm/Lead',
+        'Account': '../models/crm/Account',
+        'Contact': '../models/crm/Contact',
+        'Opportunity': '../models/crm/Opportunity',
+        'Quote': '../models/crm/Quote',
+        'SalesActivity': '../models/crm/SalesActivity',
+        'SalesTask': '../models/crm/SalesTask',
+        'SalesForecast': '../models/crm/SalesForecast',
+        'Vendor': '../models/Vendor',
+        'VendorBill': '../models/VendorBill',
+        'Note': '../models/Note',
+        'ContentCalendar': '../models/ContentCalendar',
+        'CalendarContentPiece': '../models/CalendarContentPiece',
+        'CalendarTemplate': '../models/CalendarTemplate',
+        'AiRequestLog': '../models/AiRequestLog',
     };
+
+    for (const [name, path] of Object.entries(modelPaths)) {
+        try {
+            schemas[name] = require(path);
+        } catch (err) {
+            console.error(`[DB Manager] ERROR: Failed to require model "${name}" from ${path}:`, err.message);
+        }
+    }
+
+    // Special cases for multi-schema files
+    try {
+        const jobModels = require('../models/Job');
+        schemas['Job'] = jobModels.Job;
+        schemas['Application'] = jobModels.Application;
+        
+        const chatModels = require('../models/Chat');
+        schemas['Chat'] = chatModels.Chat;
+        schemas['Message'] = chatModels.Message;
+    } catch (err) {
+        console.error(`[DB Manager] ERROR: Failed to load multi-schema models:`, err.message);
+    }
+
+    return schemas;
 };
+
 

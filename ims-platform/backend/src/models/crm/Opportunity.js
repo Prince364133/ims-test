@@ -27,10 +27,13 @@ opportunitySchema.index({ stage: 1 });
 opportunitySchema.index({ stage: 1, expectedCloseDate: 1 });
 opportunitySchema.index({ accountId: 1, stage: 1 });
 
-opportunitySchema.pre(/^find/, function (next) {
-    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
-    next();
+opportunitySchema.pre(/^find/, function () {
+    const filter = this.getFilter ? this.getFilter() : this._conditions;
+    if (filter && !filter.deletedAt) {
+        this.where({ deletedAt: null });
+    }
 });
+
 
 module.exports = opportunitySchema;
 

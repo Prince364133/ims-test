@@ -39,10 +39,13 @@ const jobSchema = new mongoose.Schema(
 );
 
 jobSchema.index({ status: 1 });
-jobSchema.pre(/^find/, function (next) {
-    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
-    next();
+jobSchema.pre(/^find/, function () {
+    const filter = this.getFilter ? this.getFilter() : this._conditions;
+    if (filter && !filter.deletedAt) {
+        this.where({ deletedAt: null });
+    }
 });
+
 
 // ── Application ────────────────────────────────────────────────────────────────
 const applicationSchema = new mongoose.Schema(

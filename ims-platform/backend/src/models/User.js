@@ -79,7 +79,7 @@ const userSchema = new mongoose.Schema(
 // email has unique: true in field definition, no manual index needed for simple lookup
 userSchema.index({ employeeId: 1 }, { sparse: true, unique: true });
 // ── Pre-save: Ensure roles and role are in sync ─────────────────────────────
-userSchema.pre('save', async function (next) {
+userSchema.pre('save', async function () {
     // If roles is provided but role is not, set role to first element
     if (this.roles && this.roles.length > 0 && !this.role) {
         this.role = this.roles[0];
@@ -92,9 +92,8 @@ userSchema.pre('save', async function (next) {
     if (!this.role) this.role = 'employee';
     if (!this.roles || this.roles.length === 0) this.roles = ['employee'];
 
-    if (!this.isModified('password')) return next();
+    if (!this.isModified('password')) return;
     this.password = await bcrypt.hash(this.password, 12);
-    next();
 });
 
 // ── Method: compare password ──────────────────────────────────────────────────
@@ -128,10 +127,13 @@ userSchema.virtual('achievementTag').get(function () {
 });
 
 // ── Prevent deleted users from appearing in normal queries ────────────────────
-userSchema.pre(/^find/, function (next) {
-    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
-    next();
+userSchema.pre(/^find/, function () {
+    const filter = this.getFilter ? this.getFilter() : this._conditions;
+    if (filter && !filter.deletedAt) {
+        this.where({ deletedAt: null });
+    }
 });
+
 
 // ── Ensure virtuals and getters are included in JSON/Object ──────────────
 userSchema.set('toJSON', { virtuals: true, getters: true });

@@ -32,10 +32,13 @@ const documentSchema = new mongoose.Schema(
 documentSchema.index({ uploadedBy: 1 });
 documentSchema.index({ relatedId: 1, relatedModel: 1 });
 documentSchema.index({ folder: 1 });
-documentSchema.pre(/^find/, function (next) {
-    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
-    next();
+documentSchema.pre(/^find/, function () {
+    const filter = this.getFilter ? this.getFilter() : this._conditions;
+    if (filter && !filter.deletedAt) {
+        this.where({ deletedAt: null });
+    }
 });
+
 
 module.exports = documentSchema;
 

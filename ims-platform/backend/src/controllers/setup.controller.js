@@ -251,8 +251,11 @@ exports.configureTenant = async (req, res) => {
         await company.save();
 
         // 3. Instead of local seed script child process, compile models locally on this connection to seed immediately
-        const userSchema = require('../models/User'); 
-        const settingsSchema = require('../models/Settings');
+        const userModule = require('../models/User'); 
+        const settingsModule = require('../models/Settings');
+
+        const userSchema = userModule.schema || userModule;
+        const settingsSchema = settingsModule.schema || settingsModule;
 
         // Ensure we handle Mongoose correctly if the model already exists on the connection
         const TenantUser = tenantConn.models.User || tenantConn.model('User', userSchema);

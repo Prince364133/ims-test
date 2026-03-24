@@ -282,11 +282,11 @@ exports.login = async (req, res, next) => {
             .select('+password +mfaSecret +mfaEnabled +refreshTokens');
 
         let isMatch = false;
-        if (user && user.password && typeof user.matchPassword === 'function') {
+        if (user && user.password) {
             try {
-                isMatch = await user.matchPassword(password);
+                isMatch = await bcrypt.compare(password, user.password);
             } catch (err) {
-                console.error(`[Auth] matchPassword error for ${email}:`, err.message);
+                console.error(`[Auth] bcrypt.compare error for ${email}:`, err.message);
                 isMatch = false;
             }
         }
@@ -460,7 +460,7 @@ exports.changePassword = async (req, res, next) => {
 
         const User = req.tenantDb.model('User');
         const user = await User.findById(req.user._id).select('+password');
-        const ok = await user.matchPassword(currentPassword);
+        const ok = await bcrypt.compare(currentPassword, user.password);
         if (!ok) return next({ status: 401, message: 'Current password is incorrect' });
 
         user.password = newPassword;

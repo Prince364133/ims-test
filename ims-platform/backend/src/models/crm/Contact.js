@@ -20,10 +20,13 @@ const contactSchema = new mongoose.Schema({
 contactSchema.index({ accountId: 1 });
 contactSchema.index({ email: 1 });
 
-contactSchema.pre(/^find/, function (next) {
-    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
-    next();
+contactSchema.pre(/^find/, function () {
+    const filter = this.getFilter ? this.getFilter() : this._conditions;
+    if (filter && !filter.deletedAt) {
+        this.where({ deletedAt: null });
+    }
 });
+
 
 module.exports = contactSchema;
 

@@ -35,10 +35,13 @@ const clientSchema = new mongoose.Schema(
 
 clientSchema.index({ email: 1 });
 clientSchema.index({ name: 'text', company: 'text' });
-clientSchema.pre(/^find/, function (next) {
-    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
-    next();
+clientSchema.pre(/^find/, function () {
+    const filter = this.getFilter ? this.getFilter() : this._conditions;
+    if (filter && !filter.deletedAt) {
+        this.where({ deletedAt: null });
+    }
 });
+
 
 module.exports = clientSchema;
 

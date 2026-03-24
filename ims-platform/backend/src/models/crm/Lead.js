@@ -25,10 +25,13 @@ leadSchema.index({ assignedSalesRep: 1 });
 leadSchema.index({ status: 1, createdAt: -1 });
 leadSchema.index({ email: 1 });
 
-leadSchema.pre(/^find/, function (next) {
-    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
-    next();
+leadSchema.pre(/^find/, function () {
+    const filter = this.getFilter ? this.getFilter() : this._conditions;
+    if (filter && !filter.deletedAt) {
+        this.where({ deletedAt: null });
+    }
 });
+
 
 module.exports = leadSchema;
 

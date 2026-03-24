@@ -30,10 +30,13 @@ const goalSchema = new mongoose.Schema(
 );
 
 goalSchema.index({ ownerId: 1, status: 1 });
-goalSchema.pre(/^find/, function (next) {
-    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
-    next();
+goalSchema.pre(/^find/, function () {
+    const filter = this.getFilter ? this.getFilter() : this._conditions;
+    if (filter && !filter.deletedAt) {
+        this.where({ deletedAt: null });
+    }
 });
+
 
 module.exports = goalSchema;
 

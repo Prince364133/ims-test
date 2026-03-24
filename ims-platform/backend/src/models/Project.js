@@ -45,10 +45,13 @@ projectSchema.index({ memberIds: 1 });
 projectSchema.index({ status: 1, deadline: 1 });
 projectSchema.index({ name: 'text', description: 'text' });
 
-projectSchema.pre(/^find/, function (next) {
-    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
-    next();
+projectSchema.pre(/^find/, function () {
+    const filter = this.getFilter ? this.getFilter() : this._conditions;
+    if (filter && !filter.deletedAt) {
+        this.where({ deletedAt: null });
+    }
 });
+
 
 module.exports = projectSchema;
 

@@ -42,10 +42,13 @@ taskSchema.index({ assigneeId: 1, status: 1 });
 taskSchema.index({ priority: 1, status: 1 });
 taskSchema.index({ dueDate: 1 });
 
-taskSchema.pre(/^find/, function (next) {
-    if (!this._conditions.deletedAt) this.where({ deletedAt: null });
-    next();
+taskSchema.pre(/^find/, function () {
+    const filter = this.getFilter ? this.getFilter() : this._conditions;
+    if (filter && !filter.deletedAt) {
+        this.where({ deletedAt: null });
+    }
 });
+
 
 module.exports = taskSchema;
 

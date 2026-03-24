@@ -13,10 +13,9 @@ const superAdminSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 // Hash password before save
-superAdminSchema.pre('save', async function (next) {
-    if (!this.isModified('passwordHash')) return next();
+superAdminSchema.pre('save', async function () {
+    if (!this.isModified('passwordHash')) return;
     this.passwordHash = await bcrypt.hash(this.passwordHash, 12);
-    next();
 });
 
 superAdminSchema.methods.comparePassword = function (plain) {
