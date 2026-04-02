@@ -121,6 +121,7 @@ export default function PaymentsPage() {
                         <p className="text-[11px] text-slate-500 font-medium mt-0.5">Control global transaction capabilities</p>
                     </div>
                     <button type="button" onClick={() => setForm((p: any) => ({ ...p, paymentsEnabled: !p.paymentsEnabled }))}
+                        aria-label="Toggle Live Payments"
                         className={`w-14 h-7 rounded-full transition-all relative flex items-center px-1 duration-300 ${form.paymentsEnabled ? 'bg-indigo-500 shadow-inner' : 'bg-slate-300'}`}>
                         <div className={`w-5 h-5 bg-white rounded-full transition-transform shadow-md ${form.paymentsEnabled ? 'translate-x-7' : 'translate-x-0'}`} />
                     </button>
@@ -164,6 +165,7 @@ export default function PaymentsPage() {
 
                     <label className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-[0.15em] ml-1">Platform Currency</label>
                     <select value={form.currency} onChange={e => setForm((p: any) => ({ ...p, currency: e.target.value }))}
+                        aria-label="Platform Currency"
                         className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 text-slate-900 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all font-bold text-sm shadow-sm appearance-none">
                         {['INR', 'USD', 'EUR', 'GBP'].map(c => <option key={c}>{c}</option>)}
                     </select>

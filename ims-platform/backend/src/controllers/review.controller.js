@@ -1,5 +1,7 @@
 'use strict';
 
+const PerformanceService = require('../services/hr/performance.service');
+
 exports.getReviews = async (req, res, next) => {
     try {
         const Review = req.tenantDb.model('Review');
@@ -42,6 +44,18 @@ exports.getReviewById = async (req, res, next) => {
     } catch (error) { next(error); }
 };
 
+exports.getPerformanceInsights = async (req, res, next) => {
+    try {
+        const { employeeId, period } = req.query;
+        if (!employeeId || !period) {
+            return res.status(400).json({ error: 'employeeId and period are required' });
+        }
+
+        const insights = await PerformanceService.getPerformanceInsights(req.tenantDb, employeeId, period);
+        res.json({ insights });
+    } catch (error) { next(error); }
+};
+
 exports.createReview = async (req, res, next) => {
     try {
         const Review = req.tenantDb.model('Review');
@@ -54,11 +68,15 @@ exports.createReview = async (req, res, next) => {
         const exists = await Review.findOne({ employeeId, period });
         if (exists) return res.status(400).json({ error: `Review for period ${period} already exists for this employee` });
 
+        // Fetch performance snapshot
+        const performanceSnapshot = await PerformanceService.getPerformanceInsights(req.tenantDb, employeeId, period);
+
         const review = await Review.create({
             employeeId,
             period,
             dueDate,
-            managerId: managerId || req.user._id
+            managerId: managerId || req.user._id,
+            performanceSnapshot
         });
 
         res.status(201).json({ review });

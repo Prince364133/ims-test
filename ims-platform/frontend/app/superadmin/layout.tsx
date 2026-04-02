@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
     LayoutDashboard, Building2, Users, CreditCard, Tag, Receipt,
-    Settings, FileText, Megaphone, LifeBuoy, Database, Sliders,
+    Settings, FileText, Megaphone, LifeBuoy, Database,
     LogOut, Bell, Shield, ChevronRight
 } from 'lucide-react';
 import { SuperAdminProvider, useSuperAdmin } from '../../lib/superadmin-context';
@@ -19,7 +19,6 @@ const NAV = [
     { href: '/superadmin/coupons', label: 'Coupons', icon: Tag },
     { href: '/superadmin/subscriptions', label: 'Subscriptions', icon: Receipt },
     { href: '/superadmin/payments', label: 'Payments', icon: CreditCard },
-    { href: '/superadmin/feature-flags', label: 'Feature Flags', icon: Sliders },
     { href: '/superadmin/announcements', label: 'Announcements', icon: Megaphone },
     { href: '/superadmin/tickets', label: 'Support Tickets', icon: LifeBuoy },
     { href: '/superadmin/logs', label: 'Logs', icon: FileText },
@@ -68,8 +67,8 @@ function SuperAdminLayoutInner({ children }: { children: React.ReactNode }) {
                 {/* Logo */}
                 <div className="flex items-center gap-3 px-6 py-6 border-b border-slate-200 relative overflow-hidden">
                     <div className="absolute inset-0 bg-gradient-to-r from-sky-50 to-transparent pointer-events-none" />
-                    {platform?.platformLogo ? (
-                        <img src={platform.platformLogo} alt="Logo" className="w-10 h-10 rounded-xl object-contain bg-white shadow-lg p-1.5 border border-slate-200" />
+                    {platform?.logo ? (
+                        <img src={platform.logo} alt="Logo" className="w-10 h-10 rounded-xl object-contain bg-white shadow-lg p-1.5 border border-slate-200" />
                     ) : (
                         <div className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-cyan-600 flex items-center justify-center shadow-lg shadow-sky-500/20 border border-sky-400/10">
                             <Shield className="w-5 h-5 text-white" />
@@ -125,7 +124,7 @@ function SuperAdminLayoutInner({ children }: { children: React.ReactNode }) {
                         <span className="text-slate-500 font-bold uppercase tracking-wider text-[10px]">Cloud Terminal</span>
                     </div>
                     <div className="flex items-center gap-4">
-                        <button className="relative p-2 rounded-xl bg-slate-50 border border-slate-200 hover:bg-white hover:text-sky-600 text-slate-500 transition-all group shadow-sm">
+                        <button aria-label="Notifications" className="relative p-2 rounded-xl bg-slate-50 border border-slate-200 hover:bg-white hover:text-sky-600 text-slate-500 transition-all group shadow-sm">
                             <div className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 border-2 border-white group-hover:border-slate-50 transition-colors" />
                             <Bell className="w-4 h-4" />
                         </button>

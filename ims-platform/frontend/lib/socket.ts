@@ -33,16 +33,21 @@ export function disconnectSocket() {
     }
 }
 
-export function updateSocketAuth(token: string) {
+export function updateSocketAuth(token: string | null) {
     if (socket) {
-        console.log('[Socket] Updating auth token');
+        console.log('[Socket] Updating auth token:', token ? 'Token present' : 'Token cleared');
         socket.auth = { token };
-        // If connected, we might need to disconnect and reconnect to enforce the new token
-        // but socket.io often handles auth updates on reconnection.
-        // To be safe, if it's currently disconnected due to auth error, this helps.
+        
+        // Always force a reconnection to ensure the new token is used in the handshake
         if (socket.connected) {
-            // Some versions of socket.io require manual reconnection to pick up auth changes
-            // socket.disconnect().connect();
+            console.log('[Socket] Forcing reconnection with new token');
+            socket.disconnect().connect();
+        } else {
+            console.log('[Socket] Connecting with new token');
+            socket.connect();
         }
+    } else if (token) {
+        // If socket wasn't initialized yet but we have a token, initialize it
+        getSocket();
     }
 }

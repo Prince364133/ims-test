@@ -10,7 +10,10 @@ const contactSchema = new mongoose.Schema({
     linkedin: { type: String, trim: true },
     lastContacted: { type: Date, default: null },
     notes: { type: String, default: '' },
-    deletedAt: { type: Date, default: null }
+    deletedAt: { type: Date, default: null },
+
+    // ── Tenant Isolation ──────────────────────────────────────────────────────
+    companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
 }, { 
     timestamps: true,
     toJSON: { virtuals: true, getters: true },

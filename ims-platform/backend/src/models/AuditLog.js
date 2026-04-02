@@ -11,6 +11,9 @@ const auditLogSchema = new mongoose.Schema(
         details: { type: mongoose.Schema.Types.Mixed, default: {} }, // extra context
         ipAddress: { type: String, default: '' },
         userAgent: { type: String, default: '' },
+
+        // ── Tenant Isolation ──────────────────────────────────────────────────────
+        companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     },
     { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } }
 );

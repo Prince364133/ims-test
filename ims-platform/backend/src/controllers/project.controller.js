@@ -186,10 +186,30 @@ exports.updateMembers = async (req, res, next) => {
     try {
         const Project = req.tenantDb.model('Project');
         const { memberIds } = req.body;
+        const oldProject = await Project.findById(req.params.id);
+        if (!oldProject) return res.status(404).json({ error: 'Project not found' });
+
         const project = await Project.findByIdAndUpdate(
             req.params.id, { memberIds }, { new: true }
         ).populate('memberIds', 'name email photoUrl role').lean();
-        if (!project) return res.status(404).json({ error: 'Project not found' });
+
+        // Notify NEWLY added members
+        const oldMemberIds = oldProject.memberIds.map(id => id.toString());
+        const newMemberIds = memberIds.filter(id => !oldMemberIds.includes(id.toString()));
+
+        if (newMemberIds.length > 0) {
+            for (const memberId of newMemberIds) {
+                await AutomationService.trigger({
+                    eventType: 'project_assigned',
+                    triggeredBy: req.user._id,
+                    targetUser: memberId,
+                    relatedItem: { itemId: project._id, itemModel: 'Project' },
+                    description: `You were added to project: ${project.name}`,
+                    metadata: { projectName: project.name }
+                }, req.tenantDb);
+            }
+        }
+
         res.json({ project });
     } catch (err) { next(err); }
 };

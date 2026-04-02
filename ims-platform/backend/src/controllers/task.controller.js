@@ -45,15 +45,16 @@ exports.createTask = async (req, res, next) => {
         const task = await Task.create(body);
         await logAction(req.user._id, 'CREATE_TASK', 'task', task._id, { title: task.title }, req);
 
-        // Notify assignee
+        let notificationResult = null;
         if (task.assigneeId && task.assigneeId.toString() !== req.user._id.toString()) {
             const project = task.projectId ? await Project.findById(task.projectId).select('name') : null;
-            await AutomationService.trigger({
+            const triggerResult = await AutomationService.trigger({
                 eventType: 'task_assigned',
                 triggeredBy: req.user._id,
                 targetUser: task.assigneeId,
                 relatedItem: { itemId: task._id, itemModel: 'Task' },
                 description: `You were assigned to task: ${task.title}`,
+                sendEmailNotification: req.body.sendEmailNotification !== false,
                 metadata: { 
                     taskName: task.title, 
                     projectName: project ? project.name : 'Personal',
@@ -63,6 +64,7 @@ exports.createTask = async (req, res, next) => {
                     assignedBy: req.user.name || 'System'
                 }
             }, req.tenantDb);
+            notificationResult = triggerResult?.notificationResult;
         }
 
         if (task.projectId) {
@@ -73,7 +75,11 @@ exports.createTask = async (req, res, next) => {
             .populate('assigneeId', 'name email photoUrl')
             .populate('projectId', 'name status memberIds description progress').lean();
 
-        res.status(201).json({ task: populatedTask });
+        res.status(201).json({ 
+            success: true, 
+            task: populatedTask,
+            notificationResult 
+        });
     } catch (err) { next(err); }
 };
 
@@ -116,14 +122,16 @@ exports.updateTask = async (req, res, next) => {
         await logAction(req.user._id, 'UPDATE_TASK', 'task', task._id, {}, req);
 
         // Trigger reassignment automation
+        let notificationResult = null;
         if (req.body.assigneeId && req.body.assigneeId !== oldTask.assigneeId?.toString()) {
             const project = task.projectId ? await Project.findById(task.projectId).select('name') : null;
-            await AutomationService.trigger({
+            const triggerResult = await AutomationService.trigger({
                 eventType: 'task_assigned',
                 triggeredBy: req.user._id,
                 targetUser: req.body.assigneeId,
                 relatedItem: { itemId: task._id, itemModel: 'Task' },
                 description: `You were reassigned to task: ${task.title}`,
+                sendEmailNotification: req.body.sendEmailNotification !== false, 
                 metadata: { 
                     taskName: task.title, 
                     projectName: project ? project.name : (task.projectId ? 'Loading...' : 'Personal'),
@@ -133,6 +141,7 @@ exports.updateTask = async (req, res, next) => {
                     assignedBy: req.user.name || 'System'
                 }
             }, req.tenantDb);
+            notificationResult = triggerResult?.notificationResult;
         }
 
         // ── Award +1 point on task completion ─────────────────────────────────────
@@ -204,7 +213,11 @@ exports.updateTask = async (req, res, next) => {
             .populate('assigneeId', 'name email photoUrl')
             .populate('projectId', 'name status memberIds description progress').lean();
 
-        res.json({ task: populatedTask });
+        res.json({ 
+            success: true, 
+            task: populatedTask,
+            notificationResult
+        });
     } catch (err) { next(err); }
 };
 

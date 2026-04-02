@@ -21,7 +21,17 @@ class AutomationService {
         }
 
         const AutomationLog = tenantDb.model('AutomationLog');
-        const { eventType, triggeredBy, targetUser, targetClient, relatedItem, description, metadata } = params;
+        const { eventType, triggeredBy, targetUser, targetClient, relatedItem, description, metadata, sendEmailNotification } = params;
+        
+        // 0. Pre-Flight SMTP Check (Immediate feedback for UI)
+        let configError = null;
+        if (sendEmailNotification !== false) {
+            const hasConfig = await EmailService.verifyConfig('work', tenantDb);
+            if (!hasConfig) {
+                configError = 'SMTP not configured for this tenant. Work emails cannot be sent.';
+                console.warn(`[AutomationService] [${eventType}] SMTP check failed: ${configError}`);
+            }
+        }
 
         try {
             // 1. Create Log Entry (Synchronous - to provide immediate audit trail)
@@ -40,13 +50,16 @@ class AutomationService {
             const { queueAutomation } = require('./queue.service');
             const tenantId = tenantDb.name; // In our dbManager, tenantId is the db name
 
-            await queueAutomation('internal_trigger', { ...params, logId: log._id }, tenantId);
+            // Include eventType explicitly in the params for the queue
+            const result = await queueAutomation('internal_trigger', { ...params, eventType, logId: log._id }, tenantId);
 
-            return log;
+            return { 
+                log, 
+                notificationResult: configError ? { success: false, error: configError } : result 
+            };
         } catch (err) {
             console.error(`[AutomationService] Error queueing [${eventType}]:`, err.message);
-            // In case of critical failure, we should have a fallback or at least a failed log
-            return null;
+            return { log: null, notificationResult: { success: false, error: err.message } };
         }
     }
 
@@ -56,7 +69,7 @@ class AutomationService {
     async processTrigger(params, tenantDb) {
         const AutomationLog = tenantDb.model('AutomationLog');
         const User = tenantDb.model('User');
-        const { eventType, targetUser, logId } = params;
+        const { eventType, targetUser, logId, sendEmailNotification } = params;
 
         try {
             // 1. Fetch User Details
@@ -66,8 +79,10 @@ class AutomationService {
             }
 
             // 2. Dispatch Email Notification
-            if (user && user.email) {
-                await this.#handleEmailDispatch(eventType, user, params, tenantDb);
+            // Default to true if not explicitly false
+            let emailResult = { success: true, skipped: true };
+            if (user && user.email && sendEmailNotification !== false) {
+                emailResult = await this.#handleEmailDispatch(eventType, user, params, tenantDb);
             }
 
             // 3. Dispatch Smart Notification
@@ -88,6 +103,11 @@ class AutomationService {
                         subject = `New Task Assigned: ${params.metadata.taskName || 'A new task'}`;
                         message = `Assignee: You. Task: ${params.metadata.taskName}. Project: ${params.metadata.projectName || 'N/A'}. Due: ${params.metadata.dueDate || 'N/A'}. Priority: ${params.metadata.priority || 'medium'}. Assigned by: ${params.metadata.assignedBy || 'Admin'}`;
                         actionUrl = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
+                        break;
+                    case 'goal_assigned':
+                        subject = `New Goal Assigned: ${params.metadata.goalTitle || 'A new goal'}`;
+                        message = `Owner: You. Goal: ${params.metadata.goalTitle}. Vision: ${params.metadata.motivation || 'N/A'}. Due: ${params.metadata.dueDate || 'N/A'}. Difficulty: ${params.metadata.difficulty || 'medium'}. Assigned by: ${params.metadata.assignedBy || 'Admin'}`;
+                        actionUrl = `${clientUrl}/dashboard/goals`;
                         break;
                     case 'salary_generated':
                         subject = `Salary Slip Generated - ${params.metadata.month || 'Current Month'}`;
@@ -297,7 +317,6 @@ class AutomationService {
             }
 
             // 5. Broadcast for Global Activity Feed
-            // Note: Emit can still happen here, but would be async to the original request
             const companyId = params.companyId || (tenantDb && tenantDb.name);
             if (companyId) {
                 try {
@@ -307,21 +326,22 @@ class AutomationService {
                 } catch (err) { }
             }
 
-            return true;
+            return emailResult || { success: true };
         } catch (err) {
             console.error(`[AutomationService] Error [${eventType}]:`, err.message);
             try {
                 await AutomationLog.create({
-                    eventType,
-                    triggeredBy,
-                    targetUser,
-                    description: `FAILED: ${description}`,
+                    eventType: eventType || params.eventType,
+                    triggeredBy: params.triggeredBy,
+                    targetUser: params.targetUser,
+                    description: `FAILED: ${params.description || 'System Action'}`,
                     status: 'failed',
                     error: err.message
                 });
             } catch (loggingErr) {
                 console.error('[AutomationService] Critical Logging Failure:', loggingErr.message);
             }
+            return { success: false, error: err.message };
         }
     }
 
@@ -342,30 +362,39 @@ class AutomationService {
 
         switch (eventType) {
             case 'project_assigned':
-                subject = `New Project Assigned: ${params.metadata.projectName || 'A new project'}`;
-                templateData.message = `You have been assigned to the project: ${params.metadata.projectName}.`;
-                templateData.ctaText = 'View Project';
-                templateData.ctaLink = `${clientUrl}/dashboard/projects/${params.relatedItem.itemId}`;
+                // Use specialized template from EmailService
+                await EmailService.sendProjectAssignedEmail(
+                    user.email,
+                    user.name,
+                    params.metadata.projectName || 'A new project',
+                    `${clientUrl}/dashboard/projects/${params.relatedItem.itemId}`,
+                    tenantDb
+                );
                 break;
             case 'task_assigned':
-                subject = `New Task Assigned: ${params.metadata.taskName || 'A new task'}`;
-                templateData.message = `
-                    <div style="margin-bottom: 20px; padding: 15px; background-color: #f8fafc; border-radius: 8px; border-left: 4px solid #4f46e5;">
-                        <h3 style="margin-top: 0; color: #1e293b;">Task Assignment Details</h3>
-                        <p><strong>Task:</strong> ${params.metadata.taskName}</p>
-                        <p><strong>Project:</strong> ${params.metadata.projectName || 'Personal'}</p>
-                        <p><strong>Priority:</strong> <span style="text-transform: capitalize;">${params.metadata.priority || 'medium'}</span></p>
-                        <p><strong>Due Date:</strong> ${params.metadata.dueDate || 'No due date'}</p>
-                        <p><strong>Assigned By:</strong> ${params.metadata.assignedBy || 'System'}</p>
-                        <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid #e2e8f0;">
-                            <strong>Description:</strong><br/>
-                            <p style="white-space: pre-wrap; color: #475569;">${params.metadata.description || 'No description provided.'}</p>
-                        </div>
-                    </div>
-                    You have been assigned to a new task. Please review the details above and begin working when ready.
-                `;
-                templateData.ctaText = 'View Task in Dashboard';
-                templateData.ctaLink = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
+                // Use specialized template from EmailService
+                await EmailService.sendTaskAssignedEmail(
+                    user.email,
+                    user.name,
+                    params.metadata.taskName || 'A new task',
+                    params.metadata.projectName || 'Personal',
+                    `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`,
+                    tenantDb
+                );
+                break;
+            case 'goal_assigned':
+                // Use specialized motivational template from EmailService
+                await EmailService.sendGoalAssignedEmail(
+                    user.email,
+                    user.name,
+                    params.metadata.goalTitle || 'A new goal',
+                    params.metadata.motivation || '',
+                    params.metadata.celebration || '',
+                    params.metadata.difficulty || 'medium',
+                    params.metadata.dueDate || 'Ongoing',
+                    `${clientUrl}/dashboard/goals`,
+                    tenantDb
+                );
                 break;
             case 'salary_generated':
                 subject = `Salary Slip Generated - ${params.metadata.month || 'Current Month'}`;
@@ -434,7 +463,7 @@ class AutomationService {
                 templateData.ctaText = 'Open Dashboard';
         }
 
-        await EmailService.sendTransitionalEmail(user.email, subject, templateData, tenantDb);
+        return await EmailService.sendTransitionalEmail(user.email, subject, templateData, tenantDb);
     }
 
     /**

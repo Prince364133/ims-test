@@ -15,7 +15,7 @@ const checkRecruitmentApiKey = async (req, res, next) => {
             return res.status(401).json({ error: 'X-API-KEY header is required' });
         }
 
-        const settings = await Settings.findOne();
+        const settings = await Settings.findOne({ companyId: req.company?._id });
         if (!settings || settings.recruitmentApiKey !== apiKey) {
             return res.status(401).json({ error: 'Invalid or missing API key' });
         }

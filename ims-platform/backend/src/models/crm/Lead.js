@@ -18,7 +18,10 @@ const leadSchema = new mongoose.Schema({
     },
     assignedSalesRep: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     notes: { type: String, default: '' },
-    deletedAt: { type: Date, default: null }
+    deletedAt: { type: Date, default: null },
+
+    // ── Tenant Isolation ──────────────────────────────────────────────────────
+    companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
 }, { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } });
 
 leadSchema.index({ assignedSalesRep: 1 });

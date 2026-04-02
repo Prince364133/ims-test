@@ -215,7 +215,7 @@ export default function SuperAdminOverviewPage() {
                                 {pieData.map((d: any, i: number) => (
                                     <div key={i} className="flex items-center justify-between group">
                                         <div className="flex items-center gap-3">
-                                            <div className="w-3 h-3 rounded-full shadow-sm" style={{ background: COLORS[i % COLORS.length], boxShadow: `0 0 10px ${COLORS[i % COLORS.length]}40` }} />
+                                            <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
                                             <span className="text-sm font-medium text-slate-600 group-hover:text-slate-900 transition-colors capitalize">{d.name}</span>
                                         </div>
                                         <span className="text-sm font-bold text-slate-700 bg-white border border-slate-100 px-2 py-0.5 rounded-lg shadow-sm">{d.value}</span>

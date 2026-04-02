@@ -25,8 +25,11 @@ const documentSchema = new mongoose.Schema(
         description: { type: String, default: '' },
         taggedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }], // Users tagged in the document
         deletedAt: { type: Date, default: null },
+
+        // ── Tenant Isolation ──────────────────────────────────────────────────────
+        companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     },
-    { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } }
+    { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );
 
 documentSchema.index({ uploadedBy: 1 });

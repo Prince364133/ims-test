@@ -105,7 +105,7 @@ exports.register = async (req, res, next) => {
             const { getIo } = require('../sockets');
             const Settings = req.tenantDb.model('Settings');
             const settings = await Settings.findOne();
-            const companyName = settings?.companyName || req.company?.name || 'Your Company';
+            const companyName = settings?.companyName || req.company?.companyName || 'Your Company';
             const subject = encodeURIComponent(`Welcome to ${companyName}`);
             const body = encodeURIComponent(`Hi ${user.name},\n\nYour account has been created.\nEmail: ${user.email}\nPassword: ${password}\n\nLogin at: ${process.env.CLIENT_URL}`);
             const actionUrl = `mailto:${user.email}?subject=${subject}&body=${body}`;
@@ -131,15 +131,42 @@ exports.register = async (req, res, next) => {
             }
         }
 
-        // ── Trial subscription + welcome email for first admin ──────────────
+        // ── Trial subscription + welcome email + Notification for first admin ──────────────
         if (!adminExists && safeRoles.includes('admin')) {
             try {
                 const PlatformSettings = require('../models/superadmin/PlatformSettings');
                 const ps = await PlatformSettings.getInstance();
                 const trialResult = await BillingService.createTrialSubscription(req.company._id, user._id);
-                await EmailService.sendTrialStartedEmail(user.email, user.name, trialResult.trialDays || ps.trialDays || 14, req.tenantDb);
+                const trialDaysActive = trialResult.trialDays || ps.trialDays || 14;
+                
+                await EmailService.sendTrialStartedEmail(user.email, user.name, trialDaysActive, req.tenantDb);
+
+                const Notification = req.tenantDb.model('Notification');
+                const { getIo } = require('../sockets');
+                
+                // Add trial notification
+                const trialNotification = await Notification.create({
+                    userId: user._id,
+                    type: 'system_alert',
+                    title: 'Trial Evaluation Active',
+                    message: `Welcome! You are currently on a ${trialDaysActive}-day free trial plan. Enjoy the platform.`,
+                    link: '/dashboard/settings',
+                });
+
+                const io = getIo();
+                if (io) {
+                    io.to(user._id.toString()).emit('notification:new', {
+                        _id: trialNotification._id.toString(),
+                        type: 'system_alert',
+                        title: 'Trial Evaluation Active',
+                        message: `Welcome! You are currently on a ${trialDaysActive}-day free trial plan. Enjoy the platform.`,
+                        link: '/dashboard/settings',
+                        isRead: false,
+                        createdAt: trialNotification.createdAt
+                    });
+                }
             } catch (billingErr) {
-                console.error('[Auth] Trial creation error (non-fatal):', billingErr.message);
+                console.error('[Auth] Trial creation/notification error (non-fatal):', billingErr.message);
             }
         }
 
@@ -476,7 +503,7 @@ exports.setupMFA = async (req, res, next) => {
     try {
         const Settings = req.tenantDb.model('Settings');
         const settings = await Settings.findOne();
-        const companyName = settings?.companyName || req.company?.name || 'Your Company';
+        const companyName = settings?.companyName || req.company?.companyName || 'Your Company';
         const secret = totp.generateSecret();
         const uri = totp.keyuri(req.user.email, companyName, secret);
         const qrCode = await qrcode.toDataURL(uri);
@@ -598,7 +625,18 @@ exports.completeWorkspaceSetup = async (req, res, next) => {
         updatedUser.refreshTokens = [...(updatedUser.refreshTokens || []).slice(-4), hashed];
         await updatedUser.save({ validateBeforeSave: false });
 
-        // 5. Log action
+        // 5. Send Welcome Email to the Workspace Admin
+        try {
+            const EmailService = require('../services/email.service');
+            const PlatformSettings = require('../models/superadmin/PlatformSettings');
+            const ps = await PlatformSettings.getInstance();
+            const loginUrl = ps.platformApiUrl || process.env.CLIENT_URL || '';
+            await EmailService.sendCompanyWelcomeEmail(updatedUser.email, updatedUser.name, loginUrl, req.tenantDb);
+        } catch (emailErr) {
+            console.error('[Auth] Failed to send company welcome email:', emailErr.message);
+        }
+
+        // 6. Log action
         await logAction(updatedUser._id, 'WORKSPACE_SETUP_COMPLETED', 'system', updatedUser._id, { companyType, teamSize, enabledApps }, req);
 
         res.json({

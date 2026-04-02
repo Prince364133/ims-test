@@ -53,6 +53,7 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
     const [assigneeId, setAssigneeId] = useState('');
     const [dueDate, setDueDate] = useState('');
     const [estimatedHours, setEst] = useState('');
+    const [sendEmailNotification, setSendEmailNotification] = useState(true);
 
     // Time logging state
     const [timeLogs, setTimeLogs] = useState<any[]>([]);
@@ -121,9 +122,26 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                 assigneeId: assigneeId || null,
                 dueDate: dueDate || null,
                 estimatedHours: estimatedHours ? Number(estimatedHours) : null,
+                sendEmailNotification,
             });
+
+            toast.success('Task updated!');
+
+            // Show email notification status if it was requested and assignee changed
+            if (sendEmailNotification && assigneeId && assigneeId !== task?.assigneeId?._id) {
+                if (data.notificationResult?.success) {
+                    toast.success('Assignment email sent successfully!');
+                } else if (data.notificationResult?.error) {
+                    toast.error(`Email failed: ${data.notificationResult.error}`);
+                } else if (data.notificationResult?.skipped) {
+                    toast('Email skipped (user may be online)');
+                }
+            }
+
             onUpdated?.(data.task);
             onClose();
+        } catch (err: any) {
+            toast.error(err?.response?.data?.error || 'Failed to update task');
         } finally {
             setSaving(false);
         }
@@ -342,6 +360,21 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                                 <span className="text-white text-[9px] font-bold">{assignee.name?.[0]?.toUpperCase()}</span>
                                             </div>
                                             <span className="text-xs text-gray-500">{assignee.name}</span>
+                                        </div>
+                                    )}
+
+                                    {canEdit && (
+                                        <div className="flex items-center gap-2 mt-2 px-1">
+                                            <input 
+                                                type="checkbox" 
+                                                id="detailSendEmailNotification"
+                                                checked={sendEmailNotification}
+                                                onChange={(e) => setSendEmailNotification(e.target.checked)}
+                                                className="w-3.5 h-3.5 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500 cursor-pointer"
+                                            />
+                                            <label htmlFor="detailSendEmailNotification" className="text-[11px] text-gray-500 cursor-pointer select-none">
+                                                Notify assignee via email
+                                            </label>
                                         </div>
                                     )}
                                 </div>

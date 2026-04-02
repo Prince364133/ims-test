@@ -14,7 +14,10 @@ const salesTaskSchema = new mongoose.Schema({
         enum: ['pending', 'in_progress', 'completed'],
         default: 'pending'
     },
-    deletedAt: { type: Date, default: null }
+    deletedAt: { type: Date, default: null },
+
+    // ── Tenant Isolation ──────────────────────────────────────────────────────
+    companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
 }, { timestamps: true });
 
 salesTaskSchema.index({ assignedTo: 1, status: 1 });

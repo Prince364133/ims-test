@@ -8,30 +8,43 @@ if (!API_URL) {
 }
 
 const getBaseURL = () => {
-    if (typeof window === 'undefined') return process.env.NEXT_PUBLIC_API_URL;
+    if (typeof window === 'undefined') return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
     const hostname = window.location.hostname;
     const parts = hostname.split('.');
     const isLocalhost = hostname.includes('localhost') || hostname.includes('127.0.0.1');
+    
+    // Detect subdomain: 
+    // - On localhost: tenant.localhost -> ["tenant", "localhost"] (len 2)
+    // - On prod: tenant.ims.com -> ["tenant", "ims", "com"] (len 3)
     const subdomain = isLocalhost
-        ? (parts.length > 1 && parts[parts.length - 1].split(':')[0] === 'localhost' ? parts[0] : null)
+        ? (parts.length >= 2 && parts[parts.length - 1].split(':')[0] === 'localhost' ? parts[0] : null)
         : (parts.length > 2 ? parts[0] : null);
 
-    const isSubdomain = !!subdomain && !['www', 'ims', 'api', 'admin', 'app', 'localhost'].includes(subdomain);
+    // Filter out common system subdomains
+    const isSubdomain = !!subdomain && !['www', 'ims', 'api', 'admin', 'app', 'localhost', 'vercel'].includes(subdomain);
 
     if (isSubdomain) {
         const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
         try {
             const url = new URL(apiBase);
             const port = url.port ? `:${url.port}` : '';
-            // For localhost, we want subdomain.localhost:5000
-            const domain = url.hostname === 'localhost' ? `${subdomain}.localhost` : `${subdomain}.${url.hostname.replace('api.', '')}`;
-            return `${url.protocol}//${domain}${port}`;
+            
+            // If the base API is localhost, we want subdomain.localhost:port
+            // If the base API is e.g. ims-backend.onrender.com, we just use it directly!
+            // Most production setups use a single API entry point with x-tenant-id header or JWT
+            if (url.hostname === 'localhost') {
+                return `${url.protocol}//${subdomain}.localhost${port}`;
+            }
+            
+            // For production, if you have wildcard DNS for the API, use it. 
+            // Otherwise, just return apiBase and rely on headers/JWT which are already attached.
+            return apiBase;
         } catch (e) {
             return apiBase;
         }
     }
-    return process.env.NEXT_PUBLIC_API_URL;
+    return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 };
 
 const api = axios.create({

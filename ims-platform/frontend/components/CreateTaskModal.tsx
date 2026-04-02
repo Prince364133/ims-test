@@ -28,6 +28,7 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
         status: 'todo',
         dueDate: '',
         estimatedHours: '',
+        sendEmailNotification: true,
     });
 
     useEffect(() => {
@@ -53,6 +54,18 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
         try {
             const { data } = await api.post('/api/tasks', form);
             toast.success('Task created!');
+
+            // Show email notification status if it was requested
+            if (form.sendEmailNotification && form.assigneeId) {
+                if (data.notificationResult?.success) {
+                    toast.success('Assignment email sent successfully!');
+                } else if (data.notificationResult?.error) {
+                    toast.error(`Email failed: ${data.notificationResult.error}`);
+                } else if (data.notificationResult?.skipped) {
+                    toast('Email skipped (user may be online)');
+                }
+            }
+
             onSuccess(data.task);
             onClose();
         } catch (err: any) {
@@ -116,6 +129,19 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
                                 {availableAssignees.map((u: any) => <option key={u._id} value={u._id}>{u.name}</option>)}
                             </select>
                         </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 px-1">
+                        <input 
+                            type="checkbox" 
+                            id="sendEmailNotification"
+                            checked={form.sendEmailNotification}
+                            onChange={(e) => setForm(prev => ({ ...prev, sendEmailNotification: e.target.checked }))}
+                            className="w-4 h-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500 cursor-pointer"
+                        />
+                        <label htmlFor="sendEmailNotification" className="text-sm text-gray-600 cursor-pointer select-none">
+                            Notify assignee via email
+                        </label>
                     </div>
 
                     {/* Show Project Summary when a project is selected */}

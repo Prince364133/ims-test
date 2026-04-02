@@ -15,6 +15,9 @@ const emailLogSchema = new mongoose.Schema(
             default: 'sent',
         },
         errorMessage: { type: String, default: null },
+
+        // ── Tenant Isolation ──────────────────────────────────────────────────────
+        companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     },
     { timestamps: true }
 );

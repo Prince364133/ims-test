@@ -11,7 +11,10 @@ const accountSchema = new mongoose.Schema({
     clv: { type: Number, default: 0 }, // Customer Lifetime Value calculation
     assignedManager: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     notes: { type: String, default: '' },
-    deletedAt: { type: Date, default: null }
+    deletedAt: { type: Date, default: null },
+
+    // ── Tenant Isolation ──────────────────────────────────────────────────────
+    companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
 }, { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } });
 
 accountSchema.index({ assignedManager: 1 });

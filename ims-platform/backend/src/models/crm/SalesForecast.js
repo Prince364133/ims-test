@@ -6,7 +6,10 @@ const salesForecastSchema = new mongoose.Schema({
     type: { type: String, enum: ['monthly', 'quarterly', 'yearly'], required: true },
     expectedRevenue: { type: Number, default: 0 },
     weightedRevenue: { type: Number, default: 0 }, // Expected * Win%
-    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User' } // Nullable, if null = company wide
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // Nullable, if null = company wide
+
+    // ── Tenant Isolation ──────────────────────────────────────────────────────
+    companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
 }, { timestamps: true });
 
 salesForecastSchema.index({ period: 1, owner: 1, type: 1 });

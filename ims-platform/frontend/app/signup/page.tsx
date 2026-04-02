@@ -4,6 +4,7 @@ import { useState, FormEvent, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
+import clsx from 'clsx';
 import { Eye, EyeOff, Lock, Mail, Loader2, User, ChevronRight, Info, Globe, Building2, Database } from 'lucide-react';
 import { useSettings } from '../../lib/settings-context';
 
@@ -28,6 +29,7 @@ function SignupForm() {
     const [dbInput, setDbInput] = useState('');
     const [isDbConnecting, setIsDbConnecting] = useState(false);
     const [showGuide, setShowGuide] = useState(false);
+    const [useImsDatabase, setUseImsDatabase] = useState(false);
 
     // Flow control
     const isConfigStep = !!setupToken;
@@ -96,10 +98,11 @@ function SignupForm() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     setupToken,
-                    username: dbUsername,
-                    password: dbPassword,
-                    clusterUrl: isUri ? '' : correctedInput,
-                    connectionString: isUri ? correctedInput : ''
+                    username: useImsDatabase ? '' : dbUsername,
+                    password: useImsDatabase ? '' : dbPassword,
+                    clusterUrl: (isUri || useImsDatabase) ? '' : correctedInput,
+                    connectionString: (isUri && !useImsDatabase) ? correctedInput : '',
+                    useImsDatabase
                 }),
             });
 
@@ -168,56 +171,94 @@ function SignupForm() {
                                 </div>
                             </div>
 
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-semibold text-gray-700 block">Atlas Username</label>
-                                <div className="relative group">
-                                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                    <input
-                                        type="text"
-                                        value={dbUsername}
-                                        onChange={(e) => setDbUsername(e.target.value)}
-                                        placeholder="Database User"
-                                        required
-                                        className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 outline-none transition-all"
-                                    />
+                            <div 
+                                onClick={() => setUseImsDatabase(!useImsDatabase)}
+                                className={clsx(
+                                    "p-4 rounded-2xl border-2 cursor-pointer transition-all duration-300 flex items-center justify-between group",
+                                    useImsDatabase 
+                                        ? "border-blue-600 bg-blue-50 shadow-md ring-4 ring-blue-500/10" 
+                                        : "border-gray-100 bg-white hover:border-blue-200"
+                                )}
+                            >
+                                <div className="flex items-center gap-3">
+                                    <div className={clsx(
+                                        "p-2 rounded-xl transition-colors",
+                                        useImsDatabase ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-500 group-hover:bg-blue-100 group-hover:text-blue-600"
+                                    )}>
+                                        <Database className="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                        <p className={clsx("text-sm font-bold", useImsDatabase ? "text-blue-900" : "text-gray-700")}>
+                                            Use Platform IMS Database
+                                        </p>
+                                        <p className="text-[10px] text-gray-500">Fast tracking & shared infrastructure (Recommended)</p>
+                                    </div>
+                                </div>
+                                <div className={clsx(
+                                    "w-10 h-5 rounded-full relative transition-colors duration-300",
+                                    useImsDatabase ? "bg-blue-600" : "bg-gray-200"
+                                )}>
+                                    <div className={clsx(
+                                        "absolute top-1 w-3 h-3 rounded-full bg-white shadow-sm transition-transform duration-300",
+                                        useImsDatabase ? "translate-x-6" : "translate-x-1"
+                                    )} />
                                 </div>
                             </div>
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-blue-600">Atlas Password</label>
-                                <div className="relative group">
-                                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-600 transition-colors" />
-                                    <input
-                                        type={showPassword ? 'text' : 'password'}
-                                        value={dbPassword}
-                                        onChange={(e) => setDbPassword(e.target.value)}
-                                        placeholder="••••••••"
-                                        required
-                                        className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-11 py-3 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 outline-none transition-all"
-                                    />
-                                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors p-1">
-                                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                    </button>
+
+                            {!useImsDatabase && (
+                                <div className="space-y-5 animate-in fade-in slide-in-from-top-2 duration-300">
+                                    <div className="space-y-1.5">
+                                        <label className="text-sm font-semibold text-gray-700 block">Atlas Username</label>
+                                        <div className="relative group">
+                                            <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                            <input
+                                                type="text"
+                                                value={dbUsername}
+                                                onChange={(e) => setDbUsername(e.target.value)}
+                                                placeholder="Database User"
+                                                required
+                                                className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 outline-none transition-all"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-blue-600">Atlas Password</label>
+                                        <div className="relative group">
+                                            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-600 transition-colors" />
+                                            <input
+                                                type={showPassword ? 'text' : 'password'}
+                                                value={dbPassword}
+                                                onChange={(e) => setDbPassword(e.target.value)}
+                                                placeholder="••••••••"
+                                                required
+                                                className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-11 py-3 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 outline-none transition-all"
+                                            />
+                                            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors p-1">
+                                                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-blue-600">
+                                            Cluster URL / Connection URI
+                                        </label>
+                                        <div className="relative group">
+                                            <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-600 transition-colors" />
+                                            <input
+                                                type="text"
+                                                value={dbInput}
+                                                onChange={(e) => setDbInput(e.target.value)}
+                                                placeholder="cluster0.xxxxx.mongodb.net or mongodb+srv://..."
+                                                required
+                                                className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 outline-none transition-all"
+                                            />
+                                        </div>
+                                        <p className="text-[10px] text-gray-400 mt-1">
+                                            Paste your cluster domain OR full connection string from Atlas. 
+                                        </p>
+                                    </div>
                                 </div>
-                            </div>
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-blue-600">
-                                    Cluster URL / Connection URI
-                                </label>
-                                <div className="relative group">
-                                    <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-600 transition-colors" />
-                                    <input
-                                        type="text"
-                                        value={dbInput}
-                                        onChange={(e) => setDbInput(e.target.value)}
-                                        placeholder="cluster0.xxxxx.mongodb.net or mongodb+srv://..."
-                                        required
-                                        className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 outline-none transition-all"
-                                    />
-                                </div>
-                                <p className="text-[10px] text-gray-400 mt-1">
-                                    Paste your cluster domain OR full connection string from Atlas. 
-                                </p>
-                            </div>
+                            )}
 
                             <button
                                 type="submit"

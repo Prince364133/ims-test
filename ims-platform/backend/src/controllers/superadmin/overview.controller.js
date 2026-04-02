@@ -55,7 +55,13 @@ exports.getOverview = async (req, res) => {
 
         // Total users across platform (from main User collection)
         let totalUsers = 0;
-        try { totalUsers = await User.countDocuments(); } catch { }
+        try { 
+            const mongoose = require('mongoose');
+            const UserModel = mongoose.models.User || mongoose.model('User', User);
+            totalUsers = await UserModel.countDocuments(); 
+        } catch (err) {
+            console.error('[Overview] Error counting users:', err.message);
+        }
 
         res.json({
             stats: {

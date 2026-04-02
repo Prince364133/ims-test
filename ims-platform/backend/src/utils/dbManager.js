@@ -155,7 +155,6 @@ exports.getTenantSchemas = () => {
         'MeetingLog': '../models/MeetingLog',
         'CompanyConfig': '../models/CompanyConfig',
         'Onboarding': '../models/Onboarding',
-        'DocumentPage': '../models/DocumentPage',
         'TenantTransaction': '../models/TenantTransaction',
         'UserPreference': '../models/UserPreference',
         'Holiday': '../models/Holiday',

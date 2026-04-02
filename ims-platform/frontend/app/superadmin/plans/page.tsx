@@ -26,28 +26,28 @@ function PlanModal({ plan, onClose, onSave }: any) {
             <form onSubmit={save} className="bg-white border border-slate-200 rounded-3xl p-8 w-full max-w-lg shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto relative animate-in fade-in zoom-in duration-200">
                 <div className="flex items-center justify-between mb-2">
                     <h2 className="text-xl font-bold text-slate-900">{plan?._id ? 'Edit Plan' : 'Create Plan'}</h2>
-                    <button type="button" onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full transition-colors"><Plus className="w-5 h-5 text-slate-400 rotate-45" /></button>
+                    <button type="button" onClick={onClose} aria-label="Close modal" className="p-2 hover:bg-slate-100 rounded-full transition-colors"><Plus className="w-5 h-5 text-slate-400 rotate-45" /></button>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                     {[{ label: 'Plan Name', key: 'planName', type: 'text' }, { label: 'Price', key: 'price', type: 'number' }, { label: 'Max Users', key: 'maxUsers', type: 'number' }, { label: 'Max Projects', key: 'maxProjects', type: 'number' }, { label: 'Trial Days', key: 'trialDays', type: 'number' }].map(f => (
                         <div key={f.key}>
-                            <label className="block text-xs text-slate-500 mb-1.5 font-bold uppercase tracking-wider">{f.label}</label>
-                            <input type={f.type} value={form[f.key]} onChange={e => setForm((p: any) => ({ ...p, [f.key]: f.type === 'number' ? +e.target.value : e.target.value }))} required
+                            <label htmlFor={f.key} className="block text-xs text-slate-500 mb-1.5 font-bold uppercase tracking-wider">{f.label}</label>
+                            <input id={f.key} type={f.type} value={form[f.key]} onChange={e => setForm((p: any) => ({ ...p, [f.key]: f.type === 'number' ? +e.target.value : e.target.value }))} required
                                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-sm" />
                         </div>
                     ))}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                     <div>
-                        <label className="block text-xs text-slate-500 mb-1.5 font-bold uppercase tracking-wider">Currency</label>
-                        <select value={form.currency} onChange={e => setForm((p: any) => ({ ...p, currency: e.target.value }))}
+                        <label htmlFor="plan-currency" className="block text-xs text-slate-500 mb-1.5 font-bold uppercase tracking-wider">Currency</label>
+                        <select id="plan-currency" value={form.currency} onChange={e => setForm((p: any) => ({ ...p, currency: e.target.value }))}
                             className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-sm">
                             {['INR', 'USD', 'EUR', 'GBP'].map(c => <option key={c}>{c}</option>)}
                         </select>
                     </div>
                     <div>
-                        <label className="block text-xs text-slate-500 mb-1.5 font-bold uppercase tracking-wider">Billing Cycle</label>
-                        <select value={form.billingCycle} onChange={e => setForm((p: any) => ({ ...p, billingCycle: e.target.value }))}
+                        <label htmlFor="plan-billingCycle" className="block text-xs text-slate-500 mb-1.5 font-bold uppercase tracking-wider">Billing Cycle</label>
+                        <select id="plan-billingCycle" value={form.billingCycle} onChange={e => setForm((p: any) => ({ ...p, billingCycle: e.target.value }))}
                             className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-sm">
                             {['monthly', 'yearly', 'lifetime'].map(c => <option key={c}>{c}</option>)}
                         </select>
@@ -171,7 +171,7 @@ export default function PlansPage() {
                                 <button onClick={() => toggleActive(p._id)} className={`flex-1 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all active:scale-95 ${p.isActive ? 'bg-amber-50 text-amber-600 hover:bg-amber-100' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'}`}>
                                     <Power className="w-3.5 h-3.5" /> {p.isActive ? 'Suspend' : 'Resume'}
                                 </button>
-                                <button onClick={() => del(p._id)} className="p-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl transition-all active:scale-95 border border-rose-100">
+                                <button onClick={() => del(p._id)} aria-label="Delete plan" className="p-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl transition-all active:scale-95 border border-rose-100">
                                     <Trash2 className="w-4 h-4" />
                                 </button>
                             </div>

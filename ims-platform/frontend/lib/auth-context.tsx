@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import api from './api';
+import { updateSocketAuth, disconnectSocket } from './socket';
 
 interface User {
     id: string;
@@ -63,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 document.cookie = `platform_auth_token=${storedToken}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
             }
             api.defaults.headers.common['Authorization'] = `Bearer ${storedToken}`;
+            updateSocketAuth(storedToken);
             fetchMe().finally(() => setIsLoading(false));
         } else {
             setIsLoading(false);
@@ -102,6 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(data.user);
             setCompany(data.company);
             api.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
+            updateSocketAuth(data.token);
             return { company: data.company, token: data.token, refreshToken: data.refreshToken };
         } catch (err: any) {
             // Re-throw with the full response data so caller can inspect
@@ -131,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
         setCompany(null);
         delete api.defaults.headers.common['Authorization'];
+        disconnectSocket();
     };
 
     return (

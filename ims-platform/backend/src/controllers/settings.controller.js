@@ -54,7 +54,18 @@ exports.updateSettings = async (req, res) => {
         const forbiddenFields = ['_id', 'createdAt', 'updatedAt', '__v'];
         forbiddenFields.forEach(f => delete updateData[f]);
 
-        let settings = await Settings.findOneAndUpdate({}, updateData, { new: true, upsert: true });
+        let settings = await Settings.findOne();
+        if (!settings) settings = new Settings();
+
+        // Update fields manually to trigger virtual setters for encryption
+        const encryptionFields = ['dbPass', 'manualUri'];
+        Object.keys(updateData).forEach(key => {
+            if (!forbiddenFields.includes(key)) {
+                settings[key] = updateData[key];
+            }
+        });
+
+        await settings.save();
 
         // DATABASE PROPAGATION LOGIC
         // If DB fields are provided, sync them with the platform-level Company record
@@ -67,15 +78,15 @@ exports.updateSettings = async (req, res) => {
             
             if (company) {
                 let newUri = '';
-                if (updateData.useManualUri) {
-                    newUri = updateData.manualUri;
+                if (settings.useManualUri) {
+                    newUri = settings.manualUri;
                 } else {
-                    const host = updateData.dbHost || settings.dbHost;
-                    const name = updateData.dbName || settings.dbName;
-                    const user = updateData.dbUser || settings.dbUser;
-                    const pass = updateData.dbPass || settings.dbPass;
-                    const srv = updateData.dbSrv !== undefined ? updateData.dbSrv : settings.dbSrv;
-                    const port = updateData.dbPort || settings.dbPort;
+                    const host = settings.dbHost;
+                    const name = settings.dbName;
+                    const user = settings.dbUser;
+                    const pass = settings.dbPass;
+                    const srv = settings.dbSrv;
+                    const port = settings.dbPort;
 
                     const proto = srv ? 'mongodb+srv' : 'mongodb';
                     const auth = (user && pass) ? `${encodeURIComponent(user)}:${encodeURIComponent(pass)}@` : '';
@@ -84,7 +95,7 @@ exports.updateSettings = async (req, res) => {
                 }
 
                 if (newUri) {
-                    company.mongoUri = newUri;
+                    company.mongoUri = newUri; // Triggers GCM encryption setter
                     company.databaseConfigured = true;
                     await company.save();
 
@@ -183,28 +194,36 @@ exports.testEmailConnection = async (req, res) => {
 
         const Settings = req.tenantDb.model('Settings');
         const settings = await Settings.findOne();
-        if (!settings || !settings.smtpHost || !settings.smtpUser || !settings.smtpPass) {
+        
+        const smtpHost = req.body.smtpHost || settings?.smtpHost;
+        const smtpPort = req.body.smtpPort || settings?.smtpPort;
+        const smtpUser = req.body.smtpUser || settings?.smtpUser;
+        const smtpPass = req.body.smtpPass || settings?.smtpPass;
+        const smtpSecure = req.body.smtpSecure !== undefined ? req.body.smtpSecure : settings?.smtpSecure;
+        const emailFrom = req.body.smtpFrom || settings?.emailFrom || req.body.emailFrom || smtpUser;
+
+        if (!smtpHost || !smtpUser || !smtpPass) {
             return res.status(400).json({ error: 'SMTP settings are not fully configured' });
         }
 
         const nodemailer = require('nodemailer');
 
         const transporter = nodemailer.createTransport({
-            host: settings.smtpHost,
-            port: settings.smtpPort,
-            secure: settings.smtpSecure,
+            host: smtpHost,
+            port: smtpPort,
+            secure: smtpSecure,
             auth: {
-                user: settings.smtpUser,
-                pass: settings.smtpPass,
+                user: smtpUser,
+                pass: smtpPass,
             },
         });
 
         await transporter.verify();
 
         await transporter.sendMail({
-            from: settings.emailFrom,
-            to: settings.smtpUser,
-            subject: `${settings.companyName || 'Your Company'} — SMTP Connection Test`,
+            from: emailFrom,
+            to: smtpUser,
+            subject: `${settings?.companyName || 'Your Company'} — SMTP Connection Test`,
             text: `Connection test successful! Date: ${new Date().toLocaleString()}`,
             html: `<h3>Connection successful!</h3><p>Your SMTP settings are correctly configured for <b>${settings.companyName || 'Your Company'}</b>.</p><p>Tested on: ${new Date().toLocaleString()}</p>`,
         });
@@ -312,7 +331,7 @@ exports.testDatabaseConnection = async (req, res) => {
                 return res.status(400).json({ error: 'Database host is required' });
             }
             const proto = dbSrv ? 'mongodb+srv' : 'mongodb';
-            const auth = (dbUser && dbPass) ? `${encodeURIComponent(dbUser)}:${encodeURIComponent(pass)}@` : '';
+            const auth = (dbUser && dbPass) ? `${encodeURIComponent(dbUser)}:${encodeURIComponent(dbPass)}@` : '';
             const port = (!dbSrv && dbPort) ? `:${dbPort}` : '';
             uri = `${proto}://${auth}${dbHost}${port}/${dbName || ''}?retryWrites=true&w=majority`;
         }

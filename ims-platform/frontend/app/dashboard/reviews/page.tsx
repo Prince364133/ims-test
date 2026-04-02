@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import api from '../../../lib/api';
 import { useAuth } from '../../../lib/auth-context';
 import {
-    Star, Plus, Loader2, X, ClipboardList, CheckCircle, Clock, Search
+    Star, Plus, Loader2, X, ClipboardList, CheckCircle, Clock, Search, TrendingUp, Sparkles, Trophy
 } from 'lucide-react';
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
@@ -19,16 +19,71 @@ const STATUS_BADGE: Record<string, string> = {
     complete: 'badge-green',
 };
 
+function PerformanceDashboard({ data }: { data: any }) {
+    if (!data) return null;
+    return (
+        <div className="space-y-5 p-6 bg-gray-900 rounded-[2rem] border border-white/10 mb-6 shadow-2xl relative overflow-hidden group">
+            <div className="absolute top-0 right-0 p-4 opacity-10">
+                <TrendingUp className="w-16 h-16 text-indigo-400 -rotate-12" />
+            </div>
+            
+            <div className="flex items-center justify-between relative z-10">
+                <div>
+                    <h3 className="text-[10px] font-black text-indigo-400 uppercase tracking-[0.2em] mb-1">Live Intelligence Snapshot</h3>
+                    <p className="text-sm font-bold text-white uppercase tracking-widest">Performance Score: {data.overallScore}%</p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
+                    <Sparkles className="w-5 h-5 text-indigo-400" />
+                </div>
+            </div>
+            
+            <div className="grid grid-cols-3 gap-4 relative z-10">
+                <div className="bg-white/5 backdrop-blur-md p-4 rounded-2xl border border-white/5 text-center group-hover:border-indigo-500/30 transition-colors">
+                    <p className="text-xl font-black text-white tracking-tighter">{data.taskMetrics?.completionRate}%</p>
+                    <p className="text-[9px] text-gray-500 uppercase font-black tracking-widest mt-1">Velocity</p>
+                </div>
+                <div className="bg-white/5 backdrop-blur-md p-4 rounded-2xl border border-white/5 text-center group-hover:border-purple-500/30 transition-colors">
+                    <p className="text-xl font-black text-white tracking-tighter">{data.goalMetrics?.averageProgress}%</p>
+                    <p className="text-[9px] text-gray-500 uppercase font-black tracking-widest mt-1">Ambitions</p>
+                </div>
+                <div className="bg-white/5 backdrop-blur-md p-4 rounded-2xl border border-white/5 text-center group-hover:border-emerald-500/30 transition-colors">
+                    <p className="text-xl font-black text-white tracking-tighter">{data.attendanceMetrics?.consistency}%</p>
+                    <p className="text-[9px] text-gray-500 uppercase font-black tracking-widest mt-1">Consistency</p>
+                </div>
+            </div>
+
+            <div className="p-4 bg-indigo-500/10 border border-indigo-500/20 text-indigo-200 rounded-2xl text-[11px] font-bold leading-relaxed italic relative z-10">
+                <div className="absolute top-0 left-0 w-1 h-full bg-indigo-500/50" />
+                <span className="opacity-60 pr-2">Insight:</span> {data.recommendation}
+            </div>
+        </div>
+    );
+}
+
 function CreateReviewModal({ onClose, onSuccess, employees }: { onClose: () => void; onSuccess: () => void; employees: any[] }) {
     const [form, setForm] = useState({ employeeId: '', managerId: '', period: '', dueDate: '' });
+    const [insights, setInsights] = useState<any>(null);
     const [loading, setLoading] = useState(false);
+    const [loadingInsights, setLoadingInsights] = useState(false);
+
+    useEffect(() => {
+        if (form.employeeId && form.period.length >= 7) {
+            setLoadingInsights(true);
+            api.get('/api/reviews/performance-insights', { params: { employeeId: form.employeeId, period: form.period } })
+                .then(({ data }) => setInsights(data.insights))
+                .catch(() => setInsights(null))
+                .finally(() => setLoadingInsights(false));
+        } else {
+            setInsights(null);
+        }
+    }, [form.employeeId, form.period]);
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
         setLoading(true);
         try {
             await api.post('/api/reviews', form);
-            toast.success('Review cycle created');
+            toast.success('Review cycle created with performance snapshot');
             onSuccess();
             onClose();
         } catch (err: any) {
@@ -38,44 +93,64 @@ function CreateReviewModal({ onClose, onSuccess, employees }: { onClose: () => v
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
-                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-                    <h2 className="text-lg font-semibold text-gray-900">New Performance Review</h2>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
-                        <X className="w-4 h-4" />
+            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-white/20">
+                <div className="flex items-center justify-between px-8 py-6 border-b border-gray-100 bg-gradient-to-r from-indigo-50/30 to-white">
+                    <div>
+                        <h2 className="text-xl font-black text-gray-900">Initiate Evaluation</h2>
+                        <p className="text-xs text-gray-400 font-medium">Start a data-driven performance cycle</p>
+                    </div>
+                    <button title="Close Review Modal" onClick={onClose} className="w-10 h-10 rounded-xl hover:bg-gray-100 flex items-center justify-center transition-colors">
+                        <X className="w-5 h-5 text-gray-400" />
                     </button>
                 </div>
-                <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
-                    <div>
-                        <label className="label">Employee *</label>
-                        <select required value={form.employeeId} onChange={e => setForm(p => ({ ...p, employeeId: e.target.value }))} className="select border-gray-200">
-                            <option value="">Select Employee</option>
-                            {employees.map(e => <option key={e._id} value={e._id}>{e.name} ({e.department})</option>)}
-                        </select>
-                    </div>
-                    <div>
-                        <label className="label">Evaluating Manager *</label>
-                        <select required value={form.managerId} onChange={e => setForm(p => ({ ...p, managerId: e.target.value }))} className="select border-gray-200">
-                            <option value="">Select Manager</option>
-                            {employees.filter(e => ['manager', 'admin', 'hr'].includes(e.role)).map(e => (
-                                <option key={e._id} value={e._id}>{e.name} ({e.role})</option>
-                            ))}
-                        </select>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
+                <form onSubmit={handleSubmit} className="px-8 py-6 space-y-5">
+                    {/* Insights Section */}
+                    {loadingInsights ? (
+                        <div className="h-[140px] flex flex-col items-center justify-center bg-indigo-50/30 rounded-2xl border border-dashed border-indigo-200">
+                            <Loader2 className="w-6 h-6 animate-spin text-indigo-500 mb-2" />
+                            <p className="text-[10px] uppercase font-bold text-indigo-400 tracking-tighter">Analyzing Performance Data...</p>
+                        </div>
+                    ) : insights ? (
+                        <PerformanceDashboard data={insights} />
+                    ) : (
+                        <div className="h-[140px] flex flex-col items-center justify-center bg-gray-50 rounded-2xl border border-dashed border-gray-200">
+                            <ClipboardList className="w-6 h-6 text-gray-300 mb-2" />
+                            <p className="text-[10px] uppercase font-bold text-gray-400 tracking-tighter">Select Employee & Period for Insights</p>
+                        </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="label">Period *</label>
-                            <input required value={form.period} onChange={e => setForm(p => ({ ...p, period: e.target.value }))} className="input" placeholder="e.g. Q3 2025" />
+                            <label className="label text-[10px] uppercase font-black tracking-widest text-gray-400 mb-2">Employee *</label>
+                            <select title="Select Target Employee" required value={form.employeeId} onChange={e => setForm(p => ({ ...p, employeeId: e.target.value }))} className="select bg-gray-50 border-gray-100 rounded-xl">
+                                <option value="">Select Target</option>
+                                {employees.map(e => <option key={e._id} value={e._id}>{e.name} ({e.department})</option>)}
+                            </select>
                         </div>
                         <div>
-                            <label className="label">Due Date *</label>
-                            <input type="date" required value={form.dueDate} onChange={e => setForm(p => ({ ...p, dueDate: e.target.value }))} className="input" />
+                            <label className="label text-[10px] uppercase font-black tracking-widest text-gray-400 mb-2">Evaluator *</label>
+                            <select title="Select Manager/Evaluator" required value={form.managerId} onChange={e => setForm(p => ({ ...p, managerId: e.target.value }))} className="select bg-gray-50 border-gray-100 rounded-xl">
+                                <option value="">Select Manager</option>
+                                {employees.filter(e => ['manager', 'admin', 'hr'].includes(e.role)).map(e => (
+                                    <option key={e._id} value={e._id}>{e.name} ({e.role})</option>
+                                ))}
+                            </select>
                         </div>
                     </div>
-                    <div className="flex justify-end gap-3 pt-2">
-                        <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
-                        <button type="submit" disabled={loading} className="btn-primary">
-                            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Create Cycle'}
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <label className="label text-[10px] uppercase font-black tracking-widest text-gray-400 mb-2">Review Period *</label>
+                            <input title="Enter Review Period" required value={form.period} onChange={e => setForm(p => ({ ...p, period: e.target.value }))} className="input bg-gray-50 border-gray-100 rounded-xl" placeholder="e.g. Q1 2025" />
+                        </div>
+                        <div>
+                            <label className="label text-[10px] uppercase font-black tracking-widest text-gray-400 mb-2">Submission Due *</label>
+                            <input title="Select Due Date" type="date" required value={form.dueDate} onChange={e => setForm(p => ({ ...p, dueDate: e.target.value }))} className="input bg-gray-50 border-gray-100 rounded-xl" />
+                        </div>
+                    </div>
+                    <div className="flex justify-end gap-3 pt-4 border-t border-gray-50">
+                        <button type="button" onClick={onClose} className="px-6 py-2.5 text-sm font-bold text-gray-500 hover:text-gray-700 transition-colors">Cancel</button>
+                        <button type="submit" disabled={loading} className="px-8 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-black shadow-lg shadow-indigo-200 transition-all active:scale-95 disabled:opacity-50">
+                            {loading ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : 'Launch Review Cycle'}
                         </button>
                     </div>
                 </form>
@@ -140,6 +215,7 @@ function EvalForm({ review, role, onSuccess }: { review: any; role: string; onSu
             <div className="flex gap-1">
                 {[1, 2, 3, 4, 5].map(star => (
                     <button key={star} type="button" disabled={readOnly} onClick={() => onChange?.(star)}
+                        title={`Rate ${star} stars`}
                         className={clsx("p-1 focus:outline-none transition-colors", readOnly && "cursor-default")}>
                         <Star className={clsx("w-5 h-5", star <= value ? "fill-yellow-400 text-yellow-400" : "text-gray-200")} />
                     </button>
@@ -150,6 +226,53 @@ function EvalForm({ review, role, onSuccess }: { review: any; role: string; onSu
 
     return (
         <div className="space-y-8 mt-6">
+            {/* Performance Insights Dashboard (Persisted Snapshot) */}
+            {review.performanceSnapshot && (
+                <div className="card p-0 overflow-hidden border-2 border-indigo-500/20 shadow-2xl shadow-indigo-500/5">
+                    <div className="bg-indigo-900 px-6 py-4 flex items-center justify-between">
+                        <div>
+                            <h3 className="text-[10px] font-black text-indigo-200 uppercase tracking-widest">Snapshot Metrics</h3>
+                            <p className="text-sm font-bold text-white">Performance Data for {review.period}</p>
+                        </div>
+                        <div className="flex gap-2">
+                            <span className="p-2 bg-white/10 rounded-lg text-white font-black text-xs">
+                                Overall Score: {review.performanceSnapshot.overallScore || 0}%
+                            </span>
+                        </div>
+                    </div>
+                    <div className="p-6 grid grid-cols-1 md:grid-cols-4 gap-4 bg-white/50 backdrop-blur-sm">
+                        <div className="space-y-1">
+                            <p className="text-[8px] font-black text-gray-400 uppercase">Task Efficiency</p>
+                            <p className="text-xl font-black text-gray-900">{review.performanceSnapshot.taskMetrics?.completionRate || 0}%</p>
+                            <div className="w-full h-1 bg-gray-100 rounded-full">
+                                <div className="h-full bg-indigo-500 rounded-full task-efficiency-bar" />
+                                <style jsx>{` .task-efficiency-bar { width: ${review.performanceSnapshot.taskMetrics?.completionRate || 0}% } `}</style>
+                            </div>
+                        </div>
+                        <div className="space-y-1">
+                            <p className="text-[8px] font-black text-gray-400 uppercase">Goal Progress</p>
+                            <p className="text-xl font-black text-gray-900">{review.performanceSnapshot.goalMetrics?.averageProgress || 0}%</p>
+                            <div className="w-full h-1 bg-gray-100 rounded-full">
+                                <div className="h-full bg-purple-500 rounded-full goal-progress-bar" />
+                                <style jsx>{` .goal-progress-bar { width: ${review.performanceSnapshot.goalMetrics?.averageProgress || 0}% } `}</style>
+                            </div>
+                        </div>
+                        <div className="space-y-1">
+                            <p className="text-[8px] font-black text-gray-400 uppercase">Attendance consistency</p>
+                            <p className="text-xl font-black text-gray-900">{review.performanceSnapshot.attendanceMetrics?.consistency || 0}%</p>
+                            <div className="w-full h-1 bg-gray-100 rounded-full">
+                                <div className="h-full bg-emerald-500 rounded-full consistency-bar" />
+                                <style jsx>{` .consistency-bar { width: ${review.performanceSnapshot.attendanceMetrics?.consistency || 0}% } `}</style>
+                            </div>
+                        </div>
+                        <div className="flex items-center">
+                            <div className="p-3 bg-indigo-50 rounded-xl text-[10px] text-indigo-700 font-medium leading-tight">
+                                Recommendation: {review.performanceSnapshot.recommendation}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
             {/* Self Eval Section */}
             {(showSelfForm || showSelfReadonly) && (
                 <div className="card p-6 border-t-4 border-t-blue-500">

@@ -24,6 +24,7 @@ import SubscriptionExpiredWall from '../../components/SubscriptionExpiredWall';
 import { useSubscription } from '../../lib/useSubscription';
 import clsx from 'clsx';
 import NotificationsPanel from '../../components/NotificationsPanel';
+import HelpIcon from '@/components/HelpIcon';
 import api from '../../lib/api';
 import { toast } from 'react-hot-toast';
 import { MODULE_MAP, APP_DEPENDENCIES } from '../../lib/module-map';
@@ -101,7 +102,6 @@ const navigation = [
             { id: 'invoices', name: 'Invoices', href: '/dashboard/invoices', icon: Receipt, roles: ['admin', 'finance'] },
             { id: 'expenses', name: 'Expenses', href: '/dashboard/expenses', icon: Wallet, roles: ['admin', 'finance'] },
             { id: 'salary', name: 'Salary Ledger', href: '/dashboard/salary', icon: Banknote, roles: ['admin', 'finance'] },
-            { id: 'vendors', name: 'Vendors', href: '/dashboard/finance/vendors', icon: Building2, roles: ['admin', 'finance'] },
         ]
     },
 
@@ -195,6 +195,7 @@ function Sidebar({ isCollapsed, setIsCollapsed, isHovered, setIsHovered }: Sideb
     }, [user, pathname, router]);
 
     const fetchPreferences = async () => {
+        if (!user) return;
         try {
             const res = await api.get('/api/user-preferences');
             setFavorites(res.data.favorites || []);
@@ -225,7 +226,7 @@ function Sidebar({ isCollapsed, setIsCollapsed, isHovered, setIsHovered }: Sideb
             window.removeEventListener('favoritesUpdated', handleUpdate);
             window.removeEventListener('recentItemsUpdated', handleUpdate);
         };
-    }, []);
+    }, [user]);
 
     const userRoles = user?.roles || [user?.role];
 
@@ -514,18 +515,39 @@ function Sidebar({ isCollapsed, setIsCollapsed, isHovered, setIsHovered }: Sideb
 }
 
 function DashboardInner({ children }: { children: React.ReactNode }) {
-    const { user, company, isLoading } = useAuth();
+    const { user, company, isLoading: authLoading } = useAuth();
+    const { isLoading: settingsLoading } = useSettings();
     const { isExpired, status, mandateStatus, paymentsEnabled, loading: subLoading } = useSubscription();
     const router = useRouter();
     const pathname = usePathname();
-    const [isCollapsed, setIsCollapsed] = useState(false);
+    const [isCollapsed, setIsCollapsed] = useState(true);
     const [isHovered, setIsHovered] = useState(false);
 
-    // Initialize state from localStorage
+    // Contextual Help Slug Determination
+    const getHelpSlug = () => {
+        if (pathname === '/dashboard') return 'dashboard';
+        if (pathname.includes('/projects')) return 'projects';
+        if (pathname.includes('/tasks')) return 'tasks';
+        if (pathname.includes('/sales/leads')) return 'crm-leads';
+        if (pathname.includes('/sales/contacts')) return 'crm-contacts';
+        if (pathname.includes('/sales/accounts')) return 'crm-accounts';
+        if (pathname.includes('/sales/opportunities')) return 'crm-opportunities';
+        if (pathname.includes('/attendance')) return 'attendance';
+        if (pathname.includes('/leaves')) return 'leaves';
+        if (pathname.includes('/invoices')) return 'finance-invoices';
+        if (pathname.includes('/expenses')) return 'finance-expenses';
+        if (pathname.includes('/ai')) return 'ai-tools';
+        return 'dashboard';
+    };
+
+    // Initialize state from localStorage (or default to collapsed)
     useEffect(() => {
         const saved = localStorage.getItem('sidebar-collapsed');
         if (saved !== null) {
+            // Respect saved preference but if never set, stay collapsed as requested
             setIsCollapsed(saved === 'true');
+        } else {
+            setIsCollapsed(true);
         }
     }, []);
 
@@ -539,12 +561,12 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
     const showWall = isExpired && !(isAdmin && isBillingPath);
 
     useEffect(() => {
-        if (!isLoading && !user) {
+        if (!authLoading && !user) {
             router.push('/login');
             return;
         }
 
-        if (!isLoading && user && company) {
+        if (!authLoading && user && company) {
             // Gate 1: Database config required
             if (!(company as any).databaseConfigured && pathname !== '/setup/configure') {
                 router.push('/setup/configure');
@@ -558,14 +580,14 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
                 }
             }
         }
-    }, [user, isLoading, company, pathname, router, status, mandateStatus, isAdmin, paymentsEnabled, subLoading, isBillingPath]);
+    }, [user, authLoading, company, pathname, router, status, mandateStatus, isAdmin, paymentsEnabled, subLoading, isBillingPath]);
 
-    if (isLoading) {
+    if (authLoading || settingsLoading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50">
                 <div className="text-center">
                     <Loader2 className="w-8 h-8 animate-spin text-indigo-600 mx-auto mb-3" />
-                    <p className="text-gray-500 text-sm">Loading...</p>
+                    <p className="text-gray-500 text-sm">Initializing {authLoading ? 'Profile' : 'Workspace'}...</p>
                 </div>
             </div>
         );
@@ -595,6 +617,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
                 <header className="h-16 bg-white border-b border-gray-100 flex items-center justify-between px-6 sticky top-0 z-20">
                     <GlobalSearch />
                     <div className="flex items-center gap-3">
+                        <HelpIcon slug={getHelpSlug()} className="w-9 h-9" />
                         <NotificationsPanel />
                         <Link href="/dashboard/profile/me" className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-gray-100 transition-colors cursor-pointer group">
                             <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm">

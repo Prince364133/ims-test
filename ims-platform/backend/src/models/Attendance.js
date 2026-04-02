@@ -21,6 +21,9 @@ const attendanceSchema = new mongoose.Schema(
         },
         notes: { type: String, default: '' },
         markedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+
+        // ── Tenant Isolation ──────────────────────────────────────────────────────
+        companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     },
     { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );

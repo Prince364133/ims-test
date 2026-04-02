@@ -29,6 +29,9 @@ const clientSchema = new mongoose.Schema(
 
         // ── Soft delete ────────────────────────────────────────────────────────────
         deletedAt: { type: Date, default: null },
+
+        // ── Tenant Isolation ──────────────────────────────────────────────────────
+        companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     },
     { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );

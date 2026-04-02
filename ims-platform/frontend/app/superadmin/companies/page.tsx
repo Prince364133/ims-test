@@ -152,8 +152,8 @@ export default function CompaniesPage() {
             {/* Search */}
             <div className="relative group">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-sky-500 transition-colors" />
-                <input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
-                    placeholder="Search by company name or email..."
+                <input id="search-companies" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }}
+                    placeholder="Search by company name or email..." aria-label="Search Companies"
                     className="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all text-sm shadow-sm" />
             </div>
 
@@ -164,10 +164,12 @@ export default function CompaniesPage() {
                         <tr className="bg-slate-50/50 border-b border-slate-200">
                             <th className="px-5 py-3.5 w-10">
                                 <input 
+                                    id="select-all-companies"
                                     type="checkbox" 
                                     className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 transition-all cursor-pointer"
                                     checked={companies.length > 0 && selectedIds.length === companies.length}
                                     onChange={toggleAll}
+                                    aria-label="Select all companies"
                                 />
                             </th>
                             <th className="text-left px-5 py-3.5 text-slate-500 font-bold text-xs uppercase tracking-wider">Company</th>
@@ -193,6 +195,7 @@ export default function CompaniesPage() {
                                         className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 transition-all cursor-pointer"
                                         checked={selectedIds.includes(c._id)}
                                         onChange={() => toggleSelection(c._id)}
+                                        aria-label={`Select company ${c.companyName}`}
                                     />
                                 </td>
                                 <td className="px-5 py-4">

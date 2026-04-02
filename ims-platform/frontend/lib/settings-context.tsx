@@ -168,17 +168,31 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         document.documentElement.style.setProperty('--theme-color', hex);
     }
 
+    const { user, token } = (function useAuthSafe() {
+        try {
+            return require('./auth-context').useAuth();
+        } catch {
+            return { user: null, token: null };
+        }
+    })();
+
     const refreshSettings = async () => {
         try {
-            const isPublicPath = typeof window !== 'undefined' && ['/login', '/signup'].includes(window.location.pathname);
-            const token = typeof window !== 'undefined' ? localStorage.getItem('platform_auth_token') : null;
+            const isPublicPath = typeof window !== 'undefined' && ['/login', '/signup', '/workspace-setup'].includes(window.location.pathname);
+            const activeToken = token || (typeof window !== 'undefined' ? localStorage.getItem('platform_auth_token') : null);
+
+            if (!activeToken && !isPublicPath) {
+                // If no token and not public, we can't fetch private settings yet
+                setIsLoading(false);
+                return;
+            }
 
             const urlParams = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
             const workspace = urlParams.get('workspace') || '';
 
             const [settingsRes, companyRes, platformRes] = await Promise.all([
-                (token && !isPublicPath) ? api.get('/api/settings').catch(() => ({ data: { settings: null } })) : Promise.resolve({ data: { settings: null } }),
-                (token && !isPublicPath) ? api.get('/api/company-config').catch(() => ({ data: { config: null } })) : Promise.resolve({ data: { config: null } }),
+                (activeToken && !isPublicPath) ? api.get('/api/settings').catch(() => ({ data: { settings: null } })) : Promise.resolve({ data: { settings: null } }),
+                (activeToken && !isPublicPath) ? api.get('/api/company-config').catch(() => ({ data: { config: null } })) : Promise.resolve({ data: { config: null } }),
                 api.get(`/api/public/branding${workspace ? `?workspace=${workspace}` : ''}`).catch(() => ({ data: null }))
             ]);
 
@@ -196,19 +210,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
                 const themeColor = newCompany?.brandColor || platformBranding?.themeColor || newSettings.themeColor;
                 if (themeColor) applyThemeColor(themeColor);
 
-                // Dynamic Metadata
-                if (platformBranding?.name) {
-                    document.title = platformBranding.name;
-                }
-                if (platformBranding?.favicon) {
-                    let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement;
-                    if (!link) {
-                        link = document.createElement('link');
-                        link.rel = 'icon';
-                        document.getElementsByTagName('head')[0].appendChild(link);
-                    }
-                    link.href = platformBranding.favicon;
-                }
                 // Update Page Title and Favicon
                 const title = newCompany?.companyName || platformBranding?.name || newSettings.companyName || 'Platform';
                 document.title = `${title} — Management System`;
@@ -233,7 +234,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         refreshSettings();
-    }, []);
+    }, [user, token]);
 
     return (
         <SettingsContext.Provider value={{ settings, company, platform, refreshSettings, isLoading }}>

@@ -13,7 +13,10 @@ const salesActivitySchema = new mongoose.Schema({
     relatedContact: { type: mongoose.Schema.Types.ObjectId, ref: 'Contact' },
     timestamp: { type: Date, default: Date.now },
     notes: { type: String, default: '' },
-    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+
+    // ── Tenant Isolation ──────────────────────────────────────────────────────
+    companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
 }, { timestamps: true });
 
 salesActivitySchema.index({ relatedLead: 1 });

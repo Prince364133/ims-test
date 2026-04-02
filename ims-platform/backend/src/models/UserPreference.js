@@ -31,11 +31,10 @@ const userPreferenceSchema = new mongoose.Schema({
 }, { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } });
 
 // Limit recent items to top 20
-userPreferenceSchema.pre('save', function (next) {
-    if (this.recentItems.length > 20) {
+userPreferenceSchema.pre('save', async function () {
+    if (this.recentItems && this.recentItems.length > 20) {
         this.recentItems = this.recentItems.slice(0, 20);
     }
-    next();
 });
 
 module.exports = userPreferenceSchema;

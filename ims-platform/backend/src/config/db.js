@@ -1,6 +1,7 @@
 'use strict';
 
 const mongoose = require('mongoose');
+const { resolveSrvUri } = require('../utils/dns-resolver');
 
 let MONGO_URI = process.env.MONGO_URI;
 
@@ -17,7 +18,8 @@ async function connectDB() {
     }
 
     try {
-        const conn = await mongoose.connect(MONGO_URI, options);
+        const resolvedUri = await resolveSrvUri(MONGO_URI);
+        const conn = await mongoose.connect(resolvedUri, options);
         console.log(`✅ MongoDB Atlas connected: ${conn.connection.host}`);
 
         mongoose.connection.on('error', (err) => {
@@ -47,7 +49,8 @@ async function testAndConnectDB(uri) {
             await mongoose.disconnect();
         }
 
-        const conn = await mongoose.connect(uri, options);
+        const resolvedUri = await resolveSrvUri(uri);
+        const conn = await mongoose.connect(resolvedUri, options);
         console.log(`✅ MongoDB Dynamic Connection Successful: ${conn.connection.host}`);
         MONGO_URI = uri; // Update local reference
         return true;

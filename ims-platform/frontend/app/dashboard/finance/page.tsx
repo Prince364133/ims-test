@@ -229,7 +229,7 @@ export default function FinancialDashboard() {
                                             ) : (
                                                 <div className="flex flex-col">
                                                     <span className="text-sm font-medium text-gray-900">{tx.userId?.name || 'System User'}</span>
-                                                    <span className="text-xs text-gray-400 capitalize">Employee / Vendor</span>
+                                                    <span className="text-xs text-gray-400 capitalize">Employee</span>
                                                 </div>
                                             )}
                                         </td>

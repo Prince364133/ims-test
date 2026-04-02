@@ -42,7 +42,6 @@ const settingsSchema = new mongoose.Schema({
     storageMode: { type: String, enum: ['cloudinary', 'google_drive', 'local'], default: 'cloudinary' },
     googleDriveServiceAccount: { type: String, default: '' }, // Stringified JSON
     googleDriveFolderId: { type: String, default: '' },
-    googleSheetsId: { type: String, default: '' }, // Unique field
     cloudinaryCloudName: { type: String, default: '' },
     cloudinaryApiKey: { type: String, default: '' },
     cloudinaryApiSecret: { type: String, default: '' },
@@ -100,6 +99,8 @@ const settingsSchema = new mongoose.Schema({
             return val.replace(/^https?:\/\//, '').replace(/\/$/, '');
         }
     },
+    // ── Tenant Isolation ──────────────────────────────────────────────────────
+    companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
 }, { timestamps: true, toObject: { virtuals: true }, toJSON: { virtuals: true } });
 
 const crypto = require('crypto');

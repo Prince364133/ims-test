@@ -27,6 +27,8 @@ const reviewSchema = new mongoose.Schema({
     managerSubmittedAt: Date,
     // Shared goals for next period
     nextPeriodGoals: { type: String, default: '' },
+    // Data-driven insights snapshot
+    performanceSnapshot: { type: mongoose.Schema.Types.Mixed, default: {} },
 }, { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } });
 
 reviewSchema.index({ employeeId: 1, period: 1 });

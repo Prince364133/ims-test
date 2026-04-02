@@ -53,7 +53,14 @@ function LoginForm() {
                 router.push(`/workspace-setup?onboardingToken=${err.onboardingToken}`);
                 return;
             }
-            toast.error(err?.message || err?.response?.data?.error || 'Login failed. Please check your credentials.');
+            
+            // Distinguish between response errors and network/connection errors
+            const errorMessage = err?.response?.data?.error || err?.message;
+            if (!err?.response && (err?.message?.includes('Network Error') || err?.message?.includes('timeout'))) {
+                toast.error('Unable to connect to the server. Please check your internet connection or the server status.', { duration: 6000 });
+            } else {
+                toast.error(errorMessage || 'Login failed. Please check your credentials.');
+            }
         } finally {
             setLoading(false);
         }

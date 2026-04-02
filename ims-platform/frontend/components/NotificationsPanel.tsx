@@ -6,7 +6,7 @@ import { getSocket } from '../lib/socket';
 import { toast } from 'react-hot-toast';
 import {
     Bell, X, Check, CheckCheck, Loader2, MessageSquare,
-    FolderKanban, UserPlus, DollarSign, AlertCircle, Calendar, Mail
+    FolderKanban, UserPlus, DollarSign, AlertCircle, Calendar, Mail, CheckCircle2
 } from 'lucide-react';
 import clsx from 'clsx';
 import { formatDistanceToNow } from 'date-fns';
@@ -30,6 +30,7 @@ const TYPE_ICONS: Record<string, { icon: any; cls: string }> = {
     attendance: { icon: Calendar, cls: 'bg-cyan-100 text-cyan-600' },
     alert: { icon: AlertCircle, cls: 'bg-red-100 text-red-600' },
     email_pending: { icon: Mail, cls: 'bg-rose-100 text-rose-600' },
+    trial: { icon: CheckCircle2, cls: 'bg-emerald-100 text-emerald-600' },
 };
 
 function getTypeConfig(type: string) {

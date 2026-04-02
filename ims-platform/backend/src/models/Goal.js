@@ -14,7 +14,14 @@ const goalSchema = new mongoose.Schema(
         },
         progress: { type: Number, default: 0, min: 0, max: 100 },
         dueDate: { type: Date },
-        targetDate: { type: Date }, // Keep for compatibility if any
+        motivation: { type: String, default: '' }, // Vision/Purpose
+        celebration: { type: String, default: '' }, // Reward for achievement
+        difficulty: { 
+            type: String, 
+            enum: ['easy', 'medium', 'hard', 'heroic'], 
+            default: 'medium' 
+        },
+        color: { type: String, default: '#6366f1' }, // Branding/Emotional color
         ownerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
         assignedTo: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
         projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', default: null },

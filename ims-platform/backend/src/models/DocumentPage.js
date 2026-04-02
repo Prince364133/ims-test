@@ -49,5 +49,5 @@ documentPageSchema.pre('validate', function (next) {
     next();
 });
 
-module.exports = documentPageSchema;
+module.exports = mongoose.models.DocumentPage || mongoose.model('DocumentPage', documentPageSchema);
 

@@ -47,7 +47,10 @@ const automationLogSchema = new mongoose.Schema(
         },
         error: { type: String },
         metadata: { type: mongoose.Schema.Types.Mixed, default: {} },
-        timestamp: { type: Date, default: Date.now }
+        timestamp: { type: Date, default: Date.now },
+
+        // ── Tenant Isolation ──────────────────────────────────────────────────────
+        companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     },
     { timestamps: true }
 );

@@ -1,49 +1,134 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Activity } from 'lucide-react';
-import saApi from '../../../lib/superadmin-api';
+import { Loader2, ScrollText, RefreshCw, AlertCircle, CheckCircle, Info } from 'lucide-react';
+import saApi from '@/lib/superadmin-api';
+import toast, { Toaster } from 'react-hot-toast';
 
-export default function LogsPage() {
-    const [logs, setLogs] = useState<any[]>([]);
+interface AuditLog {
+    _id: string;
+    superAdminId?: { name: string; email: string };
+    action: string;
+    resource?: string;
+    success: boolean;
+    ipAddress?: string;
+    createdAt: string;
+}
+
+const statusIcon = (success: boolean) => {
+    return success ? <CheckCircle className="w-4 h-4 text-emerald-500" /> : <AlertCircle className="w-4 h-4 text-rose-500" />;
+};
+
+const statusBadge = (success: boolean) => {
+    return (
+        <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${success ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+            {success ? 'Success' : 'Failure'}
+        </span>
+    );
+};
+
+export default function SuperAdminLogsPage() {
+    const [logs, setLogs] = useState<AuditLog[]>([]);
     const [loading, setLoading] = useState(true);
-    const [tab, setTab] = useState<'activity' | 'errors'>('activity');
+    const [refreshing, setRefreshing] = useState(false);
 
-    const load = async () => {
-        setLoading(true);
-        const endpoint = tab === 'activity' ? '/logs/activity' : '/logs/errors';
-        const { data } = await saApi.get(endpoint, { params: { limit: 50 } });
-        setLogs(data.logs);
-        setLoading(false);
+    const fetchLogs = async (silent = false) => {
+        if (!silent) setLoading(true);
+        else setRefreshing(true);
+        try {
+            const { data } = await saApi.get('/logs/activity');
+            setLogs(data.logs || []);
+        } catch {
+            toast.error('Failed to load audit logs');
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
     };
 
-    useEffect(() => { load(); }, [tab]);
+    useEffect(() => { fetchLogs(); }, []);
 
     return (
-        <div className="space-y-6">
-            <div><h1 className="text-2xl font-black text-slate-900 tracking-tight">System Audit logs</h1><p className="text-slate-500 text-sm font-medium mt-1 uppercase tracking-wider text-[10px]">Real-time monitoring of super admin operations</p></div>
-            <div className="flex gap-3 bg-slate-100/50 p-1.5 rounded-2xl w-fit border border-slate-200">
-                {(['activity', 'errors'] as const).map(t => (
-                    <button key={t} onClick={() => setTab(t)} className={`px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${tab === t ? 'bg-white text-sky-600 shadow-sm border border-slate-200' : 'text-slate-500 hover:text-slate-900 hover:bg-white/50'}`}>{t === 'activity' ? 'Activity Stream' : 'Security Alerts'}</button>
-                ))}
+        <div className="max-w-6xl mx-auto space-y-6">
+            <Toaster position="top-center" />
+
+            {/* Header */}
+            <div className="flex items-center justify-between">
+                <div>
+                    <h1 className="text-3xl font-black text-slate-900 tracking-tight">Audit Logs</h1>
+                    <p className="text-slate-500 font-medium mt-1 uppercase tracking-wider text-[10px]">Platform-wide activity and system event trail</p>
+                </div>
+                <button
+                    onClick={() => fetchLogs(true)}
+                    disabled={refreshing}
+                    className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-xl text-sm font-medium transition-colors shadow-sm"
+                >
+                    <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+                    Refresh
+                </button>
             </div>
-            <div className="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden relative">
-                <table className="w-full text-sm">
-                    <thead><tr className="bg-slate-50/80 border-b border-slate-200">{['Action', 'Admin', 'Resource', 'Status', 'IP', 'Time'].map(h => <th key={h} className="text-left px-6 py-4 text-slate-500 font-bold text-[10px] uppercase tracking-[0.1em]">{h}</th>)}</tr></thead>
-                    <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
-                        {loading ? [...Array(8)].map((_, i) => <tr key={i}><td colSpan={6}><div className="h-6 bg-slate-50 rounded-full animate-pulse mx-6 my-4 w-5/6" /></td></tr>) : logs.length === 0 ? <tr><td colSpan={6} className="text-center py-20 text-slate-400 font-sans font-bold uppercase tracking-widest text-xs">No logs found in this stream</td></tr> : logs.map(l => (
-                            <tr key={l._id} className="hover:bg-sky-50/30 transition-all group">
-                                <td className="px-6 py-3.5 text-sky-600 font-black">{l.action}</td>
-                                <td className="px-6 py-3.5 text-slate-600 font-bold">{l.superAdminId?.name || '—'}</td>
-                                <td className="px-6 py-3.5 text-slate-400 font-medium">{l.resource || '—'}</td>
-                                <td className="px-6 py-3.5"><span className={`px-2 py-0.5 rounded-md font-black text-[9px] uppercase tracking-widest ${l.success ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-rose-50 text-rose-600 border border-rose-100'}`}>{l.success ? 'Success' : 'Failure'}</span></td>
-                                <td className="px-6 py-3.5 text-slate-400 font-medium">{l.ipAddress || '—'}</td>
-                                <td className="px-6 py-3.5 text-slate-400 font-bold">{new Date(l.createdAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
+
+            {/* Log Table */}
+            <div className="bg-white rounded-[20px] shadow-sm border border-slate-200 overflow-hidden">
+                <div className="p-6 border-b border-slate-100 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center">
+                        <ScrollText className="w-5 h-5 text-indigo-600" />
+                    </div>
+                    <div>
+                        <h2 className="text-base font-bold text-slate-900">System Event Log</h2>
+                        <p className="text-xs text-slate-500">{logs.length} records loaded</p>
+                    </div>
+                </div>
+
+                {loading ? (
+                    <div className="flex items-center justify-center py-20">
+                        <Loader2 className="w-8 h-8 text-indigo-500 animate-spin" />
+                    </div>
+                ) : logs.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+                        <ScrollText className="w-12 h-12 mb-3 opacity-30" />
+                        <p className="text-sm font-medium">No log entries found</p>
+                    </div>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                            <thead>
+                                <tr className="border-b border-slate-100 bg-slate-50/50">
+                                    <th className="px-6 py-3.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                                    <th className="px-6 py-3.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Actor</th>
+                                    <th className="px-6 py-3.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Action</th>
+                                    <th className="px-6 py-3.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Resource</th>
+                                    <th className="px-6 py-3.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">IP</th>
+                                    <th className="px-6 py-3.5 text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Time</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-50">
+                                {logs.map(log => (
+                                    <tr key={log._id} className="hover:bg-slate-50/50 transition-colors">
+                                        <td className="px-6 py-4">
+                                            <div className="flex items-center gap-2">
+                                                {statusIcon(log.success)}
+                                                {statusBadge(log.success)}
+                                            </div>
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <p className="font-medium text-slate-800">{log.superAdminId?.name || 'System'}</p>
+                                            {log.superAdminId?.email && <p className="text-xs text-slate-400">{log.superAdminId?.email}</p>}
+                                        </td>
+                                        <td className="px-6 py-4 font-mono text-xs text-indigo-600 font-semibold">{log.action}</td>
+                                        <td className="px-6 py-4 text-slate-500 text-xs">{log.resource || '—'}</td>
+                                        <td className="px-6 py-4 text-slate-400 text-xs font-mono">{log.ipAddress || '—'}</td>
+                                        <td className="px-6 py-4 text-slate-400 text-xs whitespace-nowrap">
+                                            {new Date(log.createdAt).toLocaleString()}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </div>
-        </div >
+        </div>
     );
 }
+

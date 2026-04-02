@@ -39,8 +39,19 @@ exports.createExpense = async (req, res, next) => {
             companyId: req.company._id
         };
 
+        // Validation
+        if (!expenseData.title || !expenseData.amount || !expenseData.date) {
+            return res.status(400).json({ error: 'Title, amount, and date are required' });
+        }
+        
+        const amount = parseFloat(expenseData.amount);
+        if (isNaN(amount) || amount <= 0) {
+            return res.status(400).json({ error: 'Amount must be a positive number' });
+        }
+        expenseData.amount = amount;
+
         // Auto-categorization logic
-        if (!expenseData.category) {
+        if (!expenseData.category || expenseData.category === 'other') {
             const suggested = CategorizationService.suggestCategory(expenseData.title);
             if (suggested) expenseData.category = suggested;
         }

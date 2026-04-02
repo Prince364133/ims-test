@@ -29,7 +29,7 @@ function initSocket(httpServer) {
             const decoded = jwt.verify(token, process.env.JWT_SECRET);
             
             // Get tenant connection to find user
-            const tenantDb = await dbManager.getTenantConnection(decoded.companyId);
+            const tenantDb = await dbManager.getTenantDb(decoded.companyId);
             const User = tenantDb.model('User');
             
             const user = await User.findById(decoded.id).lean();
@@ -53,6 +53,9 @@ function initSocket(httpServer) {
         if (!onlineUsers.has(userId)) onlineUsers.set(userId, new Set());
         onlineUsers.get(userId).add(socket.id);
 
+        // Join private user room for targeted notifications
+        socket.join(`user:${userId}`);
+
         // Join company room for activity feed
         if (companyId) {
             socket.join(`company:${companyId}`);
@@ -63,6 +66,7 @@ function initSocket(httpServer) {
 
         // ── Join chat room ───────────────────────────────────────────────────────
         socket.on('chat:join', ({ chatId }) => {
+            // Still join chat rooms for typing indicators and room-specific logic
             socket.join(`chat:${chatId}`);
         });
 
@@ -76,7 +80,7 @@ function initSocket(httpServer) {
                 const { chatId, content, attachmentUrl, attachmentType, replyTo, mentions } = data;
                 console.log(`[Socket] Message from ${userId} to chat ${chatId}: ${content?.substring(0, 20)}...`);
 
-                const tenantDb = await dbManager.getTenantConnection(companyId);
+                const tenantDb = await dbManager.getTenantDb(companyId);
                 const Message = tenantDb.model('Message');
                 const Chat = tenantDb.model('Chat');
 
@@ -102,9 +106,17 @@ function initSocket(httpServer) {
                     await msg.populate('mentions', 'name email');
                 }
 
-                // Broadcast to room
-                console.log(`[Socket] Broadcasting message ${msg._id} to room chat:${chatId}`);
-                io.to(`chat:${chatId}`).emit('chat:message', msg);
+                // Broadcast to all members in the chat so their sidebars update even if chat is not active
+                const chat = await Chat.findById(chatId).select('members').lean();
+                if (chat && chat.members) {
+                    console.log(`[Socket] Broadcasting message ${msg._id} to ${chat.members.length} members`);
+                    chat.members.forEach(memberId => {
+                        io.to(`user:${memberId}`).emit('chat:message', msg);
+                    });
+                } else {
+                    // Fallback to room broadcast if chat members not found
+                    io.to(`chat:${chatId}`).emit('chat:message', msg);
+                }
 
                 // Update chat lastActivity
                 await Chat.findByIdAndUpdate(chatId, { lastMessage: msg._id, lastActivity: new Date() }).catch(e => {
@@ -128,7 +140,7 @@ function initSocket(httpServer) {
         // ── Mark messages read ───────────────────────────────────────────────────
         socket.on('chat:read', async ({ chatId }) => {
             try {
-                const tenantDb = await dbManager.getTenantConnection(companyId);
+                const tenantDb = await dbManager.getTenantDb(companyId);
                 const Message = tenantDb.model('Message');
                 
                 await Message.updateMany(

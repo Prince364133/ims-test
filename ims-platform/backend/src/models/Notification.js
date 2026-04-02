@@ -23,6 +23,9 @@ const notificationSchema = new mongoose.Schema(
         relatedModel: { type: String, default: '' }, // 'Project', 'Task', 'Chat', etc.
         link: { type: String, default: '' }, // frontend URL to navigate to
         actionUrl: { type: String, default: '' }, // mailto: or other external action
+
+        // ── Tenant Isolation ──────────────────────────────────────────────────────
+        companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
     },
     { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } }
 );

@@ -13,25 +13,25 @@ import { format } from 'date-fns';
 import ConfirmModal from '../../../components/ConfirmModal';
 import { useModal } from '../../../lib/modal-context';
 
-const CATEGORIES = ['travel', 'food', 'accommodation', 'equipment', 'software', 'training', 'other'];
+const CATEGORIES = ['Software/SaaS', 'Office Supplies', 'Travel & Meals', 'Marketing', 'Utilities', 'Professional Services', 'other'];
 const STATUS_STYLES: Record<string, string> = {
     pending: 'badge-orange',
     approved: 'badge-green',
     rejected: 'badge-red',
 };
 const CAT_COLORS: Record<string, string> = {
-    travel: 'bg-sky-50 text-sky-700',
-    food: 'bg-orange-50 text-orange-700',
-    accommodation: 'bg-purple-50 text-purple-700',
-    equipment: 'bg-blue-50 text-blue-700',
-    software: 'bg-indigo-50 text-indigo-700',
-    training: 'bg-green-50 text-green-700',
-    other: 'bg-gray-50 text-gray-600',
+    'Software/SaaS': 'bg-indigo-50 text-indigo-700',
+    'Office Supplies': 'bg-blue-50 text-blue-700',
+    'Travel & Meals': 'bg-sky-50 text-sky-700',
+    'Marketing': 'bg-pink-50 text-pink-700',
+    'Utilities': 'bg-orange-50 text-orange-700',
+    'Professional Services': 'bg-purple-50 text-purple-700',
+    'other': 'bg-gray-50 text-gray-600',
 };
 
 function AddExpenseModal({ onClose, onSuccess, projects, clients }: { onClose: () => void; onSuccess: () => void; projects: any[]; clients: any[] }) {
     const [form, setForm] = useState({
-        title: '', amount: '', category: 'travel',
+        title: '', amount: '', category: 'Travel & Meals',
         date: format(new Date(), 'yyyy-MM-dd'),
         receiptUrl: '', notes: '',
         projectId: '', clientId: '', isBillable: false
@@ -78,11 +78,11 @@ function AddExpenseModal({ onClose, onSuccess, projects, clients }: { onClose: (
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md animate-in zoom-in-95 slide-in-from-bottom-4 duration-300">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                     <h2 className="text-lg font-semibold text-gray-900">Submit Expense</h2>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
+                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center" title="Close Modal">
                         <X className="w-4 h-4" />
                     </button>
                 </div>
@@ -93,25 +93,25 @@ function AddExpenseModal({ onClose, onSuccess, projects, clients }: { onClose: (
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Amount (₹) *</label>
-                            <input type="number" value={form.amount} onChange={e => setForm(p => ({ ...p, amount: e.target.value }))} className="input" placeholder="0.00" min="0" step="0.01" required />
+                            <label className="label" htmlFor="amount">Amount (₹) *</label>
+                            <input type="number" id="amount" value={form.amount} onChange={e => setForm(p => ({ ...p, amount: e.target.value }))} className="input" placeholder="0.00" min="0" step="0.01" required />
                         </div>
                         <div>
-                            <label className="label">Date *</label>
-                            <input type="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} className="input" required />
+                            <label className="label" htmlFor="date">Date *</label>
+                            <input type="date" id="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} className="input" required />
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Project (Optional)</label>
-                            <select value={form.projectId} onChange={e => setForm(p => ({ ...p, projectId: e.target.value }))} className="select">
+                            <label className="label" htmlFor="projectId">Project (Optional)</label>
+                            <select id="projectId" title="Select Project" value={form.projectId} onChange={e => setForm(p => ({ ...p, projectId: e.target.value }))} className="select">
                                 <option value="">None</option>
                                 {projects.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
                             </select>
                         </div>
                         <div>
-                            <label className="label">Client (Optional)</label>
-                            <select value={form.clientId} onChange={e => setForm(p => ({ ...p, clientId: e.target.value }))} className="select text-sm">
+                            <label className="label" htmlFor="clientId">Client (Optional)</label>
+                            <select id="clientId" title="Select Client" value={form.clientId} onChange={e => setForm(p => ({ ...p, clientId: e.target.value }))} className="select text-sm">
                                 <option value="">None</option>
                                 {clients.map(c => <option key={c._id} value={c._id}>{c.name} ({c.company})</option>)}
                             </select>
@@ -122,8 +122,8 @@ function AddExpenseModal({ onClose, onSuccess, projects, clients }: { onClose: (
                         <label htmlFor="isBillable" className="text-sm font-medium text-gray-700">Billable to Client</label>
                     </div>
                     <div>
-                        <label className="label">Category</label>
-                        <select value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))} className="select text-sm">
+                        <label className="label" htmlFor="category">Category</label>
+                        <select id="category" title="Select Category" value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))} className="select text-sm">
                             {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                         </select>
                     </div>
@@ -132,7 +132,7 @@ function AddExpenseModal({ onClose, onSuccess, projects, clients }: { onClose: (
                         {form.receiptUrl ? (
                             <div className="flex items-center justify-between p-2 bg-gray-50 rounded-lg border border-gray-100">
                                 <span className="text-xs text-gray-500 truncate max-w-[200px]">{form.receiptUrl}</span>
-                                <button type="button" onClick={() => setForm(p => ({ ...p, receiptUrl: '' }))} className="text-red-500 hover:text-red-700">
+                                <button type="button" onClick={() => setForm(p => ({ ...p, receiptUrl: '' }))} className="text-red-500 hover:text-red-700" title="Remove Receipt">
                                     <XCircle className="w-4 h-4" />
                                 </button>
                             </div>
@@ -150,8 +150,8 @@ function AddExpenseModal({ onClose, onSuccess, projects, clients }: { onClose: (
                         )}
                     </div>
                     <div>
-                        <label className="label text-sm">Notes</label>
-                        <textarea value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className="input text-sm resize-none" rows={2} />
+                        <label className="label text-sm" htmlFor="notes">Notes</label>
+                        <textarea id="notes" value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className="input text-sm resize-none" rows={2} placeholder="Optional notes..." />
                     </div>
                     <div className="flex justify-end gap-3 pt-2">
                         <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
@@ -194,7 +194,7 @@ export default function ExpensesPage() {
 
     function loadMetadata() {
         api.get('/api/projects').then(({ data }) => setProjects(data.projects || []));
-        api.get('/api/clients').then(({ data }) => setClients(data || []));
+        api.get('/api/clients').then(({ data }) => setClients(data.clients || []));
     }
 
     useEffect(() => {
@@ -285,7 +285,7 @@ export default function ExpensesPage() {
                     ))}
                 </div>
                 <div className="flex items-center gap-2 border-l border-gray-100 pl-4">
-                    <select value={filterProject} onChange={e => setFilterProject(e.target.value)}
+                    <select id="filterProject" title="Filter by Project" value={filterProject} onChange={e => setFilterProject(e.target.value)}
                         className="text-xs font-semibold bg-white border border-gray-100 rounded-full py-1.5 px-3 focus:outline-none focus:ring-1 focus:ring-indigo-500">
                         <option value="">All Projects</option>
                         {projects.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
@@ -368,10 +368,10 @@ export default function ExpensesPage() {
                                             <td>
                                                 {exp.status === 'pending' && (
                                                     <div className="flex items-center gap-2">
-                                                        <button onClick={() => review(exp._id, 'approved')} className="p-1 rounded hover:bg-green-50 text-green-600">
+                                                        <button onClick={() => review(exp._id, 'approved')} className="p-1 rounded hover:bg-green-50 text-green-600" title="Approve Expense">
                                                             <CheckCircle className="w-4 h-4" />
                                                         </button>
-                                                        <button onClick={() => review(exp._id, 'rejected')} className="p-1 rounded hover:bg-red-50 text-red-400">
+                                                        <button onClick={() => review(exp._id, 'rejected')} className="p-1 rounded hover:bg-red-50 text-red-400" title="Reject Expense">
                                                             <XCircle className="w-4 h-4" />
                                                         </button>
                                                     </div>
@@ -379,7 +379,7 @@ export default function ExpensesPage() {
                                             </td>
                                         )}
                                         <td>
-                                            <button onClick={() => setShowDeleteConfirm(exp._id)} className="opacity-0 group-hover:opacity-100 transition-opacity text-red-400 hover:text-red-600">
+                                            <button onClick={() => setShowDeleteConfirm(exp._id)} className="opacity-0 group-hover:opacity-100 transition-opacity text-red-400 hover:text-red-600" title="Delete Expense">
                                                 <Trash2 className="w-4 h-4" />
                                             </button>
                                         </td>

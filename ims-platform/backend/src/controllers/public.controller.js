@@ -104,7 +104,10 @@ exports.submitApplication = async (req, res, next) => {
  */
 exports.getApiKey = async (req, res, next) => {
     try {
-        const settings = await Settings.findOne();
+        const companyId = req.user?.companyId || req.company?._id;
+        if (!companyId) return res.status(401).json({ error: 'Company context required' });
+
+        const settings = await Settings.findOne({ companyId });
         res.json({ apiKey: settings?.recruitmentApiKey || '' });
     } catch (err) {
         next(err);
@@ -113,8 +116,11 @@ exports.getApiKey = async (req, res, next) => {
 
 exports.generateApiKey = async (req, res, next) => {
     try {
+        const companyId = req.user?.companyId || req.company?._id;
+        if (!companyId) return res.status(401).json({ error: 'Company context required' });
+
         const newKey = crypto.randomBytes(32).toString('hex');
-        await Settings.findOneAndUpdate({}, { recruitmentApiKey: newKey }, { upsert: true });
+        await Settings.findOneAndUpdate({ companyId }, { recruitmentApiKey: newKey }, { upsert: true });
         res.json({ apiKey: newKey });
     } catch (err) {
         next(err);

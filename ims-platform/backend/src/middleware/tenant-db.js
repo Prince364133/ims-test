@@ -51,16 +51,33 @@ async function tenantDbMiddleware(req, res, next) {
         // 0.5 Skip for public routes that don't need tenant DB context yet
         const publicRoutes = ['/api/auth/login', '/api/setup', '/api/public', '/api/health', '/api/auth/find-workspaces'];
         const isPublic = publicRoutes.some(route => req.path.startsWith(route));
-        const isOnboardingRoute = req.path === '/api/auth/complete-workspace-setup';
+        const isOnboardingRoute = (req.originalUrl || req.url).includes('/api/auth/complete-workspace-setup') || 
+                                 (req.originalUrl || req.url).includes('/api/setup/configure') ||
+                                 (req.originalUrl || req.url).includes('/api/setup/register') ||
+                                 (req.originalUrl || req.url).includes('/api/setup/check-db');
 
-        if ((isPublic || isOnboardingRoute) && !subdomain) {
+        // Resolve companyId from header or JWT first, even for public routes
+        let companyId = req.headers['x-tenant-id'];
+        const authHeader = req.headers.authorization;
+        if (!companyId && authHeader && authHeader.startsWith('Bearer ')) {
+            try {
+                const token = authHeader.substring(7);
+                const decoded = jwt.decode(token);
+                if (decoded && decoded.companyId) companyId = decoded.companyId;
+            } catch (e) {}
+        }
+
+        if ((isPublic || isOnboardingRoute) && !subdomain && !companyId) {
+            if (process.env.DEBUG_TENANT === 'true') {
+                console.log(`[Tenant DB] Public or Onboarding route on root domain (subdomain: ${subdomain}). Skipping tenant resolution.`);
+            }
             if (!isOnboardingRoute) {
                 return next();
             }
         }
 
         // 1. Identify Workspace (Subdomain -> Header -> JWT)
-        let companyId = req.headers['x-tenant-id'];
+        // (companyId already resolved from header/JWT above if present)
 
         // If subdomain is present, prioritize it
         if (subdomain) {
@@ -80,6 +97,9 @@ async function tenantDbMiddleware(req, res, next) {
             const companyByToken = await Company.findOne({ 'metadata.onboardingToken': onboardingTokenHeader }).select('_id');
             if (companyByToken) {
                 companyId = companyByToken._id.toString();
+                if (process.env.DEBUG_TENANT === 'true') {
+                    console.log(`[Tenant DB] Resolved companyId from x-onboarding-token: ${companyId}`);
+                }
             }
         }
 
@@ -92,14 +112,22 @@ async function tenantDbMiddleware(req, res, next) {
                     const decoded = jwt.decode(token);
                     if (decoded && decoded.companyId) {
                         companyId = decoded.companyId;
+                        if (process.env.DEBUG_TENANT === 'true') {
+                            console.log(`[Tenant DB] Resolved companyId from Authorization JWT: ${companyId}`);
+                        }
+                    } else if (process.env.DEBUG_TENANT === 'true') {
+                        console.log(`[Tenant DB] JWT present but no companyId in payload.`);
                     }
                 } catch (e) {
-                    // Ignore decode errors here
+                    if (process.env.DEBUG_TENANT === 'true') {
+                        console.log(`[Tenant DB] JWT decode error: ${e.message}`);
+                    }
                 }
             }
         }
 
         if (!companyId) {
+            console.log(`[Tenant DB] No companyId resolved for path: ${req.path}. Subdomain: ${subdomain}, Header: ${req.headers['x-tenant-id']}`);
             if (mongoose.connection.readyState !== 1) {
                 return res.status(503).json({
                     error: 'We\'re experiencing temporary connection issues. Please try again in 30 seconds.',
@@ -110,6 +138,8 @@ async function tenantDbMiddleware(req, res, next) {
             // Just proceed without setting req.tenantDb
             return next();
         }
+
+        console.log(`[Tenant DB] Resolving connection for companyId: ${companyId}`);
 
         // 1. Fetch Company (with Redis Caching)
         let company = null;

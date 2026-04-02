@@ -2,6 +2,7 @@
 
 const mongoose = require('mongoose');
 const { testAndConnectDB } = require('../config/db');
+const { resolveSrvUri } = require('../utils/dns-resolver');
 const fs = require('fs');
 const path = require('path');
 const { exec } = require('child_process');
@@ -14,74 +15,6 @@ function getSystemCompanyModel() {
     return mongoose.model('Company');
 }
 
-/**
- * Resolves a mongodb+srv:// URI into a standard mongodb:// URI by manually resolving SRV records.
- * This solves the "Root Cause" of DNS SRV resolution failures in restricted networks.
- */
-async function resolveSrvUri(uri) {
-    if (!uri || !uri.startsWith('mongodb+srv://')) return uri;
-
-    try {
-        console.log('Resolving SRV record manually for:', uri.split('@')[1] || uri);
-        
-        // Basic parsing of the URI
-        const protocolPart = uri.split('://')[1];
-        const [credentialsPart, rest] = protocolPart.split('@');
-        const [hostPart, queryPart] = rest.split('/?');
-        const [clusterHostname] = hostPart.split('/');
-        
-        const srvName = `_mongodb._tcp.${clusterHostname}`;
-        
-        // Try local DNS first
-        let srvRecords;
-        try {
-            srvRecords = await dns.resolveSrv(srvName);
-        } catch (localErr) {
-            console.warn(`Local SRV resolution failed for ${srvName}, trying Google DNS (8.8.8.8)...`);
-            const resolver = new dns.Resolver();
-            resolver.setServers(['8.8.8.8']);
-            srvRecords = await resolver.resolveSrv(srvName);
-        }
-
-        if (!srvRecords || srvRecords.length === 0) {
-            throw new Error(`Could not find any SRV records for ${clusterHostname}`);
-        }
-
-        const nodes = srvRecords.map(addr => `${addr.name}:${addr.port}`).join(',');
-        
-        // Try to get TXT records for options (replicaSet etc)
-        let txtOptions = '';
-        try {
-            const txtRecords = await dns.resolveTxt(clusterHostname);
-            if (txtRecords && txtRecords.length > 0) {
-                txtOptions = txtRecords.flat().join('&');
-            }
-        } catch (txtErr) {
-            // Ignore TXT errors
-        }
-
-        let finalQueryArr = (queryPart || '').split('&').filter(p => p);
-        if (txtOptions) {
-            finalQueryArr.push(...txtOptions.split('&'));
-        }
-        
-        // --- ATLAS SPECIFIC DEFAULTS ---
-        // If it's Atlas (mongodb.net), we MUST have ssl=true and authSource=admin
-        if (clusterHostname.endsWith('mongodb.net')) {
-            if (!finalQueryArr.some(p => p.startsWith('ssl='))) finalQueryArr.push('ssl=true');
-            if (!finalQueryArr.some(p => p.startsWith('authSource='))) finalQueryArr.push('authSource=admin');
-            if (!finalQueryArr.some(p => p.startsWith('retryWrites='))) finalQueryArr.push('retryWrites=true');
-        }
-
-        const finalQuery = finalQueryArr.join('&');
-        const finalUri = `mongodb://${credentialsPart}@${nodes}/${finalQuery ? '?' + finalQuery : ''}`;
-        console.log('Successfully resolved SRV to Standard URI:', finalUri.replace(/:[^@]*@/, ':****@'));
-        return finalUri;
-    } catch (err) {
-        console.error('Manual SRV Resolution failed:', err.message);
-        return uri; // Return original if bypass fails
-    }
-}
 
 exports.getSetupStatus = async (req, res) => {
     try {
@@ -114,6 +47,14 @@ exports.registerTenant = async (req, res) => {
         }
 
         const Company = getSystemCompanyModel();
+        
+        // Explicitly check for company name uniqueness (case-insensitive)
+        const existingCompanyName = await Company.findOne({ 
+            companyName: { $regex: new RegExp(`^${companyName.trim()}$`, 'i') } 
+        });
+        if (existingCompanyName) {
+            return res.status(409).json({ success: false, error: 'A company with this name is already registered.' });
+        }
 
         // Check if admin email already exists globally in System DB
         const existingCompany = await Company.findOne({ adminEmail: adminEmail.toLowerCase() });
@@ -153,6 +94,8 @@ exports.registerTenant = async (req, res) => {
             adminRole: 'admin',
             databaseConfigured: false,
             subscriptionStatus: 'trial',
+            trialStartDate: new Date(),
+            trialEndDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days trial
             slug,  // ← Auto-assigned
             metadata: { setupToken }
         });
@@ -180,7 +123,7 @@ exports.registerTenant = async (req, res) => {
 
 exports.configureTenant = async (req, res) => {
     try {
-        const { setupToken, username, password, clusterUrl, connectionString: manualConnectionString } = req.body;
+        const { setupToken, username, password, clusterUrl, connectionString: manualConnectionString, useImsDatabase } = req.body;
 
         if (!setupToken) {
             return res.status(400).json({ success: false, error: 'Setup token is required' });
@@ -195,7 +138,27 @@ exports.configureTenant = async (req, res) => {
 
         // Build the tenant's connection string
         let connectionString = '';
-        if (manualConnectionString) {
+        if (useImsDatabase) {
+            const platformUri = process.env.MONGO_URI;
+            if (!platformUri) {
+                return res.status(500).json({ success: false, error: 'Platform IMS database is not available. Please configure it manually.' });
+            }
+            
+            // Standardize: Replace database name with ims_<slug>
+            const dbName = `ims_${company.slug}`;
+            
+            if (platformUri.includes('?')) {
+                const [beforeQuery, queryPart] = platformUri.split('?');
+                const lastSlashIndex = beforeQuery.lastIndexOf('/');
+                const baseWithoutDb = beforeQuery.substring(0, lastSlashIndex);
+                connectionString = `${baseWithoutDb}/${dbName}?${queryPart}`;
+            } else {
+                const lastSlashIndex = platformUri.lastIndexOf('/');
+                const baseWithoutDb = platformUri.substring(0, lastSlashIndex);
+                connectionString = `${baseWithoutDb}/${dbName}`;
+            }
+            console.log(`📡 Derived IMS Database URI for ${company.companyName}:`, connectionString.replace(/:[^@]*@/, ':****@'));
+        } else if (manualConnectionString) {
             connectionString = manualConnectionString;
         } else if (username && password && clusterUrl) {
             let cleanCluster = clusterUrl.trim();

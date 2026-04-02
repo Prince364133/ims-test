@@ -82,36 +82,36 @@ export default function CouponsPage() {
 
                         <div className="grid grid-cols-2 gap-x-6 gap-y-4">
                             <div className="col-span-2">
-                                <label className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Redemption Code</label>
-                                <input type="text" value={form.couponCode} onChange={e => setForm(p => ({ ...p, couponCode: e.target.value.toUpperCase() }))} placeholder="SUMMER25" required className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all placeholder:text-slate-300 font-mono" />
+                                <label htmlFor="redemptionCode" className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Redemption Code</label>
+                                <input id="redemptionCode" type="text" value={form.couponCode} onChange={e => setForm(p => ({ ...p, couponCode: e.target.value.toUpperCase() }))} placeholder="SUMMER25" required className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all placeholder:text-slate-300 font-mono" />
                             </div>
 
                             <div>
-                                <label className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Discount Type</label>
-                                <select value={form.discountType} onChange={e => setForm(p => ({ ...p, discountType: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all appearance-none cursor-pointer">
+                                <label htmlFor="discountType" className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Discount Type</label>
+                                <select id="discountType" value={form.discountType} onChange={e => setForm(p => ({ ...p, discountType: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all appearance-none cursor-pointer">
                                     <option value="percentage">PERCENTAGE (%)</option>
                                     <option value="fixed">FIXED AMOUNT ({platformCurrency})</option>
                                 </select>
                             </div>
 
                             <div>
-                                <label className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Reward Value</label>
-                                <input type="number" value={form.discountValue} onChange={e => setForm(p => ({ ...p, discountValue: +e.target.value }))} placeholder="e.g. 10" required className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all" />
+                                <label htmlFor="discountValue" className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Reward Value</label>
+                                <input id="discountValue" type="number" value={form.discountValue} onChange={e => setForm(p => ({ ...p, discountValue: +e.target.value }))} placeholder="e.g. 10" required className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all" />
                             </div>
 
                             <div>
-                                <label className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Usage Limit</label>
-                                <input type="number" value={form.maxUses} onChange={e => setForm(p => ({ ...p, maxUses: e.target.value }))} placeholder="Unlimited" className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all" />
+                                <label htmlFor="usageLimit" className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Usage Limit</label>
+                                <input id="usageLimit" type="number" value={form.maxUses} onChange={e => setForm(p => ({ ...p, maxUses: e.target.value }))} placeholder="Unlimited" className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all" />
                             </div>
 
                             <div>
-                                <label className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Expiry Date</label>
-                                <input type="date" value={form.expiresAt} onChange={e => setForm(p => ({ ...p, expiresAt: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all cursor-pointer" />
+                                <label htmlFor="expiryDate" className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Expiry Date</label>
+                                <input id="expiryDate" type="date" value={form.expiresAt} onChange={e => setForm(p => ({ ...p, expiresAt: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all cursor-pointer" />
                             </div>
 
                             <div className="col-span-2">
-                                <label className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Program Description</label>
-                                <input type="text" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} placeholder="Summer sale 2025 promotion" className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all placeholder:text-slate-300" />
+                                <label htmlFor="couponDescription" className="block text-[10px] text-slate-500 mb-2 font-black uppercase tracking-widest ml-1">Program Description</label>
+                                <input id="couponDescription" type="text" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} placeholder="Summer sale 2025 promotion" className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all placeholder:text-slate-300" />
                             </div>
                         </div>
 
@@ -151,7 +151,7 @@ export default function CouponsPage() {
                                     <div className="flex flex-col gap-0.5">
                                         <span className="text-slate-900 font-black text-sm">{c.usedCount} <span className="text-slate-400 text-[10px] font-bold">/ {c.maxUses ?? '∞'}</span></span>
                                         <div className="w-20 h-1 bg-slate-100 rounded-full overflow-hidden">
-                                            <div className="h-full bg-sky-500" style={{ width: c.maxUses ? `${Math.min((c.usedCount / c.maxUses) * 100, 100)}%` : '0%' }} />
+                                            <div className="h-full bg-sky-500" style={{ width: `${c.maxUses ? Math.min((c.usedCount / c.maxUses) * 100, 100) : 0}%` }} />
                                         </div>
                                     </div>
                                 </td>
@@ -161,8 +161,8 @@ export default function CouponsPage() {
                                 </td>
                                 <td className="px-6 py-5">
                                     <div className="flex items-center gap-2 justify-end">
-                                        <button onClick={() => toggle(c._id)} className={`w-9 h-9 flex items-center justify-center rounded-xl transition-all border ${c.isActive ? 'text-amber-500 bg-amber-50 border-amber-100 hover:bg-amber-100' : 'text-emerald-500 bg-emerald-50 border-emerald-100 hover:bg-emerald-100'}`} title={c.isActive ? 'Deactivate' : 'Reactivate'}><Power className="w-4 h-4" /></button>
-                                        <button onClick={() => del(c._id)} className="w-9 h-9 flex items-center justify-center text-rose-500 bg-rose-50 border border-rose-100 rounded-xl hover:bg-rose-100 transition-all"><Trash2 className="w-4 h-4" /></button>
+                                        <button onClick={() => toggle(c._id)} aria-label="Toggle Coupon Status" className={`w-9 h-9 flex items-center justify-center rounded-xl transition-all border ${c.isActive ? 'text-amber-500 bg-amber-50 border-amber-100 hover:bg-amber-100' : 'text-emerald-500 bg-emerald-50 border-emerald-100 hover:bg-emerald-100'}`} title={c.isActive ? 'Deactivate' : 'Reactivate'}><Power className="w-4 h-4" /></button>
+                                        <button onClick={() => del(c._id)} aria-label="Delete Coupon" className="w-9 h-9 flex items-center justify-center text-rose-500 bg-rose-50 border border-rose-100 rounded-xl hover:bg-rose-100 transition-all"><Trash2 className="w-4 h-4" /></button>
                                     </div>
                                 </td>
                             </tr>

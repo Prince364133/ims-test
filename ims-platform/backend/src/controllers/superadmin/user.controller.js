@@ -15,8 +15,13 @@ exports.list = async (req, res) => {
                 if (!uri) continue;
 
                 // Create a temporary connection
-                const conn = await require('mongoose').createConnection(uri).asPromise();
-                const TenantUser = conn.model('User', require('../../models/User').schema);
+                const conn = await require('mongoose').createConnection(uri, {
+                    serverSelectionTimeoutMS: 5000,
+                    connectTimeoutMS: 10000
+                }).asPromise();
+                
+                // Use User directly since User.js exports the schema
+                const TenantUser = conn.model('User', User);
 
                 const filter = { deletedAt: null };
                 if (search) {
@@ -68,7 +73,7 @@ exports.suspend = async (req, res) => {
             const company = await Company.findById(companyId);
             if (company && company.mongoUri) {
                 conn = await require('mongoose').createConnection(company.mongoUri).asPromise();
-                TargetUser = conn.model('User', require('../../models/User').schema);
+                TargetUser = conn.model('User', User);
             }
         }
 
@@ -92,7 +97,7 @@ exports.deleteUser = async (req, res) => {
             const company = await Company.findById(companyId);
             if (company && company.mongoUri) {
                 conn = await require('mongoose').createConnection(company.mongoUri).asPromise();
-                TargetUser = conn.model('User', require('../../models/User').schema);
+                TargetUser = conn.model('User', User);
             }
         }
 

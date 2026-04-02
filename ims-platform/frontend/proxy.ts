@@ -6,7 +6,7 @@ const PUBLIC_PATHS = ['/login', '/signup', '/workspace-setup'];
 // Patterns for static/internal Next.js files to ignore
 const STATIC_PATTERNS = ['/_next', '/favicon', '/static', '/api'];
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl;
 
     // 1. Skip static files and internal Next.js routes

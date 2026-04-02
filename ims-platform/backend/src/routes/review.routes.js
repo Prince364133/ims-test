@@ -4,6 +4,7 @@ const reviewController = require('../controllers/review.controller');
 const { protect, requireAdminOrHR } = require('../middleware/auth');
 
 router.get('/', protect, reviewController.getReviews);
+router.get('/performance-insights', protect, reviewController.getPerformanceInsights);
 router.get('/:id', protect, reviewController.getReviewById);
 router.post('/', protect, reviewController.createReview);
 router.put('/:id/self', protect, reviewController.submitSelfEvaluation);

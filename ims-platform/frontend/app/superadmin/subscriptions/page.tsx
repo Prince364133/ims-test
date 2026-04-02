@@ -74,7 +74,7 @@ export default function SubscriptionsPage() {
             <div className="flex items-center justify-between">
                 <div><h1 className="text-2xl font-bold text-slate-900">Subscriptions</h1><p className="text-slate-500 text-sm mt-1">{total} total subscriptions tracked</p></div>
                 <div className="flex items-center gap-3">
-                    <select value={filter} onChange={e => setFilter(e.target.value)}
+                    <select value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filter Subscriptions by Status"
                         className="bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all shadow-sm min-w-[150px]">
                         <option value="">All Statuses</option>
                         {['active', 'trial', 'cancelled', 'past_due', 'expired'].map(s => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
@@ -120,9 +120,9 @@ export default function SubscriptionsPage() {
                                     </td>
                                     <td className="px-6 py-5">
                                         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <button onClick={() => cancel(s._id)} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all active:scale-95" title="Cancel Subscription"><XCircle className="w-4.5 h-4.5" /></button>
-                                            <button onClick={() => renew(s._id)} className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all active:scale-95" title="Force Renewal Cycle"><RefreshCw className="w-4.5 h-4.5" /></button>
-                                            <button onClick={() => refund(s._id)} className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-xl transition-all active:scale-95" title="Issue Full Refund"><Undo className="w-4.5 h-4.5" /></button>
+                                            <button onClick={() => cancel(s._id)} aria-label="Cancel Subscription" className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all active:scale-95" title="Cancel Subscription"><XCircle className="w-4.5 h-4.5" /></button>
+                                            <button onClick={() => renew(s._id)} aria-label="Force Renewal Cycle" className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all active:scale-95" title="Force Renewal Cycle"><RefreshCw className="w-4.5 h-4.5" /></button>
+                                            <button onClick={() => refund(s._id)} aria-label="Issue Full Refund" className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-xl transition-all active:scale-95" title="Issue Full Refund"><Undo className="w-4.5 h-4.5" /></button>
                                         </div>
                                     </td>
                                 </tr>

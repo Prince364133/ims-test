@@ -205,7 +205,7 @@ function PayslipModal({ salary, onClose }: { salary: any; onClose: () => void })
                         </div>
                         <button onClick={handlePrint} className="btn-secondary text-xs flex items-center gap-1.5"><Printer className="w-3.5 h-3.5" />Print</button>
                         <div className="w-px h-6 bg-gray-300 mx-2" />
-                        <button onClick={onClose} className="w-8 h-8 rounded-full bg-white border border-gray-200 hover:bg-gray-100 flex items-center justify-center transition-colors"><X className="w-4 h-4 text-gray-500" /></button>
+                        <button title="Close Payslip" onClick={onClose} className="w-8 h-8 rounded-full bg-white border border-gray-200 hover:bg-gray-100 flex items-center justify-center transition-colors"><X className="w-4 h-4 text-gray-500" /></button>
                     </div>
                 </div>
 
@@ -224,7 +224,10 @@ function PayslipModal({ salary, onClose }: { salary: any; onClose: () => void })
                             {company?.companyLogo ? (
                                 <img src={company.companyLogo} alt={company.companyName} className="h-14 w-auto mb-3" />
                             ) : (
-                                <h1 className="text-3xl font-black tracking-tighter mb-1" style={{ color: brandColor }}>{company?.companyName || platform?.platformName || 'Management System'}</h1>
+                                <>
+                                    <h1 className="company-title text-3xl font-black tracking-tighter mb-1">{company?.companyName || platform?.platformName || 'Management System'}</h1>
+                                    <style jsx>{` .company-title { color: ${brandColor}; } `}</style>
+                                </>
                             )}
                             <p className="text-xs text-gray-500 font-bold uppercase tracking-widest">{company?.tagline || 'Precision in Management'}</p>
                         </div>
@@ -274,6 +277,35 @@ function PayslipModal({ salary, onClose }: { salary: any; onClose: () => void })
                             <span className="font-bold text-gray-900">{salary.employeeId?.position || '—'}</span>
                         </div>
                     </div>
+
+                    {/* Attendance Summary */}
+                    {salary.totalDays > 0 && (
+                        <div className="mb-10 p-5 bg-indigo-50/50 rounded-xl border border-indigo-100 relative z-10">
+                            <h3 className="text-[10px] font-black text-indigo-900 uppercase tracking-widest mb-3">Attendance & Leave Summary</h3>
+                            <div className="grid grid-cols-5 gap-4 text-center">
+                                <div>
+                                    <p className="text-sm font-bold text-gray-900">{salary.totalDays}</p>
+                                    <p className="text-[9px] text-gray-500 uppercase">Working Days</p>
+                                </div>
+                                <div>
+                                    <p className="text-sm font-bold text-emerald-600">{salary.presentDays}</p>
+                                    <p className="text-[9px] text-gray-500 uppercase">Days Present</p>
+                                </div>
+                                <div>
+                                    <p className="text-sm font-bold text-indigo-600">{salary.paidLeaves}</p>
+                                    <p className="text-[9px] text-gray-500 uppercase">Paid Leaves</p>
+                                </div>
+                                <div>
+                                    <p className="text-sm font-bold text-orange-600">{salary.halfDays}</p>
+                                    <p className="text-[9px] text-gray-500 uppercase">Half Days</p>
+                                </div>
+                                <div>
+                                    <p className="text-sm font-bold text-red-600">{salary.absentDays + (salary.unpaidLeaves || 0)}</p>
+                                    <p className="text-[9px] text-gray-500 uppercase">Unpaid/Abs</p>
+                                </div>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Split Table: Earnings & Deductions */}
                     <div className="flex flex-col md:flex-row gap-6 mb-8 relative z-10">
@@ -335,7 +367,8 @@ function PayslipModal({ salary, onClose }: { salary: any; onClose: () => void })
                         </div>
                         <div className="text-right">
                             <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Net Payable</p>
-                            <p className="text-4xl font-black tracking-tight" style={{ color: brandColor }}>₹{salary.netSalary?.toLocaleString('en-IN') || 0}</p>
+                            <p className="net-payable text-4xl font-black tracking-tight">₹{salary.netSalary?.toLocaleString('en-IN') || 0}</p>
+                            <style jsx>{` .net-payable { color: ${brandColor}; } `}</style>
                         </div>
                     </div>
 
@@ -408,7 +441,7 @@ function ReviewSalaryModal({ salary, onClose, onSuccess }: { salary: any; onClos
             <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50">
                     <h3 className="font-semibold text-gray-900">Review Salary for {salary.employeeId?.name}</h3>
-                    <button onClick={onClose}><X className="w-4 h-4 text-gray-400 hover:text-gray-600" /></button>
+                    <button title="Close Modal" onClick={onClose}><X className="w-4 h-4 text-gray-400 hover:text-gray-600" /></button>
                 </div>
                 <div className="p-6 space-y-4">
                     <div>
@@ -417,12 +450,12 @@ function ReviewSalaryModal({ salary, onClose, onSuccess }: { salary: any; onClos
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="label">Deductions (₹)</label>
-                            <input type="number" value={deductions} onChange={e => setDeductions(e.target.value)} className="input" min="0" />
+                            <label className="label" htmlFor="review-deds">Deductions (₹)</label>
+                            <input title="Enter Deductions" id="review-deds" type="number" value={deductions} onChange={e => setDeductions(e.target.value)} className="input" min="0" />
                         </div>
                         <div>
-                            <label className="label">Bonuses (₹)</label>
-                            <input type="number" value={bonuses} onChange={e => setBonuses(e.target.value)} className="input" min="0" />
+                            <label className="label" htmlFor="review-bonus">Bonuses (₹)</label>
+                            <input title="Enter Bonuses" id="review-bonus" type="number" value={bonuses} onChange={e => setBonuses(e.target.value)} className="input" min="0" />
                         </div>
                     </div>
                     <div>
@@ -448,7 +481,9 @@ export default function HRPage() {
     const [leaves, setLeaves] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [leavesLoading, setLeavesLoading] = useState(true);
-    const [month, setMonth] = useState(thisMonthStr());
+    const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+    const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
+    const month = `${selectedYear}-${selectedMonth.toString().padStart(2, '0')}`;
     const [showGenerate, setShowGenerate] = useState(false);
     const [payslipSalary, setPayslipSalary] = useState<any>(null);
     const [reviewSalary, setReviewSalary] = useState<any>(null);
@@ -576,8 +611,21 @@ export default function HRPage() {
                         </div>
                     </div>
 
+                    <style jsx>{`
+                        .w-pb { width: var(--pb-w); }
+                        .w-lb { width: var(--lb-w); }
+                        .w-hb { width: var(--hb-w); }
+                    `}</style>
+
                     <div className="flex gap-3 mb-5">
-                        <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="input w-48" />
+                        <select title="Filter by Year" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className="input w-32">
+                            {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
+                        </select>
+                        <select title="Filter by Month" value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className="input w-32">
+                            {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => (
+                                <option key={m} value={i + 1}>{m}</option>
+                            ))}
+                        </select>
                     </div>
 
                     {loading ? (
@@ -589,6 +637,7 @@ export default function HRPage() {
                                     <thead>
                                         <tr>
                                             <th>Employee</th>
+                                            <th>Attendance</th>
                                             <th>Base Salary</th>
                                             <th>Deductions</th>
                                             <th>Bonuses</th>
@@ -619,21 +668,39 @@ export default function HRPage() {
                                                             )}
                                                         </div>
                                                     </td>
-                                                    <td className="text-gray-700">₹{s.baseSalary?.toLocaleString()}</td>
-                                                    <td className="text-red-500">-₹{s.deductions?.toLocaleString() || 0}</td>
-                                                    <td className="text-emerald-600">+₹{s.bonuses?.toLocaleString() || 0}</td>
-                                                    <td className="font-bold text-gray-900">₹{s.netSalary?.toLocaleString()}</td>
+                                                    <td>
+                                                        {s.totalDays ? (
+                                                            <div className="flex flex-col gap-1">
+                                                                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-tight">
+                                                                    <span className="text-emerald-600">{s.presentDays}P</span>
+                                                                    <span className="text-indigo-600">{s.paidLeaves}L</span>
+                                                                    <span className="text-orange-500">{s.holidayCount || 0}H</span>
+                                                                    <span className="text-red-500">{s.totalDays - s.presentDays - s.paidLeaves - (s.holidayCount || 0)}A</span>
+                                                                </div>
+                                                                <div className="w-24 h-1.5 bg-gray-100 rounded-full overflow-hidden flex">
+                                                                    <div title="Present" className={clsx("h-full bg-emerald-500", "w-pb")} style={{ '--pb-w': `${(s.presentDays / s.totalDays) * 100}%` } as any} />
+                                                                    <div title="Paid Leave" className={clsx("h-full bg-indigo-400", "w-lb")} style={{ '--lb-w': `${(s.paidLeaves / s.totalDays) * 100}%` } as any} />
+                                                                    <div title="Holidays" className={clsx("h-full bg-orange-400", "w-hb")} style={{ '--hb-w': `${((s.holidayCount || 0) / s.totalDays) * 100}%` } as any} />
+                                                                </div>
+                                                                <span className="text-[9px] text-gray-400 font-medium">Cycle: {s.totalDays} days</span>
+                                                            </div>
+                                                        ) : <span className="text-xs text-gray-400">Manual Entry</span>}
+                                                    </td>
+                                                    <td className="text-gray-700 font-medium">₹{s.baseSalary?.toLocaleString()}</td>
+                                                    <td className="text-red-500 font-medium">-₹{s.deductions?.toLocaleString() || 0}</td>
+                                                    <td className="text-emerald-600 font-medium">+₹{s.bonuses?.toLocaleString() || 0}</td>
+                                                    <td className="font-bold text-gray-900 border-l border-gray-50 pl-4">₹{s.netSalary?.toLocaleString()}</td>
                                                     <td><span className={clsx('badge gap-1', cfg.cls)}><Icon className="w-3 h-3" />{s.status}</span></td>
                                                     {(user?.role === 'admin' || user?.role === 'hr') && (
                                                         <td>
                                                             <div className="flex flex-wrap items-center gap-3">
-                                                                <button onClick={() => setPayslipSalary(s)} className="text-xs text-indigo-600 hover:underline font-medium flex items-center gap-1">
+                                                                <button title="View Payslip" onClick={() => setPayslipSalary(s)} className="text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 transition-colors">
                                                                     <FileText className="w-3.5 h-3.5" />Payslip
                                                                 </button>
                                                                 {s.status === 'pending' && (
-                                                                    <button onClick={() => setReviewSalary(s)} className="text-xs text-blue-600 hover:underline font-medium">Review</button>
+                                                                    <button title="Review Detail" onClick={() => setReviewSalary(s)} className="text-xs text-blue-600 hover:text-blue-800 font-bold transition-colors">Review</button>
                                                                 )}
-                                                                {s.status === 'paid' && <span className="text-xs text-gray-400">Paid ✓</span>}
+                                                                {s.status === 'paid' && <span className="text-xs text-emerald-500 font-bold flex items-center gap-1"><CheckCircle className="w-3 h-3" />Paid</span>}
                                                             </div>
                                                         </td>
                                                     )}
@@ -683,10 +750,10 @@ export default function HRPage() {
                                             <td className="text-sm text-gray-500 max-w-[150px] truncate">{l.reason || '—'}</td>
                                             <td>
                                                 <div className="flex items-center gap-2">
-                                                    <button onClick={() => handleReviewLeave(l._id, 'approved')} className="btn-secondary text-xs text-emerald-600 border-emerald-200 hover:bg-emerald-50">
+                                                    <button title="Approve Leave" onClick={() => handleReviewLeave(l._id, 'approved')} className="btn-secondary text-xs text-emerald-600 border-emerald-200 hover:bg-emerald-50">
                                                         <CheckCircle className="w-3.5 h-3.5" />Approve
                                                     </button>
-                                                    <button onClick={() => handleReviewLeave(l._id, 'rejected')} className="btn-secondary text-xs text-red-500 border-red-200 hover:bg-red-50">
+                                                    <button title="Reject Leave" onClick={() => handleReviewLeave(l._id, 'rejected')} className="btn-secondary text-xs text-red-500 border-red-200 hover:bg-red-50">
                                                         <XCircle className="w-3.5 h-3.5" />Reject
                                                     </button>
                                                 </div>

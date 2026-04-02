@@ -1,30 +1,8 @@
 const DocumentPage = require('../models/DocumentPage');
-const googleSheetsService = require('../services/google-sheets.service');
 
 exports.getDocuments = async (req, res, next) => {
     try {
-        const Settings = req.tenantDb.model('Settings');
-        const settings = await Settings.findOne();
-
-        let documents = [];
-
-        if (settings && settings.googleSheetsId) {
-            console.log('[Docs Controller] Fetching from Google Sheets...');
-            const sheetDocs = await googleSheetsService.getDocumentation(settings);
-            if (sheetDocs && sheetDocs.length > 0) {
-                documents = sheetDocs.map(doc => ({
-                    ...doc,
-                    slug: doc.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, ''),
-                    published: doc.isPublished
-                }));
-            }
-        }
-
-        if (documents.length === 0) {
-            console.log('[Docs Controller] Falling back to MongoDB...');
-            const docs = await DocumentPage.find({ published: true }).select('title slug category updatedAt createdAt');
-            documents = docs;
-        }
+        const documents = await DocumentPage.find({ published: true }).select('title slug category updatedAt createdAt');
 
         // Group by category
         const groupedDocs = documents.reduce((acc, doc) => {
@@ -43,28 +21,6 @@ exports.getDocuments = async (req, res, next) => {
 
 exports.getDocumentBySlug = async (req, res, next) => {
     try {
-        const Settings = req.tenantDb.model('Settings');
-        const settings = await Settings.findOne();
-
-        if (settings && settings.googleSheetsId) {
-            const sheetDocs = await googleSheetsService.getDocumentation(settings);
-            const sheetDoc = sheetDocs.find(d => 
-                d.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') === req.params.slug
-            );
-
-            if (sheetDoc) {
-                return res.json({ 
-                    success: true, 
-                    document: {
-                        ...sheetDoc,
-                        slug: req.params.slug,
-                        published: sheetDoc.isPublished,
-                        createdBy: { name: 'System' }
-                    } 
-                });
-            }
-        }
-
         const doc = await DocumentPage.findOne({ slug: req.params.slug, published: true }).populate('createdBy', 'name');
         if (!doc) {
             return res.status(404).json({ success: false, error: 'Document not found' });

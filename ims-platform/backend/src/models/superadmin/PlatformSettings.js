@@ -90,12 +90,10 @@ const platformSettingsSchema = new mongoose.Schema({
     _dbPass: { type: String },
     dbName: { type: String },
     dbSrv: { type: Boolean, default: false },
-    googleSheetsId: { type: String, default: '' },
-    _googleServiceAccount: { type: String, default: '' }
 }, { timestamps: true, toObject: { virtuals: true }, toJSON: { virtuals: true } });
 
 // Encrypted field virtuals (top-level)
-['smtpPass', 'dbPass', 'googleServiceAccount'].forEach(field => {
+['smtpPass', 'dbPass'].forEach(field => {
     const dbField = '_' + field;
     platformSettingsSchema.virtual(field).set(function (val) { this[dbField] = encrypt(val); });
     platformSettingsSchema.virtual(field).get(function () { return decrypt(this[dbField]); });

@@ -137,7 +137,18 @@ async function queueNotification(data, tenantId) {
  */
 async function queueAutomation(type, data, tenantId) {
     if (!automationQueue) {
-        console.warn('[Queue] Automation skipped — Queue not initialized');
+        if (type === 'internal_trigger') {
+            try {
+                const { getTenantDb } = require('../utils/dbManager');
+                const AutomationService = require('./automation.service');
+                const tenantDb = await getTenantDb(tenantId);
+                console.log(`[Queue Fallback] Processing automation [${data.eventType}] immediately for tenant ${tenantId}`);
+                return await AutomationService.processTrigger(data, tenantDb);
+            } catch (err) {
+                console.error('[Queue Fallback] Failed to process automation immediately:', err.message); return { success: false, error: err.message };
+            }
+        }
+        console.warn('[Queue] Automation skipped — Queue not initialized and no direct fallback for type:', type);
         return;
     }
     return automationQueue.add('automation_task', { type, data, tenantId });

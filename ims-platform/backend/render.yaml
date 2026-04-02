@@ -1,15 +1,17 @@
 services:
   - type: web
     name: platform-backend
-    env: node
+    runtime: node
     region: singapore
     plan: free
-    buildCommand: npm install --legacy-peer-deps
-    startCommand: npm start
-    healthCheckPath: /health
+    buildCommand: npm install -g pnpm && pnpm install
+    startCommand: pnpm start
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PNPM_VERSION
+        value: 9.0.0
       - key: PORT
         value: 5000
       - key: MONGO_URI
@@ -25,8 +27,6 @@ services:
       - key: CLOUDINARY_API_SECRET
         sync: false
       - key: REDIS_URL
-        sync: false
-      - key: RESEND_API_KEY
         sync: false
       - key: SENTRY_DSN
         sync: false

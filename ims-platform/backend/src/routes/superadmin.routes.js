@@ -86,6 +86,7 @@ router.get('/settings', settingsCtrl.get);
 router.put('/settings', settingsCtrl.update);
 router.post('/settings/toggle-maintenance', settingsCtrl.toggleMaintenance);
 router.post('/settings/test-db', settingsCtrl.testDbConnection);
+router.post('/settings/test-email', settingsCtrl.testEmailConnection);
 
 // Feature Flags
 router.get('/feature-flags', featureFlagCtrl.list);

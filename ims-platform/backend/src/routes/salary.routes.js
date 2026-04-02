@@ -7,6 +7,7 @@ const { requireHR } = require('../middleware/rbac');
 const ctrl = require('../controllers/salary.controller');
 
 router.get('/', protect, requireHR, ctrl.getSalaries);
+router.get('/preview', protect, requireHR, ctrl.getSalaryPreview);
 router.post('/generate', protect, requireHR, ctrl.generateSalary);
 router.put('/:id/approve', protect, requireHR, ctrl.approveSalary);
 router.put('/:id/hr-approve', protect, requireHR, ctrl.hrApproveSalary);

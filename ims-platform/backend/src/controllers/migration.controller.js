@@ -71,7 +71,7 @@ exports.startMigration = async (req, res) => {
         };
 
         // 4. Run Migration In Background
-        runMigration(req.company, req.tenantDb, targetConn, targetUri).catch(err => {
+        runMigration(req.company, req.tenantDb, targetConn, targetUri, req.body).catch(err => {
             console.error(`[Migration] Fatal error for company ${companyId}:`, err);
             migrationStatuses[companyId].status = 'failed';
             migrationStatuses[companyId].error = err.message;
@@ -97,7 +97,7 @@ exports.getMigrationStatus = async (req, res) => {
 /**
  * Internal Migration Engine
  */
-async function runMigration(company, sourceDb, targetConn, targetUri) {
+async function runMigration(company, sourceDb, targetConn, targetUri, dbConfig = {}) {
     const companyId = company._id.toString();
     const status = migrationStatuses[companyId];
     const modelNames = getTenantModelNames();
@@ -122,19 +122,41 @@ async function runMigration(company, sourceDb, targetConn, targetUri) {
             const SourceModel = sourceDb.model(modelName);
             const TargetModel = targetConn.model(modelName);
 
-            // Fetch all data from source
-            const data = await SourceModel.find({}).lean();
+            // ── Tenant Isolation Check ──────────────────────────────────────────────
+            // If the model has a companyId field, we MUST filter by it to ensure 
+            // only this tenant's data is migrated from a potentially shared source.
+            const query = {};
+            if (SourceModel && SourceModel.schema && SourceModel.schema.paths.companyId) {
+                query.companyId = new mongoose.Types.ObjectId(companyId);
+            }
+
+            // Fetch data from source using the raw collection
+            const data = await SourceModel.collection.find(query).toArray();
             
             if (data.length > 0) {
-                // Clear target first to ensure clean migration if user retried
-                await TargetModel.deleteMany({});
+                console.log(`[Migrate] Found ${data.length} records for ${modelName}`);
+
+                // Clear target first using raw collection
+                await TargetModel.collection.deleteMany({});
+
+                // ── Auto-Seeding companyId ──────────────────────────────────────────
+                // If the source records are missing companyId (legacy data), 
+                // we seed it now to enforce strict isolation in the new DB.
+                const preppedData = data.map(doc => {
+                    const newDoc = { ...doc };
+                    if (SourceModel.schema.paths.companyId && (!newDoc.companyId || newDoc.companyId.toString() !== companyId)) {
+                        newDoc.companyId = new mongoose.Types.ObjectId(companyId);
+                    }
+                    return newDoc;
+                });
                 
-                // Insert in batches if large
+                // Insert in batches using raw collection to bypass Mongoose validation
                 const batchSize = 500;
-                for (let i = 0; i < data.length; i += batchSize) {
-                    const batch = data.slice(i, i + batchSize);
-                    await TargetModel.insertMany(batch);
+                for (let i = 0; i < preppedData.length; i += batchSize) {
+                    const batch = preppedData.slice(i, i + batchSize);
+                    await TargetModel.collection.insertMany(batch);
                 }
+                console.log(`[Migrate] Successfully copied ${data.length} records for ${modelName}`);
             }
 
             status.completedModels++;
@@ -142,11 +164,37 @@ async function runMigration(company, sourceDb, targetConn, targetUri) {
 
         // 5. Finalize Configuration
         console.log(`[Migration] Finalizing platform configuration...`);
+        
+        // Update Settings in the new Database Node so fields are not empty
+        const SettingsModel = targetConn.model('Settings');
+        let settings = await SettingsModel.findOne();
+        if (!settings) settings = new SettingsModel();
+
+        // Update settings document to trigger virtual setters for encryption
+        settings.useManualUri = !!dbConfig.useManualUri;
+        if (dbConfig.useManualUri) {
+            settings.manualUri = targetUri || dbConfig.manualUri;
+        } else {
+            settings.dbHost = dbConfig.dbHost || '';
+            settings.dbPort = Number(dbConfig.dbPort) || 27017;
+            settings.dbUser = dbConfig.dbUser || '';
+            settings.dbPass = dbConfig.dbPass || '';
+            settings.dbName = dbConfig.dbName || '';
+            settings.dbSrv = dbConfig.dbSrv ?? true;
+        }
+        
+        settings.lastDbTestStatus = 'success';
+        settings.lastDbTestDate = new Date();
+        
+        await settings.save();
+
         const CompanyModel = require('../models/superadmin/Company');
-        await CompanyModel.findByIdAndUpdate(companyId, {
-            mongoUri: targetUri,
-            databaseConfigured: true
-        });
+        const companyDoc = await CompanyModel.findById(companyId);
+        if (companyDoc) {
+            companyDoc.mongoUri = targetUri; // Triggers virtual setter (GCM encryption)
+            companyDoc.databaseConfigured = true;
+            await companyDoc.save();
+        }
 
         // Clear Redis cache
         const { redis } = require('../config/redis');

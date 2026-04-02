@@ -1,13 +1,14 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import {
     BookOpen, Search, Globe, Plus, Trash2, Edit2, LayoutDashboard,
     FolderKanban, CheckSquare, Users, CreditCard, Bell, Settings,
     FileText, ShieldCheck, HelpCircle, Save, X, Loader2,
     ChevronRight, ChevronDown, Clock, BarChart, Share2, Printer,
     MessageSquare, ThumbsUp, ThumbsDown, ArrowLeft, ArrowRight,
-    Search as SearchIcon, List, Eye, EyeOff, Sparkles, Hash
+    Search as SearchIcon, List, Eye, EyeOff, Sparkles, Hash, Link as LinkIcon
 } from 'lucide-react';
 import { useSettings } from '../../../lib/settings-context';
 import { useAuth } from '../../../lib/auth-context';
@@ -29,6 +30,22 @@ const CATEGORY_ICONS: Record<string, any> = {
 };
 
 export default function DocsPage() {
+    return (
+        <Suspense fallback={
+            <div className="flex items-center justify-center h-full">
+                <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
+            </div>
+        }>
+            <DocsContent />
+        </Suspense>
+    );
+}
+
+function DocsContent() {
+    const router = useRouter();
+    const searchParams = useSearchParams();
+    const urlSlug = searchParams.get('slug');
+    
     const { company, platform } = useSettings();
     const { user } = useAuth();
     const companyName = company?.companyName || 'Our Company';
@@ -77,11 +94,15 @@ export default function DocsPage() {
             const cats = Object.keys(res.data.documents || {});
             setExpandedCats(cats);
 
-            if (!activeSlug && cats.length > 0) {
-                const firstCat = cats[0];
-                if (res.data.documents[firstCat]?.[0]) {
-                    setActiveSlug(res.data.documents[firstCat][0].slug);
-                    setEditDoc(res.data.documents[firstCat][0]);
+            if (cats.length > 0) {
+                const targetSlug = urlSlug || activeSlug;
+                if (targetSlug) {
+                    viewActiveDoc(targetSlug);
+                } else {
+                    const firstCat = cats[0];
+                    if (res.data.documents[firstCat]?.[0]) {
+                        viewActiveDoc(res.data.documents[firstCat][0].slug);
+                    }
                 }
             }
         } catch (error) {
@@ -149,6 +170,10 @@ export default function DocsPage() {
     const viewActiveDoc = async (slug: string) => {
         if (isEditing) setIsEditing(false);
         setActiveSlug(slug);
+        
+        // Update URL slug without full page reload
+        router.push(`/dashboard/docs?slug=${slug}`, { scroll: false });
+        
         try {
             const res = await api.get(`/api/docs/${slug}`);
             setEditDoc(res.data.document);
@@ -160,6 +185,31 @@ export default function DocsPage() {
 
     const toggleCat = (cat: string) => {
         setExpandedCats(prev => prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat]);
+    };
+
+    const handleCopyLink = () => {
+        if (!editDoc) return;
+        const url = `${window.location.origin}${window.location.pathname}?slug=${editDoc.slug}`;
+        navigator.clipboard.writeText(url);
+        toast.success('Documentation link copied to clipboard!');
+    };
+
+    const handleShare = async () => {
+        if (!editDoc) return;
+        const url = `${window.location.origin}${window.location.pathname}?slug=${editDoc.slug}`;
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: editDoc.title,
+                    text: `Check out this documentation: ${editDoc.title}`,
+                    url: url
+                });
+            } catch (error) {
+                console.error('Error sharing:', error);
+            }
+        } else {
+            handleCopyLink();
+        }
     };
 
     const filteredDocs = useMemo(() => {
@@ -185,9 +235,8 @@ export default function DocsPage() {
                         <BookOpen className="w-6 h-6" />
                     </div>
                     <div>
-                        <h1 className="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2">
+                        <h1 className="text-2xl font-extrabold text-slate-900 tracking-tighter flex items-center gap-2">
                             Knowledge Base
-                            <span className="text-xs bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full font-bold uppercase tracking-widest border border-indigo-100">Enterprise</span>
                         </h1>
                         <p className="text-sm text-gray-500 font-medium">Documentation & Resource Center</p>
                     </div>
@@ -203,16 +252,16 @@ export default function DocsPage() {
                             className="w-80 h-11 pl-11 pr-4 bg-gray-50 border-none rounded-2xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-indigo-100 placeholder-gray-400 transition-all shadow-sm group-hover:bg-gray-100"
                         />
                         {search && (
-                            <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                            <button 
+                                onClick={() => setSearch('')} 
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                title="Clear Search"
+                                aria-label="Clear Search"
+                            >
                                 <X className="w-3.5 h-3.5" />
                             </button>
                         )}
                     </div>
-                    {isAdminOrHR && !isEditing && (
-                        <button onClick={openCreate} className="h-11 px-6 bg-gray-900 text-white rounded-2xl text-sm font-bold flex items-center gap-2 hover:bg-black transition-all shadow-lg active:scale-95">
-                            <Plus className="w-5 h-5" /> New Article
-                        </button>
-                    )}
                 </div>
             </div>
 
@@ -246,10 +295,10 @@ export default function DocsPage() {
                                             className="w-full flex items-center justify-between px-4 py-2 hover:bg-gray-50 rounded-xl group transition-colors"
                                         >
                                             <div className="flex items-center gap-3">
-                                                <div className="w-7 h-7 bg-white border border-gray-100 rounded-lg flex items-center justify-center text-gray-400 group-hover:text-indigo-600 transition-colors">
-                                                    {CATEGORY_ICONS[category] ? React.createElement(CATEGORY_ICONS[category], { className: "w-3.5 h-3.5" }) : <FileText className="w-3.5 h-3.5" />}
+                                                <div className="w-8 h-8 bg-white border border-gray-100 rounded-xl flex items-center justify-center text-gray-400 group-hover:text-indigo-600 group-hover:bg-indigo-50/50 transition-all">
+                                                    {CATEGORY_ICONS[category] ? React.createElement(CATEGORY_ICONS[category], { className: "w-4 h-4" }) : <FileText className="w-4 h-4" />}
                                                 </div>
-                                                <span className="text-[13px] font-bold text-gray-700">{category}</span>
+                                                <span className="text-[14px] font-bold text-slate-700 tracking-tight">{category}</span>
                                             </div>
                                             {expandedCats.includes(category) ? <ChevronDown className="w-3.5 h-3.5 text-gray-300" /> : <ChevronRight className="w-3.5 h-3.5 text-gray-300" />}
                                         </button>
@@ -273,8 +322,8 @@ export default function DocsPage() {
                                                                     : "text-gray-600 hover:text-indigo-600 hover:border-indigo-100 hover:bg-indigo-50 border-transparent"
                                                             )}
                                                         >
-                                                            <div className={clsx("w-1.5 h-1.5 rounded-full transition-all", activeSlug === doc.slug ? "bg-white scale-125" : "bg-gray-300 group-hover:bg-indigo-400")} />
-                                                            <span className="truncate">{doc.title}</span>
+                                                            <div className={clsx("w-1.5 h-1.5 rounded-full transition-all duration-300", activeSlug === doc.slug ? "bg-white scale-150 shadow-[0_0_8px_rgba(255,255,255,0.8)]" : "bg-gray-300 group-hover:bg-indigo-400")} />
+                                                            <span className="flex-1 truncate tracking-tight">{doc.title}</span>
                                                         </button>
                                                     ))}
                                                 </motion.div>
@@ -286,16 +335,7 @@ export default function DocsPage() {
                         </div>
                     </div>
                     
-                    <div className="bg-indigo-600 rounded-3xl p-5 text-white relative overflow-hidden group shadow-xl shadow-indigo-100">
-                        <div className="relative z-10">
-                            <h4 className="text-sm font-black mb-1">Need specialized help?</h4>
-                            <p className="text-xs text-indigo-100 opacity-90 mb-4 font-medium leading-relaxed">Our support engineers are available for priority assistance.</p>
-                            <button className="w-full bg-white text-indigo-600 py-2.5 rounded-xl text-xs font-black shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all">
-                                Open a Ticket
-                            </button>
-                        </div>
-                        <Sparkles className="absolute -right-4 -bottom-4 w-24 h-24 text-indigo-500/20 rotate-12 group-hover:scale-110 transition-transform duration-700" />
-                    </div>
+                    {/* Removed specialized help card to keep UI professional */}
                 </aside>
 
                 {/* Main Content Area */}
@@ -314,6 +354,14 @@ export default function DocsPage() {
                                             </h2>
                                             <p className="text-xs text-gray-500 font-medium mt-1">Markdown support enabled</p>
                                         </div>
+                                        <button 
+                                                onClick={handleShare} 
+                                                className="p-1.5 hover:bg-indigo-50 text-gray-400 hover:text-indigo-600 rounded-lg transition-colors"
+                                                title="Share Documentation"
+                                                aria-label="Share Documentation"
+                                            >
+                                                <Share2 className="w-4 h-4" />
+                                            </button>
                                     </div>
                                     <button onClick={() => setIsEditing(false)} className="w-10 h-10 flex items-center justify-center text-gray-400 hover:text-gray-900 transition-colors">
                                         <X className="w-6 h-6" />
@@ -335,10 +383,12 @@ export default function DocsPage() {
                                             <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">Knowledge Category</label>
                                             <div className="relative">
                                                 <select
-                                                    value={formData.category}
-                                                    onChange={e => setFormData({ ...formData, category: e.target.value })}
-                                                    className="w-full h-11 bg-gray-50 border-none rounded-xl text-sm font-bold focus:ring-2 focus:ring-indigo-100"
-                                                >
+                                                value={formData.category}
+                                                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                                                className="bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-bold text-gray-700 focus:ring-2 focus:ring-indigo-100 outline-none transition-all"
+                                                title="Select Category"
+                                                aria-label="Select Category"
+                                            >
                                                     {Object.keys(CATEGORY_ICONS).map(c => <option key={c} value={c}>{c}</option>)}
                                                 </select>
                                                 <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
@@ -393,45 +443,37 @@ export default function DocsPage() {
                                             <span className="px-3 py-1 bg-indigo-50 text-indigo-600 text-[10px] font-black uppercase tracking-widest rounded-full border border-indigo-100">{editDoc.category}</span>
                                             {!editDoc.published && <span className="px-3 py-1 bg-amber-50 text-amber-600 text-[10px] font-black uppercase tracking-widest rounded-full border border-amber-100 flex items-center gap-1.5"><EyeOff className="w-3 h-3" /> Draft</span>}
                                         </div>
-                                        <h2 className="text-4xl font-black text-gray-900 tracking-tight leading-tight truncate">
+                                        <h2 className="text-5xl font-extrabold text-slate-900 tracking-tighter leading-[1.1] mb-2">
                                             {editDoc.title}
                                         </h2>
                                         <div className="flex items-center gap-6 mt-4 text-xs font-bold text-gray-400">
                                             <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> 6 min read</div>
-                                            <div className="flex items-center gap-1.5"><Eye className="w-3.5 h-3.5" /> 1.2k views</div>
-                                            <div className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> By {editDoc.createdBy?.name || 'System Support'}</div>
                                         </div>
                                     </div>
-                                    {isAdminOrHR && (
-                                        <button onClick={() => openEdit(editDoc)} className="h-11 w-11 flex items-center justify-center bg-gray-50 text-gray-400 hover:text-gray-900 border border-transparent hover:border-gray-200 rounded-2xl transition-all shadow-sm">
-                                            <Edit2 className="w-5 h-5" />
-                                        </button>
-                                    )}
+                                    {/* Edit button removed to keep documentation curated */}
                                 </div>
                                 <div ref={contentRef} className="flex-1 overflow-y-auto px-10 py-10 custom-scrollbar">
                                     <div className="max-w-3xl mx-auto">
-                                        <div className="prose prose-indigo max-w-none prose-h1:font-black prose-h1:text-4xl prose-h2:font-black prose-h2:text-2xl prose-h2:mt-10 prose-h2:pb-2 prose-h2:border-b prose-h3:font-bold prose-p:text-gray-600 prose-p:leading-relaxed prose-li:text-gray-600 prose-code:text-indigo-600 prose-code:bg-indigo-50 prose-code:px-1 prose-code:rounded prose-img:rounded-3xl prose-blockquote:border-l-4 prose-blockquote:border-indigo-600 prose-blockquote:bg-gray-50 prose-blockquote:py-1 prose-blockquote:px-6 prose-blockquote:rounded-r-2xl prose-blockquote:italic text-gray-700 whitespace-pre-wrap">
+                                        <div className="prose prose-slate max-w-none 
+                                            prose-h1:font-extrabold prose-h1:text-6xl prose-h1:tracking-tighter prose-h1:mb-10 prose-h1:text-slate-900
+                                            prose-h2:font-extrabold prose-h2:text-3xl prose-h2:tracking-tight prose-h2:mt-16 prose-h2:mb-8 prose-h2:pb-4 prose-h2:border-b prose-h2:border-slate-100 prose-h2:text-slate-900
+                                            prose-h3:font-bold prose-h3:text-xl prose-h3:text-slate-800 prose-h3:mt-10
+                                            prose-p:text-slate-600 prose-p:text-[18px] prose-p:leading-[1.8] prose-p:mb-8
+                                            prose-li:text-slate-600 prose-li:text-[18px] prose-li:leading-[1.8] prose-li:mb-2
+                                            prose-code:text-indigo-600 prose-code:bg-indigo-50/70 prose-code:px-2 prose-code:py-0.5 prose-code:rounded-lg prose-code:font-bold prose-code:before:content-none prose-code:after:content-none
+                                            prose-img:rounded-[2.5rem] prose-img:shadow-2xl prose-img:shadow-indigo-100/50 prose-img:my-16
+                                            prose-blockquote:border-l-4 prose-blockquote:border-indigo-600 prose-blockquote:bg-indigo-50/30 prose-blockquote:py-6 prose-blockquote:px-10 prose-blockquote:rounded-r-[2rem] prose-blockquote:italic prose-blockquote:text-indigo-900/80 prose-blockquote:my-12
+                                            text-slate-800 whitespace-pre-wrap selection:bg-indigo-100 selection:text-indigo-900">
                                             {editDoc.content}
                                         </div>
                                         
                                         <div className="mt-20 pt-10 border-t border-gray-100 flex flex-col items-center">
-                                            <div className="bg-gray-50 rounded-3xl p-8 w-full max-w-2xl text-center">
-                                                <h4 className="text-lg font-black text-gray-900 mb-2">Was this article helpful?</h4>
-                                                <p className="text-sm text-gray-500 mb-6 font-medium">Your feedback helps us improve our documentation for everyone.</p>
-                                                <div className="flex justify-center gap-6">
-                                                    <button className="flex items-center gap-2 px-6 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-bold text-gray-700 hover:border-indigo-600 hover:text-indigo-600 transition-all shadow-sm hover:shadow-md">
-                                                        <ThumbsUp className="w-4 h-4" /> Yes
-                                                    </button>
-                                                    <button className="flex items-center gap-2 px-6 py-3 bg-white border border-gray-200 rounded-2xl text-sm font-bold text-gray-700 hover:border-indigo-600 hover:text-indigo-600 transition-all shadow-sm hover:shadow-md">
-                                                        <ThumbsDown className="w-4 h-4" /> No
-                                                    </button>
-                                                </div>
-                                            </div>
+                                            {/* Feedback section removed for minimalism */}
                                             
                                             <div className="flex gap-4 mt-12 mb-20">
-                                                <button className="p-3 bg-gray-50 text-gray-400 hover:text-gray-900 rounded-xl transition-all"><Share2 className="w-4 h-4" /></button>
-                                                <button className="p-3 bg-gray-50 text-gray-400 hover:text-gray-900 rounded-xl transition-all"><Printer className="w-4 h-4" /></button>
-                                                <button className="p-3 bg-gray-50 text-gray-400 hover:text-gray-900 rounded-xl transition-all"><MessageSquare className="w-4 h-4" /></button>
+                                                <button onClick={handleShare} title="Share Documentation" className="p-3 bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-xl transition-all shadow-sm"><Share2 className="w-4 h-4" /></button>
+                                                <button onClick={() => window.print()} title="Print Article" className="p-3 bg-gray-50 text-gray-400 hover:text-gray-900 rounded-xl transition-all"><Printer className="w-4 h-4" /></button>
+                                                <button onClick={handleCopyLink} title="Copy External Link" className="p-3 bg-gray-50 text-gray-400 hover:text-gray-900 rounded-xl transition-all"><LinkIcon className="w-4 h-4" /></button>
                                             </div>
                                         </div>
                                     </div>
@@ -449,16 +491,7 @@ export default function DocsPage() {
                                 <p className="mt-4 text-gray-500 max-w-sm font-medium leading-relaxed">
                                     Efficiently search through guides, technical articles, and institutional knowledge to find exactly what you need.
                                 </p>
-                                <div className="mt-12 flex gap-4">
-                                    <div className="px-6 py-3 bg-white border border-gray-100 rounded-2xl shadow-sm">
-                                        <span className="block text-2xl font-black text-indigo-600">84+</span>
-                                        <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Active Articles</span>
-                                    </div>
-                                    <div className="px-6 py-3 bg-white border border-gray-100 rounded-2xl shadow-sm">
-                                        <span className="block text-2xl font-black text-indigo-600">12</span>
-                                        <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Core Modules</span>
-                                    </div>
-                                </div>
+                                {/* Mock stats removed for professional look */}
                             </div>
                         )}
                     </div>
@@ -493,14 +526,7 @@ export default function DocsPage() {
                                     </nav>
                                 </div>
                                 
-                                <div className="p-6 bg-gradient-to-br from-indigo-50 to-white rounded-3xl border border-indigo-100 relative overflow-hidden group">
-                                    <HelpCircle className="w-10 h-10 text-indigo-100 absolute -right-2 -top-2" />
-                                    <h5 className="text-xs font-black text-indigo-900 mb-2">Technical Specs</h5>
-                                    <p className="text-[11px] text-indigo-700/70 font-bold leading-relaxed">View related system technical documentation for developers.</p>
-                                    <button className="mt-4 text-[10px] font-black text-indigo-600 flex items-center gap-1 group-hover:gap-2 transition-all">
-                                        Open Dev Portal <ArrowRight className="w-3 h-3" />
-                                    </button>
-                                </div>
+                                {/* Technical Specs removed to avoid clutter */}
                             </motion.aside>
                         )}
                     </AnimatePresence>

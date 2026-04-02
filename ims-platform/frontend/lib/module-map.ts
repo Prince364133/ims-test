@@ -42,8 +42,6 @@ export const MODULE_MAP: Record<string, ModuleInfo> = {
   // Finance & Accounting
   '/dashboard/finance': { appId: 'finance', moduleId: 'finance-overview' },
   '/dashboard/expenses': { appId: 'finance', moduleId: 'expenses' },
-  '/dashboard/salary/finance': { appId: 'finance', moduleId: 'salary-ledger' }, // Finance view of salary
-  '/dashboard/vendors': { appId: 'finance', moduleId: 'vendors' },
   
   '/dashboard/assets': { appId: 'assets', moduleId: 'assets' },
   
@@ -138,8 +136,7 @@ export const APPS_CONFIG: AppConfig[] = [
             { id: 'finance-overview', name: 'Finance Dashboard' },
             { id: 'invoices', name: 'Invoicing System' },
             { id: 'expenses', name: 'Expense Tracking' },
-            { id: 'salary', name: 'Salary Management' },
-            { id: 'vendors', name: 'Vendor Management' }
+            { id: 'salary', name: 'Salary Management' }
         ]
     },
     { 

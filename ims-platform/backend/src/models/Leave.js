@@ -13,6 +13,9 @@ const leaveSchema = new mongoose.Schema({
     reviewedAt: { type: Date },
     reviewNote: { type: String },
     days: { type: Number, default: 1 },
+    
+    // ── Tenant Isolation ──────────────────────────────────────────────────────
+    companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true },
 }, { timestamps: true, toJSON: { virtuals: true, getters: true }, toObject: { virtuals: true, getters: true } });
 
 module.exports = leaveSchema;

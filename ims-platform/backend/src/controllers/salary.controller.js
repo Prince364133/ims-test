@@ -27,6 +27,10 @@ exports.hrApproveSalary = async (req, res, next) => {
         const { deductions, bonuses, notes } = req.body;
         const salary = await Salary.findOne({ _id: req.params.id, companyId: req.company._id }).populate('employeeId');
         if (!salary) return res.status(404).json({ error: 'Salary record not found' });
+        
+        if (['paid', 'approved'].includes(salary.status)) {
+            return res.status(400).json({ error: `Cannot review salary in '${salary.status}' status` });
+        }
 
         const base = salary.baseSalary || salary.employeeId?.salary || 0;
         const netSalary = Math.max(0, base - (deductions || 0) + (bonuses || 0));
@@ -53,20 +57,46 @@ exports.getMySalaries = async (req, res, next) => {
     } catch (err) { next(err); }
 };
 
+exports.getSalaryPreview = async (req, res, next) => {
+    try {
+        const { employeeId, month } = req.query;
+        if (!employeeId || !month) {
+            return res.status(400).json({ error: 'employeeId and month are required' });
+        }
+        const PayrollService = require('../services/hr/payroll.service');
+        const preview = await PayrollService.calculateMonthlySalary(employeeId, month, req.tenantDb);
+        res.json({ success: true, preview });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    }
+};
+
 exports.generateSalary = async (req, res, next) => {
     try {
         const Salary = req.tenantDb.model('Salary');
-        const { employeeId, month, baseSalary, deductions = 0, bonuses = 0, notes } = req.body;
+        const { 
+            employeeId, month, baseSalary, deductions = 0, bonuses = 0, notes, 
+            totalDays, presentDays, halfDays, absentDays, paidLeaves, unpaidLeaves, perDaySalary 
+        } = req.body;
+
         if (!employeeId || !month || !baseSalary) {
             return res.status(400).json({ error: 'employeeId, month, and baseSalary are required' });
         }
 
-        const netSalary = AnalyticsService.calculateNetSalary(baseSalary, 0, 0, deductions, bonuses);
+        const existing = await Salary.findOne({ employeeId, month, companyId: req.company._id });
+        if (existing && ['paid', 'approved'].includes(existing.status)) {
+            return res.status(400).json({ error: `Salary for this month is already ${existing.status} and cannot be regenerated.` });
+        }
+
+        const netSalary = Math.max(0, Number(baseSalary) - Number(deductions) + Number(bonuses));
         const salary = await Salary.findOneAndUpdate(
             { employeeId, month, companyId: req.company._id },
-            { baseSalary, deductions, bonuses, netSalary, notes, generatedBy: req.user._id, status: 'pending' },
+            { 
+                baseSalary, deductions, bonuses, netSalary, notes, generatedBy: req.user._id, status: 'pending',
+                totalDays, presentDays, halfDays, absentDays, paidLeaves, unpaidLeaves, perDaySalary
+            },
             { upsert: true, new: true, runValidators: true }
-        ).lean();
+        ).populate('employeeId', 'name email').lean();
 
         const AutomationService = require('../services/automation.service');
         await AutomationService.trigger({
@@ -74,7 +104,7 @@ exports.generateSalary = async (req, res, next) => {
             triggeredBy: req.user._id,
             targetUser: employeeId,
             relatedItem: { itemId: salary._id, itemModel: 'Salary' },
-            description: `Salary for ${month} has been generated.`,
+            description: `Salary for ${month} has been generated. Net Payable: ₹${netSalary.toLocaleString()}`,
             metadata: { month, netSalary }
         }, req.tenantDb);
 

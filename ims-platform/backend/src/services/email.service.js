@@ -49,40 +49,81 @@ async function getCompanyInfo(tenantDb) {
 }
 
 /**
- * Get dynamic transporter based on database settings or system fallback
+ * Email Categories for strict isolation
  */
-async function getTransporter(tenantDb) {
-    // 1. Try Tenant Settings first if tenantDb exists
-    if (tenantDb) {
-        const Settings = tenantDb.model('Settings');
-        const settings = await Settings.findOne();
-        if (settings && settings.smtpHost && settings.smtpUser && settings.smtpPass) {
-            return nodemailer.createTransport({
-                host: settings.smtpHost,
-                port: settings.smtpPort,
-                secure: settings.smtpSecure,
-                auth: {
-                    user: settings.smtpUser,
-                    pass: settings.smtpPass,
-                },
-            });
+const CATEGORIES = {
+    SYSTEM: 'system', // Onboarding, Billing, Global Admin Resets
+    WORK: 'work'      // Tasks, Projects, Invoices, HR, Local User Resets
+};
+
+/**
+ * Get dynamic transporter based on category and tenant isolation rules
+ * @param {string} category - 'system' or 'work'
+ * @param {Object} tenantDb - Tenant database connection
+ */
+async function getTransporter(category = CATEGORIES.WORK, tenantDb = null) {
+    // 1. If it's a WORK email, we ONLY use Tenant SMTP
+    if (category === CATEGORIES.WORK) {
+        if (!tenantDb) {
+            console.error('[EmailService] WORK category requires tenantDb context. Aborting.');
+            return null;
+        }
+
+        try {
+            const Settings = tenantDb.model('Settings');
+            const settings = await Settings.findOne();
+            if (settings && settings.smtpHost && settings.smtpUser && settings.smtpPass) {
+                console.log(`[EmailService] [ISOLATION:WORK] Using Tenant SMTP: ${settings.smtpHost}`);
+                return nodemailer.createTransport({
+                    host: settings.smtpHost,
+                    port: settings.smtpPort || 587,
+                    secure: settings.smtpSecure || (settings.smtpPort === 465),
+                    auth: { user: settings.smtpUser, pass: settings.smtpPass },
+                });
+            } else {
+                console.warn(`[EmailService] [ISOLATION:WORK] No SMTP configured for tenant: ${tenantDb.name}. Work emails will NOT be sent.`);
+                return null;
+            }
+        } catch (e) {
+            console.error('[EmailService] [ISOLATION:WORK] Error loading tenant SMTP:', e.message);
+            return null;
         }
     }
 
-    // 2. System Fallback (from .env)
-    if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
-        return nodemailer.createTransport({
-            host: process.env.SMTP_HOST,
-            port: parseInt(process.env.SMTP_PORT) || 587,
-            secure: process.env.SMTP_SECURE === 'true',
-            auth: {
-                user: process.env.SMTP_USER,
-                pass: process.env.SMTP_PASS,
-            },
-        });
+    // 2. If it's a SYSTEM email, we use Platform SMTP or .env fallback
+    if (category === CATEGORIES.SYSTEM) {
+        // Try PlatformSettings (SuperAdmin level)
+        try {
+            const PlatformSettings = require('../models/superadmin/PlatformSettings');
+            const ps = await PlatformSettings.getInstance();
+            if (ps && ps.smtpHost && ps.smtpUser && ps.smtpPass) {
+                console.log(`[EmailService] [ISOLATION:SYSTEM] Using Platform SMTP: ${ps.smtpHost}`);
+                return nodemailer.createTransport({
+                    host: ps.smtpHost,
+                    port: ps.smtpPort || 587,
+                    secure: ps.smtpPort === 465,
+                    auth: { user: ps.smtpUser, pass: ps.smtpPass },
+                });
+            }
+        } catch (e) {
+            console.warn('[EmailService] [ISOLATION:SYSTEM] PlatformSettings SMTP error:', e.message);
+        }
+
+        // Final .env fallback for system level only
+        if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+            console.log(`[EmailService] [ISOLATION:SYSTEM] Using .env SMTP fallback: ${process.env.SMTP_HOST}`);
+            return nodemailer.createTransport({
+                host: process.env.SMTP_HOST,
+                port: parseInt(process.env.SMTP_PORT) || 587,
+                secure: process.env.SMTP_SECURE === 'true',
+                auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+            });
+        }
+
+        console.warn('[EmailService] [ISOLATION:SYSTEM] No platform or .env SMTP configured.');
+        return null;
     }
 
-    console.warn('Email service: SMTP not configured (neither tenant nor system fallback).');
     return null;
 }
 
@@ -91,8 +132,9 @@ async function getTransporter(tenantDb) {
  */
 async function send(options, tenantDb) {
     let logId = null;
+    const category = options.category || CATEGORIES.WORK;
     try {
-        const transporter = await getTransporter(tenantDb);
+        const transporter = await getTransporter(category, tenantDb);
 
         // Logging only if tenantDb provided
         if (tenantDb) {
@@ -109,15 +151,36 @@ async function send(options, tenantDb) {
         }
 
         if (!transporter) {
+            const errorMsg = 'SMTP not configured. Please check your .env or Platform Settings.';
             if (logId && tenantDb) {
                 const EmailLog = tenantDb.model('EmailLog');
-                await EmailLog.findByIdAndUpdate(logId, { errorMessage: 'SMTP not configured' });
+                await EmailLog.findByIdAndUpdate(logId, { errorMessage: errorMsg });
             }
-            return { success: false, error: 'SMTP not configured' };
+            console.error(`[EmailService] Delivery aborted: ${errorMsg}`);
+            return { success: false, error: errorMsg };
+        }
+
+        // Verify connection before sending (optional but good for debugging)
+        if (process.env.NODE_ENV === 'development') {
+            try {
+                await transporter.verify();
+                console.log('[EmailService] SMTP connection verified successfully.');
+            } catch (verifyErr) {
+                console.error('[EmailService] SMTP verification failed:', verifyErr.message);
+                // We'll still try to send, but log the verification failure
+            }
         }
 
         // Get "from" address
         let fromAddress = options.from || process.env.EMAIL_FROM || 'noreply@internal.system';
+        
+        // Check PlatformSettings for global from address
+        try {
+            const PlatformSettings = require('../models/superadmin/PlatformSettings');
+            const ps = await PlatformSettings.getInstance();
+            if (ps && ps.smtpFrom) fromAddress = ps.smtpFrom;
+        } catch (e) {}
+
         if (tenantDb) {
             const Settings = tenantDb.model('Settings');
             const settings = await Settings.findOne();
@@ -424,6 +487,21 @@ async function buildTemplate(templateId, data, tenantDb) {
 
         // --- NEW TEMPLATES ---
 
+        case 'company_welcome':
+            subject = `Welcome to \${company.companyName} — Your Workspace is Ready`;
+            content = `
+                <div style="text-align: center; margin-bottom: 32px;">
+                    <h2 style="margin-bottom: 8px;">Welcome, \${data.name}! 🚀</h2>
+                    <p style="color: #64748b;">Your company workspace <strong>\${company.companyName}</strong> has been successfully configured and is ready for use.</p>
+                </div>
+                
+                <p>We're thrilled to have you on board. You can now start managing your business operations efficiently, customize your settings, and invite your team members.</p>
+                
+                <div style="text-align: center; margin: 40px 0;">
+                    <a href="\${data.loginUrl}" class="button">Access My Dashboard</a>
+                </div>
+            `;
+            break;
         case 'meeting_scheduled':
             subject = `${company.companyName} — Meeting: ${data.meetingTitle}`;
             content = `
@@ -520,6 +598,50 @@ async function buildTemplate(templateId, data, tenantDb) {
                     <p>Date & Time<strong>${data.reviewDate}</strong></p>
                 </div>
                 <a href="${data.ctaUrl}" class="button">View Review Details</a>
+            `;
+            break;
+        case 'goal_assigned':
+            const difficultyColor = data.difficulty === 'heroic' ? '#7c3aed' : (data.difficulty === 'hard' ? '#dc2626' : '#2563eb');
+            subject = `${company.companyName} — New Goal: ${data.goalTitle}`;
+            content = `
+                <div style="text-align: center; margin-bottom: 24px;">
+                    <div style="display: inline-block; padding: 12px; background: #f5f3ff; border-radius: 16px; margin-bottom: 16px;">
+                        <span style="font-size: 32px;">🎯</span>
+                    </div>
+                    <h2 style="margin: 0; color: #1e1b4b;">A New Challenge Awaits!</h2>
+                    <p style="color: #4f46e5; font-weight: 600; margin-top: 4px;">Goal: ${data.goalTitle}</p>
+                </div>
+                
+                <p>Hi ${data.name},</p>
+                <p>A new goal has been set for you. This is more than just a task—it's an opportunity to grow, contribute, and achieve something remarkable.</p>
+                
+                <div class="box" style="border-left: 4px solid ${difficultyColor};">
+                    <p style="margin: 0; font-size: 12px; text-transform: uppercase; color: #6b7280; letter-spacing: 0.05em;">The Vision</p>
+                    <p style="margin: 8px 0 16px 0; font-style: italic; color: #374151;">"${data.motivation || 'To push boundaries and reach new heights.'}"</p>
+                    
+                    <div style="display: grid; grid-template-cols: 1fr 1fr; gap: 12px;">
+                        <div>
+                             <p style="margin: 0; font-size: 11px; color: #9ca3af;">Difficulty</p>
+                             <p style="margin: 2px 0 0 0; font-weight: 700; color: ${difficultyColor};">${data.difficulty?.toUpperCase() || 'MEDIUM'}</p>
+                        </div>
+                        <div>
+                             <p style="margin: 0; font-size: 11px; color: #9ca3af;">Target Date</p>
+                             <p style="margin: 2px 0 0 0; font-weight: 700; color: #111827;">${data.dueDate || 'Ongoing'}</p>
+                        </div>
+                    </div>
+                </div>
+
+                ${data.celebration ? `
+                <div style="margin-top: 20px; padding: 16px; background: #fffbeb; border: 1px dashed #f59e0b; border-radius: 12px;">
+                    <p style="margin: 0; font-size: 13px; color: #92400e;"><strong>The Reward:</strong> ${data.celebration}</p>
+                </div>
+                ` : ''}
+
+                <p style="margin-top: 24px;">Are you ready to make this happen? Let's turn this vision into reality.</p>
+                
+                <div style="text-align: center; margin-top: 32px;">
+                    <a href="${data.ctaUrl}" class="button" style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); padding: 14px 28px; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.2);">Accept the Challenge</a>
+                </div>
             `;
             break;
         case 'document_shared':
@@ -627,14 +749,21 @@ async function buildTemplate(templateId, data, tenantDb) {
 
 // ── Retrofitted original exported methods ────────────────────────────────────────────────────────────
 
-async function sendEmailTemplate(to, templateName, templateData, tenantDb) {
+async function sendEmailTemplate(to, templateName, templateData, tenantDb, category = CATEGORIES.WORK) {
     const { queueEmail } = require('./queue.service');
     const { subject, html } = await buildTemplate(templateName, templateData, tenantDb);
     const tenantId = tenantDb?.companyId || tenantDb?.tenantId || tenantDb?.db?.name;
-    return queueEmail({ to, subject, html, template: templateName, data: templateData, tenantId });
+    return queueEmail({ to, subject, html, template: templateName, data: templateData, tenantId, category });
 }
 
 module.exports = {
+    getTransporter, // Exported for pre-queue checks
+    
+    verifyConfig: async (category, tenantDb) => {
+        const transporter = await getTransporter(category, tenantDb);
+        return !!transporter;
+    },
+
     getTemplatePreview: async (templateId, templateData, tenantDb) => {
         return buildTemplate(templateId, templateData, tenantDb);
     },
@@ -658,16 +787,17 @@ module.exports = {
     },
 
     // Specific legacy functions used across the app
-    sendVerificationEmail: (to, name, verificationUrl, tenantDb) => sendEmailTemplate(to, 'verification', { name, verificationUrl }, tenantDb),
-    sendPasswordResetEmail: (to, name, resetUrl, tenantDb) => sendEmailTemplate(to, 'password_reset', { name, resetUrl }, tenantDb),
-    sendProjectAssignedEmail: (to, name, projectName, projectUrl, tenantDb) => sendEmailTemplate(to, 'project_assigned', { name, projectName, projectUrl }, tenantDb),
-    sendTaskAssignedEmail: (to, name, taskTitle, projectName, taskUrl, tenantDb) => sendEmailTemplate(to, 'task_assigned', { name, taskTitle, projectName, taskUrl }, tenantDb),
-    sendSalaryGeneratedEmail: (to, name, month, netSalary, tenantDb) => sendEmailTemplate(to, 'salary_generated', { name, month, netSalary }, tenantDb),
-    sendSystemAlert: (to, subject, message, tenantDb) => sendEmailTemplate(to, 'system_alert', { subject, message }, tenantDb),
-    sendWelcomeEmail: (user, password, tenantDb) => sendEmailTemplate(user.email, 'welcome', { name: user.name, email: user.email, password }, tenantDb),
-    sendDocumentTagEmail: (to, name, documentName, documentUrl, senderName, tenantDb) => sendEmailTemplate(to, 'document_tagged', { name, documentName, documentUrl, senderName }, tenantDb),
-    sendSalarySlip: (employee, salary, tenantDb) => sendEmailTemplate(employee.email, 'salary_generated', { name: employee.name, month: salary.month, netSalary: salary.netSalary }, tenantDb),
-    sendTaskOverdueEmail: (to, name, taskTitle, dueDate, ctaUrl, tenantDb) => sendEmailTemplate(to, 'task_overdue', { name, taskTitle, dueDate, ctaUrl }, tenantDb),
+    sendVerificationEmail: (to, name, verificationUrl, tenantDb) => sendEmailTemplate(to, 'verification', { name, verificationUrl }, tenantDb, CATEGORIES.WORK),
+    sendPasswordResetEmail: (to, name, resetUrl, tenantDb) => sendEmailTemplate(to, 'password_reset', { name, resetUrl }, tenantDb, CATEGORIES.WORK),
+    sendProjectAssignedEmail: (to, name, projectName, projectUrl, tenantDb) => sendEmailTemplate(to, 'project_assigned', { name, projectName, projectUrl }, tenantDb, CATEGORIES.WORK),
+    sendTaskAssignedEmail: (to, name, taskTitle, projectName, taskUrl, tenantDb) => sendEmailTemplate(to, 'task_assigned', { name, taskTitle, projectName, taskUrl }, tenantDb, CATEGORIES.WORK),
+    sendSalaryGeneratedEmail: (to, name, month, netSalary, tenantDb) => sendEmailTemplate(to, 'salary_generated', { name, month, netSalary }, tenantDb, CATEGORIES.WORK),
+    sendSystemAlert: (to, subject, message, tenantDb) => sendEmailTemplate(to, 'system_alert', { subject, message }, tenantDb, CATEGORIES.SYSTEM),
+    sendWelcomeEmail: (user, password, tenantDb) => sendEmailTemplate(user.email, 'welcome', { name: user.name, email: user.email, password }, tenantDb, CATEGORIES.SYSTEM),
+    sendDocumentTagEmail: (to, name, documentName, documentUrl, senderName, tenantDb) => sendEmailTemplate(to, 'document_tagged', { name, documentName, documentUrl, senderName }, tenantDb, CATEGORIES.WORK),
+    sendSalarySlip: (employee, salary, tenantDb) => sendEmailTemplate(employee.email, 'salary_generated', { name: employee.name, month: salary.month, netSalary: salary.netSalary }, tenantDb, CATEGORIES.WORK),
+    sendTaskOverdueEmail: (to, name, taskTitle, dueDate, ctaUrl, tenantDb) => sendEmailTemplate(to, 'task_overdue', { name, taskTitle, dueDate, ctaUrl }, tenantDb, CATEGORIES.WORK),
+    sendCompanyWelcomeEmail: (to, name, loginUrl, tenantDb) => sendEmailTemplate(to, 'company_welcome', { name, loginUrl }, tenantDb, CATEGORIES.SYSTEM),
 
     sendTransitionalEmail: async (to, subject, data, tenantDb) => {
         const company = await getCompanyInfo(tenantDb);
@@ -680,11 +810,11 @@ module.exports = {
         return send({ to, subject: `${company.companyName} — ${subject}`, html, templateName: 'transitional', templateData: data }, tenantDb);
     },
 
-    sendMeetingEmail: (to, name, meetingTitle, startTime, ctaUrl, tenantDb) => sendEmailTemplate(to, 'meeting_scheduled', { name, meetingTitle, startTime, ctaUrl }, tenantDb),
+    sendMeetingEmail: (to, name, meetingTitle, startTime, ctaUrl, tenantDb) => sendEmailTemplate(to, 'meeting_scheduled', { name, meetingTitle, startTime, ctaUrl }, tenantDb, CATEGORIES.WORK),
 
     sendDocumentWithAttachment: async (to, name, documentName, message, attachment, tenantDb) => {
         const { subject, html } = await buildTemplate('document_attachment', { name, documentName, message }, tenantDb);
-        return send({ to, subject, html, templateName: 'document_attachment', templateData: { name, documentName, message }, attachments: [attachment] }, tenantDb);
+        return send({ to, subject, html, templateName: 'document_attachment', templateData: { name, documentName, message }, attachments: [attachment], category: CATEGORIES.WORK }, tenantDb);
     },
 
     // ── Billing / Subscription Emails ────────────────────────────────────────
@@ -832,55 +962,19 @@ module.exports = {
         `;
         const html = baseLayout(subject, content, company);
 
-        // --- Build system-only transporter (PlatformSettings SMTP → .env fallback) ---
-        let transporter = null;
-        let fromAddress = process.env.EMAIL_FROM || 'noreply@internal.system';
-
-        try {
-            const PlatformSettings = require('../models/superadmin/PlatformSettings');
-            const ps = await PlatformSettings.getInstance();
-            if (ps && ps.smtpHost && ps.smtpUser && ps.smtpPass) {
-                const nodemailer = require('nodemailer');
-                transporter = nodemailer.createTransport({
-                    host: ps.smtpHost,
-                    port: ps.smtpPort || 587,
-                    secure: (ps.smtpPort === 465),
-                    auth: { user: ps.smtpUser, pass: ps.smtpPass },
-                });
-                if (ps.smtpFrom) fromAddress = ps.smtpFrom;
-                console.log('[ForgotPassword] Using PlatformSettings SMTP:', ps.smtpHost);
-            }
-        } catch (psErr) {
-            console.warn('[ForgotPassword] Could not load PlatformSettings SMTP:', psErr.message);
-        }
-
-        // Fallback to .env SMTP
-        if (!transporter) {
-            if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
-                const nodemailer = require('nodemailer');
-                transporter = nodemailer.createTransport({
-                    host: process.env.SMTP_HOST,
-                    port: parseInt(process.env.SMTP_PORT) || 587,
-                    secure: process.env.SMTP_SECURE === 'true',
-                    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-                });
-                if (process.env.EMAIL_FROM) fromAddress = process.env.EMAIL_FROM;
-                console.log('[ForgotPassword] Using .env SMTP:', process.env.SMTP_HOST);
-            }
-        }
-
-        if (!transporter) {
-            console.warn('[ForgotPassword] No system SMTP configured — email not sent.');
-            return { success: false, error: 'System SMTP not configured' };
-        }
-
-        try {
-            const info = await transporter.sendMail({ from: fromAddress, to, subject, html });
-            console.log('[ForgotPassword] Email sent successfully to', to, '| messageId:', info.messageId);
-            return { success: true, messageId: info.messageId };
-        } catch (err) {
-            console.error('[ForgotPassword] Email send error:', err.message);
-            return { success: false, error: err.message };
-        }
+        // Use centralized SMTP transporter
+        return send({ 
+            to, 
+            subject, 
+            html, 
+            templateName: 'forgot_password',
+            category: CATEGORIES.SYSTEM 
+        }, tenantDb);
     },
+
+    async sendGoalAssignedEmail(to, name, goalTitle, motivation, celebration, difficulty, dueDate, ctaUrl, tenantDb) {
+        return sendTransitionalEmail(to, `New Goal: ${goalTitle}`, { 
+            name, goalTitle, motivation, celebration, difficulty, dueDate, ctaUrl, templateOverride: 'goal_assigned' 
+        }, tenantDb);
+    }
 };

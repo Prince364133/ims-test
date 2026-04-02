@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Save, AlertTriangle, Loader2, User, Key, Server, Mail, Settings, Shield, Plus, Building2, Database } from 'lucide-react';
+import { Save, AlertTriangle, Loader2, User, Key, Server, Mail, Settings, Shield, Plus, Building2, Database, Globe, Lock, Info, Eye, EyeOff } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import saApi from '../../../lib/superadmin-api';
 import { useSuperAdmin } from '../../../lib/superadmin-context';
+import MongoSetupGuide from '../../../components/settings/MongoSetupGuide';
+import { useSettings } from '../../../lib/settings-context';
 
 export default function SettingsPage() {
     const { superAdmin, fetchSuperAdmin } = useSuperAdmin();
@@ -12,6 +14,8 @@ export default function SettingsPage() {
     const [form, setForm] = useState<any>({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [testingDb, setTestingDb] = useState(false);
+    const [showGuide, setShowGuide] = useState(false);
 
     const [profileName, setProfileName] = useState('');
     const [profileEmail, setProfileEmail] = useState('');
@@ -23,14 +27,17 @@ export default function SettingsPage() {
 
     const [activeTab, setActiveTab] = useState('platform');
     const [isTesting, setIsTesting] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
 
-    const testDbConnection = async () => {
+
+
+    const testEmailConnection = async () => {
         setIsTesting(true);
         try {
-            const { data } = await saApi.post('/settings/test-db', form);
-            toast.success(data.message);
+            const { data } = await saApi.post('/settings/test-email', form);
+            toast.success(data.message || 'Test email sent successfully');
         } catch (err: any) {
-            toast.error(err.response?.data?.error || 'Connection failed');
+            toast.error(err.response?.data?.error || 'Email connection test failed');
         } finally {
             setIsTesting(false);
         }
@@ -112,8 +119,8 @@ export default function SettingsPage() {
 
     const tabs = [
         { id: 'platform', label: 'Platform Configuration', icon: Settings },
+        { id: 'database', label: 'Database Infrastructure', icon: Database },
         { id: 'smtp', label: 'Email & SMTP', icon: Mail },
-        { id: 'google', label: 'Google Integration', icon: Globe },
         { id: 'profile', label: 'My Security & Profile', icon: Shield },
     ];
 
@@ -146,428 +153,390 @@ export default function SettingsPage() {
 
             {/* Platform Settings Tab */}
             {activeTab === 'platform' && (
-                <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                    {/* Hero Section / Maintenance */}
-                    <div className="relative overflow-hidden rounded-[2.5rem] bg-slate-900 p-1 px-1 shadow-2xl">
-                        <div className={`p-8 sm:p-10 rounded-[2.4rem] flex flex-col md:flex-row items-center justify-between gap-8 transition-all relative overflow-hidden ${form.maintenanceMode ? 'bg-rose-500/10 border-rose-500/20' : 'bg-slate-900 border-slate-800'}`}>
-                            <div className="flex items-center gap-8 relative z-10">
-                                <div className={`w-20 h-20 rounded-3xl flex items-center justify-center border-2 backdrop-blur-xl ${form.maintenanceMode ? 'bg-rose-500/20 text-rose-400 border-rose-500/30' : 'bg-white/5 text-slate-400 border-white/10'}`}>
-                                    <AlertTriangle className="w-10 h-10" />
+                <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-4xl pb-12">
+                    {/* Maintenance Mode */}
+                    <div className="bg-white rounded-[20px] shadow-sm border border-slate-200">
+                        <div className="p-8 flex flex-col md:flex-row items-center justify-between gap-6">
+                            <div className="flex items-center gap-4">
+                                <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${form.maintenanceMode ? 'bg-rose-50' : 'bg-slate-50'}`}>
+                                    <AlertTriangle className={`w-6 h-6 ${form.maintenanceMode ? 'text-rose-600' : 'text-slate-400'}`} />
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-3">
-                                        <h3 className="text-2xl font-black text-white tracking-tight uppercase">Platform State</h3>
-                                        <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${form.maintenanceMode ? 'bg-rose-500 text-white animate-pulse' : 'bg-emerald-500 text-white'}`}>
+                                        <h2 className="text-xl font-bold text-slate-900">Platform State</h2>
+                                        <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${form.maintenanceMode ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
                                             {form.maintenanceMode ? 'Maintenance' : 'Operational'}
                                         </span>
                                     </div>
-                                    <p className="text-sm font-medium text-slate-400 mt-2 max-w-xl leading-relaxed">
-                                        Global traffic control. Enabling maintenance mode redirects all non-administrative users to a custom service portal.
-                                    </p>
+                                    <p className="text-sm text-slate-500 mt-1">Global traffic control. Enabling maintenance mode redirects all non-admin users.</p>
                                 </div>
                             </div>
                             <button type="button" onClick={toggleMaintenance}
-                                className={`px-12 py-5 rounded-2xl text-[12px] font-black uppercase tracking-[0.2em] transition-all shadow-2xl active:scale-95 flex-shrink-0 relative z-10 border-b-4 ${form.maintenanceMode
-                                    ? 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-700 shadow-emerald-500/30'
-                                    : 'bg-rose-600 hover:bg-rose-700 text-white border-rose-800 shadow-rose-600/30'
-                                    }`}>
+                                className={`px-6 py-2.5 text-[13px] font-medium rounded-lg transition-colors flex-shrink-0 ${form.maintenanceMode ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-rose-100 hover:bg-rose-200 text-rose-700'}`}>
                                 {form.maintenanceMode ? 'Resume Operations' : 'Initiate Maintenance'}
                             </button>
                         </div>
                     </div>
 
-                    <form onSubmit={saveSettings} className="grid grid-cols-1 xl:grid-cols-3 gap-8 pb-12">
-                        {/* Primary Configuration Column */}
-                        <div className="xl:col-span-2 space-y-8">
-                            {/* Database Configuration Card */}
-                            <div className="bg-white border-2 border-slate-100 rounded-[2.5rem] shadow-xl shadow-slate-200/50 p-8 sm:p-10 relative overflow-hidden group">
-                                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-50 rounded-full -mr-32 -mt-32 opacity-40 group-hover:scale-110 transition-transform duration-700" />
-
-                                <div className="flex items-center gap-5 mb-10 pb-6 border-b border-slate-100 relative z-10">
-                                    <div className="w-14 h-14 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/40">
-                                        <Database className="w-7 h-7 text-white" />
-                                    </div>
-                                    <div>
-                                        <h2 className="text-xl font-black text-slate-900 tracking-tight uppercase">Infrastructure Node</h2>
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-0.5">Primary cluster configuration for platform-wide systems</p>
-                                    </div>
+                    <form onSubmit={saveSettings} className="space-y-6">
+                        {/* System Preferences */}
+                        <div className="bg-white rounded-[20px] shadow-sm border border-slate-200">
+                            <div className="p-8 border-b border-slate-100 flex items-start gap-4">
+                                <div className="w-12 h-12 rounded-xl bg-sky-50 flex items-center justify-center flex-shrink-0">
+                                    <Settings className="w-6 h-6 text-sky-600" />
                                 </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 relative z-10">
-                                    <div className="md:col-span-8">
-                                        <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Database Cluster Host</label>
-                                        <div className="relative">
-                                            <input type="text" value={form.dbHost || ''} onChange={e => setForm({ ...form, dbHost: e.target.value })}
-                                                placeholder="cluster0.mongodb.net"
-                                                className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all font-mono" />
-                                            <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                                                <label className="flex items-center gap-2 cursor-pointer bg-white px-3 py-1.5 rounded-xl border border-slate-200 hover:border-indigo-300 transition-all">
-                                                    <input type="checkbox" checked={form.dbSrv} onChange={e => setForm({ ...form, dbSrv: e.target.checked })} className="sr-only peer" />
-                                                    <div className={`w-3 h-3 rounded-full ${form.dbSrv ? 'bg-indigo-600 shadow-sm shadow-indigo-500' : 'bg-slate-300'}`} />
-                                                    <span className="text-[9px] font-black uppercase text-slate-500">SRV</span>
-                                                </label>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="md:col-span-4">
-                                        <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Target Port</label>
-                                        <input type="number" value={form.dbPort || ''} onChange={e => setForm({ ...form, dbPort: e.target.value })}
-                                            placeholder="27017" disabled={form.dbSrv}
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all font-mono disabled:opacity-50" />
-                                    </div>
-
-                                    <div className="md:col-span-6">
-                                        <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Administrative Username</label>
-                                        <input type="text" value={form.dbUser || ''} onChange={e => setForm({ ...form, dbUser: e.target.value })}
-                                            placeholder="root-admin"
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all font-mono" />
-                                    </div>
-
-                                    <div className="md:col-span-6">
-                                        <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Secure Passkey</label>
-                                        <input type="password" value={form.dbPass || ''} onChange={e => setForm({ ...form, dbPass: e.target.value })}
-                                            placeholder="••••••••••••"
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all font-mono" />
-                                    </div>
-
-                                    <div className="md:col-span-12">
-                                        <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Default Database Index</label>
-                                        <input type="text" value={form.dbName || ''} onChange={e => setForm({ ...form, dbName: e.target.value })}
-                                            placeholder="platform_main_db"
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all font-mono" />
-                                    </div>
-                                </div>
-
-                                <div className="mt-8 flex flex-col sm:flex-row items-center justify-between p-6 rounded-3xl bg-amber-50 border-2 border-amber-100 relative z-10 gap-4">
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center"><AlertTriangle className="w-5 h-5 text-amber-600" /></div>
-                                        <div>
-                                            <p className="text-xs font-black text-amber-900 uppercase">Critical Infrastructure Warning</p>
-                                            <p className="text-[10px] font-bold text-amber-600/80 uppercase tracking-tight">Changes here update the core connection string. Data persistence relies on these settings.</p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <button type="button" onClick={testDbConnection} disabled={isTesting}
-                                            className="btn-secondary px-6 py-3 text-[10px] font-black uppercase text-amber-700 hover:text-amber-900 border-amber-200 disabled:opacity-50 flex items-center gap-2">
-                                            {isTesting && <Loader2 className="w-3 h-3 animate-spin" />}
-                                            Validate Node
-                                        </button>
-                                        <button type="submit" disabled={saving} onClick={saveSettings}
-                                            className="px-6 py-3 bg-amber-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-amber-700 transition-all shadow-lg shadow-amber-600/20 active:scale-95">
-                                            Apply Node Settings
-                                        </button>
-                                    </div>
+                                <div>
+                                    <h2 className="text-xl font-bold text-slate-900">System Preferences</h2>
+                                    <p className="text-sm text-slate-500 mt-1">Growth parameters, billing settings, and automation policies.</p>
                                 </div>
                             </div>
-
-                            {/* Regional & Branding Grid */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                <div className="bg-white border-2 border-slate-100 rounded-[2.5rem] p-8 shadow-xl shadow-slate-200/40">
-                                    <div className="flex items-center gap-4 mb-8">
-                                        <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center border border-emerald-100"><Shield className="w-5 h-5 text-emerald-600" /></div>
-                                        <h4 className="text-[12px] font-black text-slate-900 uppercase tracking-widest">Growth Parameters</h4>
-                                    </div>
+                            <div className="p-8 space-y-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                     <div className="space-y-6">
                                         <div>
-                                            <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2.5 ml-1">Standard Trial Horizon</label>
-                                            <div className="relative">
-                                                <input type="number" value={form.trialDays || 0} onChange={e => setForm({ ...form, trialDays: +e.target.value })}
-                                                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all" />
-                                                <span className="absolute right-5 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-300 uppercase">Days</span>
-                                            </div>
+                                            <label htmlFor="trialDays" className="block text-[14px] text-slate-800 mb-2">Standard Trial Duration (Days)</label>
+                                            <input id="trialDays" type="number" value={form.trialDays || 0} onChange={e => setForm({ ...form, trialDays: +e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                         <div>
-                                            <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2.5 ml-1">Default Platform Currency</label>
-                                            <select value={form.currency || 'INR'} onChange={e => setForm({ ...form, currency: e.target.value })}
-                                                className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all appearance-none cursor-pointer">
-                                                <option value="INR text-bold">INR (₹) - Indian Rupee</option>
+                                            <label htmlFor="currency" className="block text-[14px] text-slate-800 mb-2">Default Platform Currency</label>
+                                            <select id="currency" value={form.currency || 'INR'} onChange={e => setForm({ ...form, currency: e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all placeholder:text-slate-300 cursor-pointer">
+                                                <option value="INR">INR (₹) - Indian Rupee</option>
                                                 <option value="USD">USD ($) - US Dollar</option>
                                                 <option value="EUR">EUR (€) - Euro</option>
                                                 <option value="GBP">GBP (£) - British Pound</option>
                                             </select>
                                         </div>
                                     </div>
-                                </div>
-
-                                <div className="bg-white border-2 border-slate-100 rounded-[2.5rem] p-8 shadow-xl shadow-slate-200/40">
-                                    <div className="flex items-center gap-4 mb-8">
-                                        <div className="w-10 h-10 rounded-xl bg-sky-50 flex items-center justify-center border border-sky-100"><Settings className="w-5 h-5 text-sky-600" /></div>
-                                        <h4 className="text-[12px] font-black text-slate-900 uppercase tracking-widest">Automation Policy</h4>
-                                    </div>
                                     <div className="space-y-6">
                                         <div>
-                                            <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2.5 ml-1">Max Pay Recovery Retries</label>
-                                            <input type="number" value={form.maxAutopayRetries || 0} onChange={e => setForm({ ...form, maxAutopayRetries: +e.target.value })}
-                                                className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all" />
+                                            <label htmlFor="maxAutopayRetries" className="block text-[14px] text-slate-800 mb-2">Max Pay Recovery Retries</label>
+                                            <input id="maxAutopayRetries" type="number" value={form.maxAutopayRetries || 0} onChange={e => setForm({ ...form, maxAutopayRetries: +e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                         <div>
-                                            <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2.5 ml-1">Recovery Retry Window</label>
-                                            <div className="relative">
-                                                <input type="number" value={form.autopayRetryIntervalDays || 0} onChange={e => setForm({ ...form, autopayRetryIntervalDays: +e.target.value })}
-                                                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all" />
-                                                <span className="absolute right-5 top-1/2 -translate-y-1/2 text-[10px] font-black text-slate-300 uppercase">Days</span>
+                                            <label htmlFor="retryWindow" className="block text-[14px] text-slate-800 mb-2">Recovery Retry Window (Days)</label>
+                                            <input id="retryWindow" type="number" value={form.autopayRetryIntervalDays || 0} onChange={e => setForm({ ...form, autopayRetryIntervalDays: +e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all placeholder:text-slate-300" />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="border-t border-slate-100 pt-6 mt-6">
+                                    <div className="flex items-center justify-between">
+                                        <div>
+                                            <p className="text-[14px] font-medium text-slate-900">Inbound Pipeline Discovery</p>
+                                            <p className="text-[13px] text-slate-500 mt-0.5">Permit unauthorized organizations to discover and register new environments.</p>
+                                        </div>
+                                        <label htmlFor="selfRegistration" className="relative inline-flex items-center cursor-pointer">
+                                            <input id="selfRegistration" type="checkbox" checked={form.allowSelfRegistration ?? true} onChange={e => setForm({ ...form, allowSelfRegistration: e.target.checked })} className="sr-only peer" aria-label="Allow Self Registration" title="Allow Self Registration" />
+                                            <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-600"></div>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Visial Identity & Corporate Nexus */}
+                        <div className="bg-white rounded-[20px] shadow-sm border border-slate-200">
+                            <div className="p-8 border-b border-slate-100 flex items-start gap-4">
+                                <div className="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center flex-shrink-0">
+                                    <Building2 className="w-6 h-6 text-orange-600" />
+                                </div>
+                                <div>
+                                    <h2 className="text-xl font-bold text-slate-900">Corporate Identity & Visuals</h2>
+                                    <p className="text-sm text-slate-500 mt-1">Platform branding and organizational details.</p>
+                                </div>
+                            </div>
+                            <div className="p-8">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                                    <div className="space-y-6">
+                                        <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-widest mb-4 pb-2 border-b border-slate-100">Visual Settings</h3>
+                                        <div>
+                                            <label htmlFor="platformName" className="block text-[14px] text-slate-800 mb-2">Platform Name</label>
+                                            <input id="platformName" aria-label="Platform Name" title="Platform Name" placeholder="Enter Platform Name" type="text" value={form.platformName || ''} onChange={e => setForm({ ...form, platformName: e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
+                                        </div>
+                                        <div>
+                                            <label htmlFor="platformTagline" className="block text-[14px] text-slate-800 mb-2">Platform Tagline</label>
+                                            <input id="platformTagline" aria-label="Platform Tagline" title="Platform Tagline" placeholder="Enter Branding Tagline" type="text" value={form.brandingTagline || ''} onChange={e => setForm({ ...form, brandingTagline: e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
+                                        </div>
+                                        <div>
+                                            <label htmlFor="supportEmail" className="block text-[14px] text-slate-800 mb-2">Support Email</label>
+                                            <input id="supportEmail" type="email" value={form.supportEmail || ''} onChange={e => setForm({ ...form, supportEmail: e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
+                                        </div>
+                                        <div>
+                                            <label htmlFor="themeColor" className="block text-[14px] text-slate-800 mb-2">Theme Color</label>
+                                            <div className="flex items-center gap-3">
+                                                <input id="themeColor" type="color" value={form.themeColor || '#4f46e5'} onChange={e => setForm({ ...form, themeColor: e.target.value })}
+                                                    className="w-12 h-10 bg-white border border-slate-200 rounded-lg p-1 cursor-pointer" title="Pick Theme Color" />
+                                                <input id="themeColorText" type="text" value={form.themeColor || ''} onChange={e => setForm({ ...form, themeColor: e.target.value })}
+                                                    className="flex-1 px-4 py-2 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all font-mono" placeholder="#HEXCOLOR" aria-label="Theme Color HEX Code" />
                                             </div>
+                                        </div>
+                                        <div>
+                                            <label htmlFor="logoUrl" className="block text-[14px] text-slate-800 mb-2">Platform Logo URL</label>
+                                            <input id="logoUrl" type="text" value={form.logoUrl || ''} onChange={e => setForm({ ...form, logoUrl: e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
+                                        </div>
+                                    </div>
+                                    <div className="space-y-6">
+                                        <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-widest mb-4 pb-2 border-b border-slate-100">Corporate Details</h3>
+                                        <div>
+                                            <label htmlFor="legalName" className="block text-[14px] text-slate-800 mb-2">Legal Entity Name</label>
+                                            <input id="legalName" type="text" value={form.companyLegalName || ''} onChange={e => setForm({ ...form, companyLegalName: e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
+                                        </div>
+                                        <div>
+                                            <label htmlFor="companyPhone" className="block text-[14px] text-slate-800 mb-2">Corporate Contact (Phone)</label>
+                                            <input id="companyPhone" type="text" value={form.companyPhone || ''} onChange={e => setForm({ ...form, companyPhone: e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
+                                        </div>
+                                        <div>
+                                            <label htmlFor="companyWebsite" className="block text-[14px] text-slate-800 mb-2">Digital Presence (Website)</label>
+                                            <input id="companyWebsite" type="text" value={form.companyWebsite || ''} onChange={e => setForm({ ...form, companyWebsite: e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
+                                        </div>
+                                        <div>
+                                            <label htmlFor="companyAddress" className="block text-[14px] text-slate-800 mb-2">Headquarters Address</label>
+                                            <textarea id="companyAddress" value={form.companyAddress || ''} onChange={e => setForm({ ...form, companyAddress: e.target.value })}
+                                                rows={3}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        {/* Secondary Navigation / Meta */}
-                        <div className="space-y-8">
-                            {/* Visual Identity Section */}
-                            <div className="bg-white border-2 border-slate-100 rounded-[3rem] p-8 shadow-2xl shadow-slate-200/30 overflow-hidden relative">
-                                <div className="absolute top-0 left-0 w-full h-2 bg-sky-500" />
-                                <h4 className="text-[13px] font-black text-slate-900 uppercase tracking-[0.2em] mb-8 flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-lg bg-sky-600 flex items-center justify-center shadow-lg shadow-sky-500/30">
-                                        <Settings className="w-4 h-4 text-white" />
-                                    </div>
-                                    Visual Identity
-                                </h4>
-
-                                <div className="space-y-6">
-                                    <div className="group">
-                                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] mb-3 ml-1">Platform Name</label>
-                                        <input type="text" value={form.platformName || ''} onChange={e => setForm({ ...form, platformName: e.target.value })}
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:border-sky-500 transition-all group-hover:bg-white" />
-                                    </div>
-                                    <div className="group">
-                                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] mb-3 ml-1">Platform Tagline</label>
-                                        <input type="text" value={form.brandingTagline || ''} onChange={e => setForm({ ...form, brandingTagline: e.target.value })}
-                                            placeholder="Enterprise Management Excellence"
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:border-sky-500 transition-all group-hover:bg-white" />
-                                    </div>
-                                    <div className="group">
-                                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] mb-3 ml-1">Support Endpoint</label>
-                                        <input type="email" value={form.supportEmail || ''} onChange={e => setForm({ ...form, supportEmail: e.target.value })}
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:border-sky-500 transition-all font-mono group-hover:bg-white" />
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="group">
-                                            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] mb-3 ml-1">Brand Theme Color</label>
-                                            <div className="flex items-center gap-3">
-                                                <input type="color" value={form.themeColor || '#4f46e5'} onChange={e => setForm({ ...form, themeColor: e.target.value })}
-                                                    className="w-14 h-14 bg-slate-50 border-2 border-slate-100 rounded-2xl p-1 cursor-pointer focus:outline-none focus:border-sky-500 transition-all" />
-                                                <input type="text" value={form.themeColor || ''} onChange={e => setForm({ ...form, themeColor: e.target.value })}
-                                                    className="flex-1 bg-slate-50 border-2 border-slate-100 rounded-2xl px-4 py-4 text-slate-900 font-bold text-xs focus:outline-none focus:border-sky-500 transition-all font-mono" />
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="group">
-                                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] mb-3 ml-1">Platform Logo URL</label>
-                                        <input type="text" value={form.logoUrl || ''} onChange={e => setForm({ ...form, logoUrl: e.target.value })}
-                                            placeholder="https://example.com/logo.png"
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:border-sky-500 transition-all font-mono group-hover:bg-white text-xs" />
-                                    </div>
-                                    <div className="group">
-                                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] mb-3 ml-1">Favicon URL</label>
-                                        <input type="text" value={form.faviconUrl || ''} onChange={e => setForm({ ...form, faviconUrl: e.target.value })}
-                                            placeholder="https://example.com/favicon.ico"
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:border-sky-500 transition-all font-mono group-hover:bg-white text-xs" />
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Company Information Card */}
-                            <div className="bg-white border-2 border-slate-100 rounded-[3rem] p-8 shadow-2xl shadow-slate-200/30 overflow-hidden relative">
-                                <div className="absolute top-0 left-0 w-full h-2 bg-emerald-500" />
-                                <h4 className="text-[13px] font-black text-slate-900 uppercase tracking-[0.2em] mb-8 flex items-center gap-3">
-                                    <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-500/30">
-                                        <Building2 className="w-4 h-4 text-white" />
-                                    </div>
-                                    Corporate Nexus
-                                </h4>
-
-                                <div className="space-y-6">
-                                    <div className="group">
-                                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] mb-3 ml-1">Legal Entity Name</label>
-                                        <input type="text" value={form.companyLegalName || ''} onChange={e => setForm({ ...form, companyLegalName: e.target.value })}
-                                            placeholder="IMS Global Solutions Ltd."
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:border-emerald-500 transition-all group-hover:bg-white" />
-                                    </div>
-                                    <div className="group">
-                                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] mb-3 ml-1">Headquarters (Address)</label>
-                                        <textarea value={form.companyAddress || ''} onChange={e => setForm({ ...form, companyAddress: e.target.value })}
-                                            rows={3}
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:border-emerald-500 transition-all group-hover:bg-white" />
-                                    </div>
-                                    <div className="group">
-                                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] mb-3 ml-1">Corporate Contact (Phone)</label>
-                                        <input type="text" value={form.companyPhone || ''} onChange={e => setForm({ ...form, companyPhone: e.target.value })}
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:border-emerald-500 transition-all group-hover:bg-white" />
-                                    </div>
-                                    <div className="group">
-                                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] mb-3 ml-1">Digital Presence (Website)</label>
-                                        <input type="text" value={form.companyWebsite || ''} onChange={e => setForm({ ...form, companyWebsite: e.target.value })}
-                                            placeholder="https://imsglobal.com"
-                                            className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-5 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:border-emerald-500 transition-all group-hover:bg-white" />
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Inbound Policy */}
-                            <div className={`p-8 rounded-[3rem] border-2 transition-all relative group shadow-2xl ${form.allowSelfRegistration ? 'bg-indigo-600 border-indigo-700 shadow-indigo-600/20' : 'bg-white border-slate-100 shadow-slate-200/20'}`}>
-                                <h4 className={`text-[13px] font-black uppercase tracking-[0.2em] mb-6 flex items-center gap-3 ${form.allowSelfRegistration ? 'text-white' : 'text-slate-900'}`}>
-                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-lg transition-colors ${form.allowSelfRegistration ? 'bg-white text-indigo-600 shadow-white/20' : 'bg-slate-100 text-slate-400'}`}>
-                                        <Building2 className="w-4 h-4" />
-                                    </div>
-                                    Inbound Pipeline
-                                </h4>
-                                <p className={`text-xs font-medium leading-relaxed mb-8 ${form.allowSelfRegistration ? 'text-indigo-100' : 'text-slate-500'}`}>
-                                    Permit unauthorized organizations to discover and register new environments.
-                                </p>
-                                <div className="flex items-center justify-between bg-black/5 p-4 rounded-2xl backdrop-blur-sm">
-                                    <span className={`text-[10px] font-black uppercase tracking-widest ${form.allowSelfRegistration ? 'text-white' : 'text-slate-400'}`}>
-                                        {form.allowSelfRegistration ? 'Active Discovery' : 'Closed Loop'}
-                                    </span>
-                                    <div className="relative flex items-center">
-                                        <input type="checkbox" checked={form.allowSelfRegistration ?? true}
-                                            onChange={e => setForm({ ...form, allowSelfRegistration: e.target.checked })}
-                                            className="peer sr-only" />
-                                        <div className={`w-12 h-6 rounded-full peer transition-all after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all ${form.allowSelfRegistration ? 'bg-emerald-400 after:translate-x-6 shadow-lg shadow-emerald-500/40' : 'bg-slate-300'}`}></div>
-                                    </div>
-                                </div>
-                            </div>
-
+                        {/* Master Save Button */}
+                        <div className="flex justify-end pt-4 pb-8">
                             <button type="submit" disabled={saving}
-                                className="w-full group relative flex items-center justify-center gap-4 py-8 bg-slate-900 hover:bg-black text-white rounded-[3rem] transition-all transform hover:-translate-y-1 shadow-2xl shadow-slate-900/40 active:scale-95 overflow-hidden">
-                                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
-                                {saving ? <Loader2 className="w-6 h-6 animate-spin text-sky-500" /> : <Save className="w-6 h-6 text-emerald-500" />}
-                                <div className="flex flex-col items-start leading-none">
-                                    <span className="text-[14px] font-black uppercase tracking-[0.25em]">Sync Systems</span>
-                                    <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mt-1">Commit changes to global state</span>
-                                </div>
+                                className="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-[14px] font-medium rounded-lg transition-colors flex items-center gap-2 shadow-sm">
+                                {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5 text-white" />}
+                                Save Global Settings
                             </button>
                         </div>
                     </form>
+                </div>
+            )}
+
+            {/* Database Infrastructure Tab */}
+            {activeTab === 'database' && (
+                <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-4xl pb-12">
+                    <div className="bg-white rounded-[20px] shadow-sm border border-slate-200">
+                        <div className="p-8 border-b border-slate-100 flex items-start justify-between gap-4">
+                            <div className="flex items-start gap-4">
+                                <div className="w-12 h-12 rounded-xl bg-sky-50 flex items-center justify-center flex-shrink-0">
+                                    <Database className="w-6 h-6 text-sky-600" />
+                                </div>
+                                <div>
+                                    <div className="flex items-center gap-3">
+                                        <h2 className="text-xl font-bold text-slate-900">Database Infrastructure</h2>
+                                        <span className="px-2.5 py-0.5 bg-sky-100 text-sky-700 text-[10px] font-bold uppercase tracking-wider rounded-md">
+                                            System Core
+                                        </span>
+                                    </div>
+                                    <p className="text-sm text-slate-500 mt-1">Core system data storage (MongoDB Atlas). This connection powers the entire platform.</p>
+                                </div>
+                            </div>
+                            <button 
+                                onClick={() => setShowGuide(true)}
+                                className="px-4 py-2 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold uppercase tracking-widest rounded-lg border border-slate-200 transition-all flex items-center gap-2"
+                            >
+                                <Info className="w-4 h-4" />
+                                How to Setup?
+                            </button>
+                        </div>
+                        
+                        <div className="p-8">
+                            <div className="bg-sky-50/50 border border-sky-100 rounded-xl p-5 mb-8 flex gap-4">
+                                <div className="text-sky-600 mt-0.5"><Database className="w-5 h-5" /></div>
+                                <div>
+                                    <h3 className="text-sm font-semibold text-sky-900 mb-1">Database Mode: System Native</h3>
+                                    <p className="text-sm text-sky-700/80 leading-relaxed">
+                                        The platform is currently operating on its <strong>Primary System Database</strong>. High-performance native storage is enabled for all platform-level documentation and settings.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="space-y-6">
+                                <div>
+                                    <label className="block text-[14px] text-slate-800 mb-2">Database Connection URI (MongoDB Atlas)</label>
+                                    <input 
+                                        type="text" 
+                                        value={form.superAdminDbUri || ''} 
+                                        onChange={e => setForm({ ...form, superAdminDbUri: e.target.value })}
+                                        placeholder="mongodb+srv://user:pass@cluster.mongodb.net/dbname"
+                                        className="w-full px-4 py-3 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all font-mono placeholder:text-slate-300" 
+                                    />
+                                    <p className="mt-2 text-[11px] text-slate-500">Manual URI override takes precedence over individual host/port fields.</p>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-50">
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">Host Node</label>
+                                            <input type="text" value={form.dbHost || ''} onChange={e => setForm({ ...form, dbHost: e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-slate-50/50 border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 transition-all font-mono" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">Database Name</label>
+                                            <input type="text" value={form.dbName || ''} onChange={e => setForm({ ...form, dbName: e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-slate-50/50 border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 transition-all font-mono" />
+                                        </div>
+                                    </div>
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">Username</label>
+                                            <input type="text" value={form.dbUser || ''} onChange={e => setForm({ ...form, dbUser: e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-slate-50/50 border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 transition-all font-mono" />
+                                        </div>
+                                        <div className="flex gap-4">
+                                            <div className="flex-1">
+                                                <label className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">Password</label>
+                                                <input type="password" value={form.dbPass || ''} onChange={e => setForm({ ...form, dbPass: e.target.value })}
+                                                    className="w-full px-4 py-2.5 bg-slate-50/50 border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 transition-all" />
+                                            </div>
+                                            <div className="w-24">
+                                                <label className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">SRV</label>
+                                                <button 
+                                                    type="button"
+                                                    onClick={() => setForm({ ...form, dbSrv: !form.dbSrv })}
+                                                    className={`w-full py-2.5 rounded-lg border text-xs font-black transition-all ${form.dbSrv ? 'bg-sky-600 border-sky-600 text-white' : 'bg-white border-slate-200 text-slate-400'}`}
+                                                >
+                                                    {form.dbSrv ? 'ENABLED' : 'DISABLED'}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="p-8 border-t border-slate-100 bg-slate-50/50 flex justify-between items-center rounded-b-[20px] gap-4">
+                            <button 
+                                type="button" 
+                                disabled={testingDb}
+                                onClick={async () => {
+                                    setTestingDb(true);
+                                    try {
+                                        const { data } = await saApi.post('/settings/test-db', form);
+                                        toast.success(data.message || 'Connection successful');
+                                    } catch (err: any) {
+                                        toast.error(err.response?.data?.error || 'Database connection failed');
+                                    } finally {
+                                        setTestingDb(false);
+                                    }
+                                }}
+                                className="px-5 py-2 text-sm bg-white border border-sky-200 text-sky-600 hover:bg-sky-50 rounded-lg transition-colors flex items-center gap-2 font-medium"
+                            >
+                                {testingDb ? <Loader2 className="w-4 h-4 animate-spin" /> : <Database className="w-4 h-4 text-sky-500" />}
+                                Test Connection
+                            </button>
+                            <button 
+                                type="button" 
+                                disabled={saving}
+                                onClick={saveSettings}
+                                className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-[13px] font-medium rounded-lg transition-colors flex items-center gap-2 active:scale-95 shadow-sm"
+                            >
+                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4 text-white" />}
+                                Save Infrastructure
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
 
             {/* SMTP configuration Tab */}
             {activeTab === 'smtp' && (
-                <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                    <form onSubmit={saveSettings} className="bg-white border-2 border-slate-100 rounded-[3rem] shadow-2xl shadow-slate-200/40 p-10 relative overflow-hidden group">
-                        <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-50 rounded-full -mr-48 -mt-48 opacity-40 group-hover:scale-110 transition-transform duration-1000" />
-
-                        <div className="flex items-center gap-6 mb-12 pb-8 border-b border-slate-100 relative z-10">
-                            <div className="w-16 h-16 rounded-[1.5rem] bg-slate-900 flex items-center justify-center shadow-2xl shadow-slate-900/20">
-                                <Mail className="w-8 h-8 text-indigo-400" />
+                <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-2xl">
+                    <form onSubmit={saveSettings} className="bg-white rounded-[20px] shadow-sm border border-slate-200">
+                        {/* Header */}
+                        <div className="p-8 border-b border-slate-100 flex items-start gap-4">
+                            <div className="w-12 h-12 rounded-xl bg-indigo-50 flex items-center justify-center flex-shrink-0">
+                                <Mail className="w-6 h-6 text-indigo-600" />
                             </div>
                             <div>
-                                <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">SMTP Infrastructure</h2>
-                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-0.5">Global outbound communication matrix</p>
+                                <h2 className="text-xl font-bold text-slate-900">Email Automation (SMTP)</h2>
+                                <p className="text-sm text-slate-500 mt-1">Configure your outgoing mail server credentials.</p>
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 relative z-10">
-                            <div className="md:col-span-9">
-                                <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Relay Endpoint (Host)</label>
-                                <input type="text" value={form.smtpHost || ''} onChange={e => setForm({ ...form, smtpHost: e.target.value })}
-                                    placeholder="smtp.sendgrid.net"
-                                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all font-mono" />
-                            </div>
-                            <div className="md:col-span-3">
-                                <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Traffic Port</label>
-                                <input type="number" value={form.smtpPort || ''} onChange={e => setForm({ ...form, smtpPort: +e.target.value })}
-                                    placeholder="587"
-                                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all font-mono" />
+                        <div className="p-8">
+                            {/* Google Alert */}
+                            <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-5 mb-8 flex gap-4">
+                                <div className="text-indigo-600 mt-0.5"><Info className="w-5 h-5" /></div>
+                                <div>
+                                    <h3 className="text-sm font-semibold text-indigo-900 mb-1">Google Users Note</h3>
+                                    <p className="text-sm text-indigo-700/80 leading-relaxed">
+                                        You <strong>must</strong> create an <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" className="text-indigo-600 font-semibold underline decoration-indigo-300 underline-offset-2">App Password</a> to allow this system to send emails. Standard account passwords will be blocked by Google.
+                                    </p>
+                                </div>
                             </div>
 
-                            <div className="md:col-span-6">
-                                <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Originator Identity (From Email)</label>
-                                <input type="email" value={form.smtpFrom || ''} onChange={e => setForm({ ...form, smtpFrom: e.target.value })}
-                                    placeholder="noreply@platform.com"
-                                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all font-mono" />
-                            </div>
-                            <div className="md:col-span-6">
-                                <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Sender Alias (From Name)</label>
-                                <input type="text" value={form.smtpFromName || ''} onChange={e => setForm({ ...form, smtpFromName: e.target.value })}
-                                    placeholder="Notifications"
-                                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all" />
-                            </div>
-
-                            <div className="md:col-span-6">
-                                <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Authorization Username</label>
-                                <input type="text" value={form.smtpUser || ''} onChange={e => setForm({ ...form, smtpUser: e.target.value })}
-                                    placeholder="apikey"
-                                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all font-mono" />
-                            </div>
-                            <div className="md:col-span-6">
-                                <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Authorization Secret (Passkey)</label>
-                                <input type="password" value={form.smtpPass || ''} onChange={e => setForm({ ...form, smtpPass: e.target.value })}
-                                    placeholder="••••••••••••"
-                                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all font-mono" />
-                            </div>
-                        </div>
-
-                        <div className="mt-12 pt-8 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-6">
-                            <div className="flex items-center gap-4 text-slate-400">
-                                <Shield className="w-5 h-5" />
-                                <span className="text-[10px] font-black uppercase tracking-widest leading-none">Encrypted TLS/SSL protocols are enforced by default</span>
-                            </div>
-                            <button type="submit" disabled={saving}
-                                className="group relative flex items-center gap-4 px-10 py-5 bg-slate-900 hover:bg-black text-white rounded-2xl transition-all shadow-2xl active:scale-95 overflow-hidden">
-                                {saving ? <Loader2 className="w-5 h-5 animate-spin text-indigo-400" /> : <Save className="w-5 h-5 text-emerald-400" />}
-                                <span className="text-[12px] font-black uppercase tracking-[0.2em]">Sync Network Stack</span>
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            )}
-
-            {/* Google Integration Tab */}
-            {activeTab === 'google' && (
-                <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                    <form onSubmit={saveSettings} className="bg-white border-2 border-slate-100 rounded-[3rem] shadow-2xl shadow-slate-200/40 p-10 relative overflow-hidden group">
-                        <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-50 rounded-full -mr-48 -mt-48 opacity-40 group-hover:scale-110 transition-transform duration-1000" />
-
-                        <div className="flex items-center gap-6 mb-12 pb-8 border-b border-slate-100 relative z-10">
-                            <div className="w-16 h-16 rounded-[1.5rem] bg-slate-900 flex items-center justify-center shadow-2xl shadow-slate-900/20">
-                                <Globe className="w-8 h-8 text-emerald-400" />
-                            </div>
-                            <div>
-                                <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Google Infrastructure</h2>
-                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-0.5">Global Google Workspace & Cloud Integration</p>
-                            </div>
-                        </div>
-
-                        <div className="space-y-8 relative z-10">
-                            <div className="group">
-                                <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Google Sheets ID (Global Docs)</label>
-                                <input type="text" value={form.googleSheetsId || ''} onChange={e => setForm({ ...form, googleSheetsId: e.target.value })}
-                                    placeholder="13YsqjdRm6kzm7y-B_jc9jNhk6WJ9kTGv2bPAbYcSGpQ"
-                                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all font-mono" />
-                            </div>
-
-                            <div className="group">
-                                <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Service Account Key (JSON)</label>
-                                <div className="relative">
-                                    <textarea value={form.googleServiceAccount || ''} onChange={e => setForm({ ...form, googleServiceAccount: e.target.value })}
-                                        placeholder='{ "type": "service_account", ... }'
-                                        rows={8}
-                                        className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold text-xs focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all font-mono" />
-                                    <div className="absolute top-4 right-4 animate-pulse">
-                                        <div className="p-2 bg-emerald-500/10 rounded-lg">
-                                            <Lock className="w-4 h-4 text-emerald-500" />
+                            <div className="space-y-6">
+                                <div className="grid grid-cols-1 sm:grid-cols-4 gap-6">
+                                    <div className="sm:col-span-3">
+                                        <label htmlFor="smtpHost" className="block text-[14px] text-slate-800 mb-2">SMTP Host</label>
+                                        <div className="relative">
+                                            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                                <Server className="h-4 w-4 text-slate-400" />
+                                            </div>
+                                            <input id="smtpHost" type="text" value={form.smtpHost || ''} onChange={e => setForm({ ...form, smtpHost: e.target.value })}
+                                                placeholder="smtp.gmail.com"
+                                                className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                     </div>
+                                    <div className="sm:col-span-1">
+                                        <label htmlFor="smtpPort" className="block text-[14px] text-slate-800 mb-2">Port</label>
+                                        <input id="smtpPort" type="number" value={form.smtpPort || ''} onChange={e => setForm({ ...form, smtpPort: +e.target.value })}
+                                            placeholder="587"
+                                            className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-300" />
+                                    </div>
                                 </div>
-                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tight mt-2 px-1">
-                                    Paste the complete JSON key content file from Google Cloud Console. This credential is encrypted at rest.
-                                </p>
+
+                                <div>
+                                    <label htmlFor="smtpUser" className="block text-[14px] text-slate-800 mb-2">SMTP Username (Email Address)</label>
+                                    <input id="smtpUser" type="email" value={form.smtpUser || ''} onChange={e => setForm({ ...form, smtpUser: e.target.value })}
+                                        placeholder="your-email@gmail.com"
+                                        className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-300" />
+                                </div>
+
+                                <div>
+                                    <label htmlFor="smtpPass" className="block text-[14px] text-slate-800 mb-2">SMTP Password / App Password</label>
+                                    <div className="relative">
+                                        <input id="smtpPass" type={showPassword ? 'text' : 'password'} value={form.smtpPass || ''} onChange={e => setForm({ ...form, smtpPass: e.target.value })}
+                                            placeholder="•••••••••••"
+                                            className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-300" />
+                                        <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute flex h-full items-center right-0 top-0 px-3 cursor-pointer p-0 m-0 bg-transparent border-none">
+                                            {showPassword ? <EyeOff className="h-4 w-4 text-slate-400 hover:text-slate-600" /> : <Eye className="h-4 w-4 text-slate-400 hover:text-slate-600" />}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label htmlFor="smtpFrom" className="block text-[14px] text-slate-800 mb-2">"From" Name / Display Name</label>
+                                    <input id="smtpFrom" type="text" value={form.smtpFrom || ''} onChange={e => setForm({ ...form, smtpFrom: e.target.value })}
+                                        placeholder="noreply@internal.system"
+                                        className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-300" />
+                                </div>
                             </div>
                         </div>
 
-                        <div className="mt-12 pt-8 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-6">
-                            <div className="flex items-center gap-4 text-emerald-600/60">
-                                <Shield className="w-5 h-5" />
-                                <span className="text-[10px] font-black uppercase tracking-widest leading-none text-slate-400">AES-256-CBC Encryption enforced for service account credentials</span>
-                            </div>
+                        {/* Footer (implicit auto-save or standalone save btn if needed) */}
+                        <div className="p-8 border-t border-slate-100 bg-slate-50/50 flex justify-between items-center rounded-b-[20px] gap-4">
+                            <button type="button" onClick={testEmailConnection} disabled={isTesting}
+                                className="px-5 py-2 text-sm bg-white border border-indigo-200 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors flex items-center gap-2 font-medium">
+                                {isTesting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4 text-indigo-500" />}
+                                Send Test Email
+                            </button>
                             <button type="submit" disabled={saving}
-                                className="group relative flex items-center gap-4 px-10 py-5 bg-slate-900 hover:bg-black text-white rounded-2xl transition-all shadow-2xl active:scale-95 overflow-hidden">
-                                {saving ? <Loader2 className="w-5 h-5 animate-spin text-emerald-400" /> : <Save className="w-5 h-5 text-emerald-400" />}
-                                <span className="text-[12px] font-black uppercase tracking-[0.2em]">Deploy Google Config</span>
+                                className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[13px] font-medium rounded-lg transition-colors flex items-center gap-2 active:scale-95 shadow-sm">
+                                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4 text-white" />}
+                                Save Settings
                             </button>
                         </div>
                     </form>
@@ -576,99 +545,88 @@ export default function SettingsPage() {
 
             {/* Profile & Security Tab */}
             {activeTab === 'profile' && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-12">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-12 max-w-4xl">
                     {/* Master Profile Identity */}
-                    <form onSubmit={saveProfile} className="bg-white border-2 border-slate-100 rounded-[3rem] shadow-2xl shadow-slate-200/40 p-10 h-fit relative border-t-8 border-t-emerald-500">
-                        <div className="flex items-center gap-6 mb-10 pb-8 border-b border-slate-100">
-                            <div className="w-16 h-16 rounded-2xl bg-emerald-50 flex items-center justify-center border-2 border-emerald-100 shadow-xl shadow-emerald-500/10">
-                                <User className="w-8 h-8 text-emerald-600" />
+                    <form onSubmit={saveProfile} className="bg-white rounded-[20px] shadow-sm border border-slate-200 h-fit">
+                        <div className="p-8 border-b border-slate-100 flex items-start gap-4">
+                            <div className="w-12 h-12 rounded-xl bg-sky-50 flex items-center justify-center flex-shrink-0">
+                                <User className="w-6 h-6 text-sky-600" />
                             </div>
                             <div>
-                                <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Master Profile</h2>
-                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-0.5">Primary administrative identification</p>
+                                <h2 className="text-xl font-bold text-slate-900">Master Profile</h2>
+                                <p className="text-sm text-slate-500 mt-1">Primary administrative identity.</p>
                             </div>
                         </div>
 
-                        <div className="space-y-8">
-                            <div className="group">
-                                <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Universal Descriptor (Name)</label>
-                                <div className="relative">
-                                    <div className="absolute left-0 top-0 bottom-0 w-14 flex items-center justify-center border-r border-slate-100"><User className="w-5 h-5 text-slate-300" /></div>
-                                    <input type="text" value={profileName} onChange={e => setProfileName(e.target.value)} required
-                                        placeholder="Administrator"
-                                        className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl pl-20 pr-6 py-5 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all placeholder:text-slate-300" />
-                                </div>
+                        <div className="p-8 space-y-6">
+                            <div>
+                                <label className="block text-[14px] text-slate-800 mb-2">Full Name</label>
+                                <input type="text" value={profileName} onChange={e => setProfileName(e.target.value)} required
+                                    className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all placeholder:text-slate-300" />
                             </div>
-                            <div className="group">
-                                <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Secure Contact Vector (Email)</label>
-                                <div className="relative">
-                                    <div className="absolute left-0 top-0 bottom-0 w-14 flex items-center justify-center border-r border-slate-100"><Mail className="w-5 h-5 text-slate-300" /></div>
-                                    <input type="email" value={profileEmail} onChange={e => setProfileEmail(e.target.value)} required
-                                        placeholder="admin@platform.com"
-                                        className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl pl-20 pr-6 py-5 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 transition-all font-mono placeholder:text-slate-300" />
-                                </div>
+                            <div>
+                                <label className="block text-[14px] text-slate-800 mb-2">Email Address</label>
+                                <input type="email" value={profileEmail} onChange={e => setProfileEmail(e.target.value)} required
+                                    className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all placeholder:text-slate-300" />
                             </div>
                         </div>
 
-                        <div className="mt-12">
+                        <div className="p-8 border-t border-slate-100 bg-slate-50/50 flex justify-end rounded-b-[20px]">
                             <button type="submit" disabled={savingProfile}
-                                className="w-full group relative flex items-center justify-center gap-4 py-6 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl transition-all shadow-2xl active:scale-95 overflow-hidden">
-                                {savingProfile ? <Loader2 className="w-6 h-6 animate-spin" /> : <Save className="w-6 h-6" />}
-                                <span className="text-[14px] font-black uppercase tracking-[0.2em]">Sync Profile Identity</span>
+                                className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-[13px] font-medium rounded-lg transition-colors flex items-center gap-2 shadow-sm">
+                                {savingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4 text-white" />}
+                                Update Profile
                             </button>
                         </div>
                     </form>
 
-                    {/* Access Control & ROTATION */}
-                    <form onSubmit={savePassword} className="bg-white border-2 border-slate-100 rounded-[3rem] shadow-2xl shadow-slate-200/40 p-10 h-fit relative border-t-8 border-t-rose-500 overflow-hidden">
-                        <div className="absolute top-0 right-0 w-64 h-64 bg-rose-50 rounded-full -mr-32 -mt-32 opacity-30 pointer-events-none" />
-
-                        <div className="flex items-center gap-6 mb-10 pb-8 border-b border-slate-100 relative z-10">
-                            <div className="w-16 h-16 rounded-2xl bg-rose-900 flex items-center justify-center shadow-2xl shadow-rose-900/20">
-                                <Shield className="w-8 h-8 text-rose-400" />
+                    {/* Access Control */}
+                    <form onSubmit={savePassword} className="bg-white rounded-[20px] shadow-sm border border-slate-200 h-fit">
+                        <div className="p-8 border-b border-slate-100 flex items-start gap-4">
+                            <div className="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center flex-shrink-0">
+                                <Shield className="w-6 h-6 text-orange-600" />
                             </div>
                             <div>
-                                <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Access Control</h2>
-                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-0.5">Master credential rotation module</p>
+                                <h2 className="text-xl font-bold text-slate-900">Access Control</h2>
+                                <p className="text-sm text-slate-500 mt-1">Update your secure password.</p>
                             </div>
                         </div>
 
-                        <div className="space-y-8 relative z-10">
-                            <div className="group">
-                                <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">Current Validation Token (Legacy Password)</label>
-                                <div className="relative">
-                                    <div className="absolute left-0 top-0 bottom-0 w-14 flex items-center justify-center border-r border-slate-100"><Key className="w-5 h-5 text-slate-300" /></div>
-                                    <input type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} required placeholder="••••••••"
-                                        className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl pl-20 pr-6 py-5 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 transition-all placeholder:text-slate-300" />
-                                </div>
+                        <div className="p-8 space-y-6">
+                            <div>
+                                <label htmlFor="currentPasswordAdmin" className="block text-[14px] text-slate-800 mb-2">Current Password</label>
+                                <input id="currentPasswordAdmin" type="password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} required
+                                    placeholder="••••••••" title="Current Password"
+                                    className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
                             </div>
-                            <div className="group">
-                                <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-3 ml-1">New Mastery Sequence (Next Password)</label>
-                                <div className="relative">
-                                    <div className="absolute left-0 top-0 bottom-0 w-14 flex items-center justify-center border-r border-slate-100"><Shield className="w-5 h-5 text-slate-300" /></div>
-                                    <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} required placeholder="Minimum 12 characters recommended" minLength={8}
-                                        className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl pl-20 pr-6 py-5 text-slate-900 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 transition-all placeholder:text-slate-300" />
-                                </div>
+                            <div>
+                                <label htmlFor="newPasswordAdmin" className="block text-[14px] text-slate-800 mb-2">New Password</label>
+                                <input id="newPasswordAdmin" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} required minLength={8}
+                                    placeholder="Min 8 characters" title="New Password"
+                                    className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
+                            </div>
+                            <div className="p-4 bg-orange-50/50 rounded-xl border border-orange-100 text-xs text-orange-700 flex items-start gap-3 mt-4">
+                                <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                                <p>This will immediately log out all existing sessions requiring a prompt re-authentication.</p>
                             </div>
                         </div>
 
-                        <div className="mt-12 relative z-10">
+                        <div className="p-8 border-t border-slate-100 bg-slate-50/50 flex justify-end rounded-b-[20px]">
                             <button type="submit" disabled={savingPassword}
-                                className="w-full py-6 bg-rose-600 hover:bg-rose-700 text-white text-[14px] font-black uppercase tracking-[0.2em] rounded-2xl transition-all shadow-2xl active:scale-95 flex items-center justify-center gap-4">
-                                {savingPassword ? <Loader2 className="w-6 h-6 animate-spin" /> : <Shield className="w-6 h-6" />}
-                                Rotate Access Keys
+                                className="px-6 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-[13px] font-medium rounded-lg transition-colors flex items-center gap-2 shadow-sm">
+                                {savingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4 text-white" />}
+                                Change Password
                             </button>
                         </div>
-
-                        <div className="mt-8 p-4 bg-rose-50/50 rounded-2xl border border-rose-100 text-[10px] font-bold text-rose-600 uppercase tracking-tight flex items-center gap-3">
-                            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-                            Critical: This action immediately invalidates current sessions and requires re-authentication.
-                        </div>
                     </form>
-
                 </div>
             )}
 
+            <MongoSetupGuide 
+                show={showGuide} 
+                onClose={() => setShowGuide(false)} 
+                platformName={form.platformName || 'IMS'}
+            />
         </div>
     );
 }
