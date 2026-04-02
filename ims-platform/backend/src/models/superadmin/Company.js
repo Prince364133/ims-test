@@ -78,6 +78,7 @@ const companySchema = new mongoose.Schema({
     databaseConfigured: { type: Boolean, default: false },
     isOnboardingComplete: { type: Boolean, default: false },
     slug: { type: String, unique: true, index: true, sparse: true },
+    logoUrl: { type: String, trim: true }, // Workspace/Company Logo (stored in System Cloudinary)
     metadata: { type: mongoose.Schema.Types.Mixed, default: {} },
 }, { 
     timestamps: true,

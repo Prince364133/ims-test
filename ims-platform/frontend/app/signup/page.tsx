@@ -20,6 +20,8 @@ function SignupForm() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
+    const [logo, setLogo] = useState<File | null>(null);
+    const [logoPreview, setLogoPreview] = useState<string | null>(null);
     const [registering, setRegistering] = useState(false);
 
     // Step 2: DB Config States
@@ -34,15 +36,32 @@ function SignupForm() {
     // Flow control
     const isConfigStep = !!setupToken;
 
+    const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            setLogo(file);
+            setLogoPreview(URL.createObjectURL(file));
+        }
+    };
+
     const handleRegisterCompany = async (e: FormEvent) => {
         e.preventDefault();
         setRegistering(true);
         try {
             const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+            const formData = new FormData();
+            formData.append('companyName', companyName);
+            formData.append('adminName', name);
+            formData.append('adminEmail', email);
+            formData.append('adminPassword', password);
+            if (logo) {
+                formData.append('logo', logo);
+            }
+
             const res = await fetch(`${apiUrl}/api/setup/register-tenant`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ companyName, adminName: name, adminEmail: email, adminPassword: password }),
+                // Note: Don't set Content-Type header with FormData, fetch sets it automatically with boundary
+                body: formData,
             });
             const data = await res.json();
 
@@ -285,6 +304,38 @@ function SignupForm() {
 
                         /* STEP 1: REGISTRATION */
                         <form onSubmit={handleRegisterCompany} className="space-y-5 animate-in fade-in zoom-in-95 duration-300">
+                            {/* Logo Upload Section */}
+                            <div className="flex flex-col items-center justify-center space-y-4 pb-2">
+                                <label className="relative group cursor-pointer">
+                                    <div className={clsx(
+                                        "w-24 h-24 rounded-2xl border-2 border-dashed flex items-center justify-center overflow-hidden transition-all duration-300",
+                                        logoPreview ? "border-blue-500 bg-blue-50/30" : "border-gray-200 bg-gray-50/50 hover:border-blue-400 hover:bg-blue-50/30"
+                                    )}>
+                                        {logoPreview ? (
+                                            <img src={logoPreview} alt="Logo Preview" className="w-full h-full object-contain" />
+                                        ) : (
+                                            <div className="flex flex-col items-center space-y-1 text-gray-400">
+                                                <Building2 className="w-8 h-8" />
+                                                <span className="text-[10px] font-medium tracking-tight">ADD LOGO</span>
+                                            </div>
+                                        )}
+                                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <span className="text-white text-[10px] font-bold">CHANGE</span>
+                                        </div>
+                                    </div>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleLogoChange}
+                                        className="hidden"
+                                    />
+                                </label>
+                                <div className="text-center">
+                                    <p className="text-[10px] text-gray-400 font-medium uppercase tracking-widest">Workspace Identity</p>
+                                    <p className="text-xs text-gray-500 mt-1">Upload your brand logo (Optional)</p>
+                                </div>
+                            </div>
+
                             <div className="space-y-1.5">
                                 <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-blue-600">Company Name</label>
                                 <div className="relative group">

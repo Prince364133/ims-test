@@ -9,6 +9,7 @@ const { exec } = require('child_process');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const dns = require('dns').promises;
+const { uploadToCloudinary } = require('../config/cloudinary');
 
 // Helper to get System Company Model
 function getSystemCompanyModel() {
@@ -82,6 +83,22 @@ exports.registerTenant = async (req, res) => {
 
         const adminPasswordHash = await bcrypt.hash(adminPassword, 12);
 
+        // Handle Optional logo upload
+        let logoUrl = null;
+        if (req.file) {
+            try {
+                const cloudResult = await uploadToCloudinary(req.file.buffer, {
+                    folder: 'ims/logos',
+                    resourceType: 'image'
+                });
+                logoUrl = cloudResult.secure_url;
+                console.log(`✅ Registration logo uploaded to system Cloudinary: ${logoUrl}`);
+            } catch (err) {
+                console.error('[Register Tenant] Logo upload failed:', err.message);
+                // We continue registration even if logo fails, but we log it
+            }
+        }
+
         // Generate a temporary setup token (valid until DB configured)
         const setupToken = crypto.randomBytes(32).toString('hex');
 
@@ -97,6 +114,7 @@ exports.registerTenant = async (req, res) => {
             trialStartDate: new Date(),
             trialEndDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days trial
             slug,  // ← Auto-assigned
+            logoUrl, // ← Stored in system registry
             metadata: { setupToken }
         });
 
@@ -229,11 +247,12 @@ exports.configureTenant = async (req, res) => {
         if (!settings) {
             await TenantSettings.create({
                 companyName: company.companyName,
+                logoUrl: company.logoUrl || null, // Corrected field for Settings.js
                 themeColor: '#4f46e5',
                 emailFrom: 'noreply@internal.system',
                 storageMode: 'cloudinary'
             });
-            console.log(`✅ Default settings seeded for ${company.companyName}`);
+            console.log(`✅ Default settings seeded for ${company.companyName} (Logo: ${!!company.logoUrl})`);
         }
 
         // Seed the Admin User into the Tenant DB
@@ -264,6 +283,7 @@ exports.configureTenant = async (req, res) => {
             await TenantCompanyConfig.create({
                 companyName: company.companyName,
                 companyEmail: company.adminEmail.toLowerCase(),
+                companyLogo: company.logoUrl || null, // Corrected field for CompanyConfig.js
                 // Use default values from schema for enabledApps and enabledModules
             });
             console.log(`✅ Default CompanyConfig seeded for ${company.companyName}`);
