@@ -68,6 +68,7 @@ const platformSettingsSchema = new mongoose.Schema({
     smtpUser: { type: String },
     _smtpPass: { type: String },
     smtpFrom: { type: String },
+    smtpSecure: { type: Boolean, default: false },
     // Feature
     allowSelfRegistration: { type: Boolean, default: true },
     trialDays: { type: Number, default: 14 },

@@ -519,9 +519,22 @@ export default function SettingsPage() {
 
                                 <div>
                                     <label htmlFor="smtpFrom" className="block text-[14px] text-slate-800 mb-2">"From" Name / Display Name</label>
-                                    <input id="smtpFrom" type="text" value={form.smtpFrom || ''} onChange={e => setForm({ ...form, smtpFrom: e.target.value })}
-                                        placeholder="noreply@internal.system"
-                                        className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-300" />
+                                    <div className="flex flex-col gap-4">
+                                        <input id="smtpFrom" type="text" value={form.smtpFrom || ''} onChange={e => setForm({ ...form, smtpFrom: e.target.value })}
+                                            placeholder="noreply@internal.system"
+                                            className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-300" />
+                                        
+                                        <div className="flex items-center justify-between p-4 bg-slate-50/50 rounded-xl border border-slate-100/50">
+                                            <div>
+                                                <p className="text-[13px] font-semibold text-slate-900">SSL/TLS Secure Connection</p>
+                                                <p className="text-[11px] text-slate-500 mt-0.5">Use encrypted connection (Required for Port 465).</p>
+                                            </div>
+                                            <label htmlFor="smtpSecure" className="relative inline-flex items-center cursor-pointer">
+                                                <input id="smtpSecure" type="checkbox" checked={form.smtpSecure || false} onChange={e => setForm({ ...form, smtpSecure: e.target.checked })} className="sr-only peer" aria-label="Use SSL/TLS" title="Use SSL/TLS" />
+                                                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                            </label>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>

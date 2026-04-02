@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
     Building2, Save, Loader2, Mail, Phone, MapPin, Landmark,
-    PenTool, Hash, Globe, Image as ImageIcon, ArrowLeft
+    PenTool, Hash, Globe, Image as ImageIcon, ArrowLeft, Upload
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -33,6 +33,7 @@ export default function CompanyLegalsPage() {
     const router = useRouter();
     const { company, refreshSettings } = useSettings();
     const [loading, setLoading] = useState(false);
+    const [uploading, setUploading] = useState<string | null>(null);
 
     const [formData, setFormData] = useState({
         companyName: '',
@@ -105,6 +106,27 @@ export default function CompanyLegalsPage() {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
+    const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>, field: 'companyLogo' | 'emailLogo') => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        setUploading(field);
+        const data = new FormData();
+        data.append('file', file);
+
+        try {
+            const res = await api.post('/api/branding/logo', data, {
+                headers: { 'Content-Type': 'multipart/form-data' }
+            });
+            setFormData(prev => ({ ...prev, [field]: res.data.url }));
+            toast.success('Logo uploaded and linked');
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || 'Upload failed');
+        } finally {
+            setUploading(null);
+        }
+    };
+
     const handleSave = async () => {
         setLoading(true);
         try {
@@ -146,6 +168,7 @@ export default function CompanyLegalsPage() {
                 <button
                     onClick={handleSave}
                     disabled={loading}
+                    title="Save all configuration changes"
                     className="flex items-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-2xl font-bold text-sm shadow-lg shadow-indigo-100 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all disabled:opacity-50"
                 >
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
@@ -177,12 +200,30 @@ export default function CompanyLegalsPage() {
                             <input name="websiteUrl" value={formData.websiteUrl} onChange={handleChange} className={inputCls + ' pl-10'} placeholder="https://example.com" />
                         </div>
                     </Field>
-                    <Field label="Dashboard Logo URL">
-                        <input name="companyLogo" value={formData.companyLogo} onChange={handleChange} className={inputCls} placeholder="https://drive.google.com/file/d/..." />
+                    <Field label="Dashboard Logo">
+                        <div className="flex gap-2">
+                            <div className="relative flex-1">
+                                <input name="companyLogo" value={formData.companyLogo} onChange={handleChange} className={inputCls} placeholder="https://..." />
+                            </div>
+                            <label className="flex items-center gap-2 px-4 py-2 bg-gray-50 border border-gray-200 rounded-2xl cursor-pointer hover:bg-gray-100 transition-all text-xs font-bold text-gray-600">
+                                {uploading === 'companyLogo' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                                <span>Upload</span>
+                                <input type="file" className="hidden" accept="image/*" onChange={(e) => handleLogoUpload(e, 'companyLogo')} disabled={!!uploading} />
+                            </label>
+                        </div>
                         {formData.companyLogo && <img src={formData.companyLogo} alt="Logo Preview" className="h-10 mt-2 object-contain rounded-lg border border-gray-100 p-1 bg-white" />}
                     </Field>
-                    <Field label="Email Header Logo URL">
-                        <input name="emailLogo" value={formData.emailLogo} onChange={handleChange} className={inputCls} placeholder="Optimized for email (width: 200px)" />
+                    <Field label="Email Header Logo">
+                        <div className="flex gap-2">
+                            <div className="relative flex-1">
+                                <input name="emailLogo" value={formData.emailLogo} onChange={handleChange} className={inputCls} placeholder="https://..." />
+                            </div>
+                            <label className="flex items-center gap-2 px-4 py-2 bg-gray-50 border border-gray-200 rounded-2xl cursor-pointer hover:bg-gray-100 transition-all text-xs font-bold text-gray-600">
+                                {uploading === 'emailLogo' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                                <span>Upload</span>
+                                <input type="file" className="hidden" accept="image/*" onChange={(e) => handleLogoUpload(e, 'emailLogo')} disabled={!!uploading} />
+                            </label>
+                        </div>
                     </Field>
                 </div>
 
@@ -192,11 +233,11 @@ export default function CompanyLegalsPage() {
                     <Field label="Official Email">
                         <div className="relative">
                             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                            <input name="companyEmail" value={formData.companyEmail} onChange={handleChange} className={inputCls + ' pl-10'} placeholder="contact@example.com" />
+                            <input name="companyEmail" value={formData.companyEmail} onChange={handleChange} className={inputCls + ' pl-10'} placeholder="contact@example.com" title="Official company email address" />
                         </div>
                     </Field>
                     <Field label="Support Email">
-                        <input name="supportEmail" value={formData.supportEmail} onChange={handleChange} className={inputCls} placeholder="support@example.com" />
+                        <input name="supportEmail" value={formData.supportEmail} onChange={handleChange} className={inputCls} placeholder="support@example.com" title="Customer support email address" />
                     </Field>
                     <Field label="Phone Number">
                         <div className="relative">
@@ -210,13 +251,13 @@ export default function CompanyLegalsPage() {
                 <SectionHeader icon={MapPin} title="Registered Address" />
                 <div className="space-y-5">
                     <Field label="Street Address">
-                        <textarea name="address" value={formData.address} onChange={handleChange} className={inputCls + ' min-h-[80px] resize-none'} placeholder="123 Business St, Suite 400" />
+                        <textarea name="address" value={formData.address} onChange={handleChange} className={inputCls + ' min-h-[80px] resize-none'} placeholder="123 Business St, Suite 400" title="Company street address" />
                     </Field>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <Field label="City"><input name="city" value={formData.city} onChange={handleChange} className={inputCls} /></Field>
-                        <Field label="State / Province"><input name="state" value={formData.state} onChange={handleChange} className={inputCls} /></Field>
-                        <Field label="Country"><input name="country" value={formData.country} onChange={handleChange} className={inputCls} /></Field>
-                        <Field label="Zip / Postal Code"><input name="postalCode" value={formData.postalCode} onChange={handleChange} className={inputCls} /></Field>
+                        <Field label="City"><input name="city" value={formData.city} onChange={handleChange} className={inputCls} placeholder="City" title="Company city" /></Field>
+                        <Field label="State / Province"><input name="state" value={formData.state} onChange={handleChange} className={inputCls} placeholder="State" title="Company state/province" /></Field>
+                        <Field label="Country"><input name="country" value={formData.country} onChange={handleChange} className={inputCls} placeholder="Country" title="Company country" /></Field>
+                        <Field label="Zip / Postal Code"><input name="postalCode" value={formData.postalCode} onChange={handleChange} className={inputCls} placeholder="Zip Code" title="Company zip code" /></Field>
                     </div>
                 </div>
 
@@ -227,28 +268,28 @@ export default function CompanyLegalsPage() {
                         <input name="gstNumber" value={formData.gstNumber} onChange={handleChange} className={inputCls} placeholder="22AAAAA0000A1Z5" />
                     </Field>
                     <Field label="Registration Number">
-                        <input name="registrationNumber" value={formData.registrationNumber} onChange={handleChange} className={inputCls} />
+                        <input name="registrationNumber" value={formData.registrationNumber} onChange={handleChange} className={inputCls} placeholder="Registration No." title="Company registration number" />
                     </Field>
                 </div>
 
                 {/* ── Banking Details ── */}
                 <SectionHeader icon={Landmark} title="Banking Details (For Invoices / Salaries)" />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    <Field label="Bank Name"><input name="bankName" value={formData.bankName} onChange={handleChange} className={inputCls} /></Field>
-                    <Field label="Account Holder Name"><input name="accountHolderName" value={formData.accountHolderName} onChange={handleChange} className={inputCls} /></Field>
-                    <Field label="Account Number"><input name="bankAccountNumber" value={formData.bankAccountNumber} onChange={handleChange} className={inputCls} /></Field>
-                    <Field label="IFSC / Swift Code"><input name="ifscCode" value={formData.ifscCode} onChange={handleChange} className={inputCls} /></Field>
+                    <Field label="Bank Name"><input name="bankName" value={formData.bankName} onChange={handleChange} className={inputCls} placeholder="Bank Name" title="Bank name" /></Field>
+                    <Field label="Account Holder Name"><input name="accountHolderName" value={formData.accountHolderName} onChange={handleChange} className={inputCls} placeholder="Account Holder" title="Bank account holder name" /></Field>
+                    <Field label="Account Number"><input name="bankAccountNumber" value={formData.bankAccountNumber} onChange={handleChange} className={inputCls} placeholder="Account Number" title="Bank account number" /></Field>
+                    <Field label="IFSC / Swift Code"><input name="ifscCode" value={formData.ifscCode} onChange={handleChange} className={inputCls} placeholder="IFSC/Swift" title="Bank IFSC or Swift code" /></Field>
                 </div>
 
                 {/* ── Attendance & Timing Settings ── */}
                 <SectionHeader icon={Clock} title="Attendance & Shift Settings" />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <Field label="Standard Login Time (HH:MM)">
-                        <input type="time" name="standardStartTime" value={formData.standardStartTime} onChange={handleChange} className={inputCls} />
+                        <input type="time" name="standardStartTime" value={formData.standardStartTime} onChange={handleChange} className={inputCls} title="Standard login time" />
                         <p className="text-[10px] text-gray-400 font-medium mt-1">Daily check-in goal. Late marks after grace period.</p>
                     </Field>
                     <Field label="Standard Logout Time (HH:MM)">
-                        <input type="time" name="standardEndTime" value={formData.standardEndTime} onChange={handleChange} className={inputCls} />
+                        <input type="time" name="standardEndTime" value={formData.standardEndTime} onChange={handleChange} className={inputCls} title="Standard logout time" />
                         <p className="text-[10px] text-gray-400 font-medium mt-1">Daily check-out time. Used for auto-checkout calculation.</p>
                     </Field>
                     <Field label="Late Grace Period (Minutes)">
@@ -294,6 +335,7 @@ export default function CompanyLegalsPage() {
                 <button
                     onClick={handleSave}
                     disabled={loading}
+                    title="Save current configuration"
                     className="flex items-center gap-2 px-10 py-3.5 bg-indigo-600 text-white rounded-2xl font-bold text-sm shadow-xl shadow-indigo-100 hover:bg-indigo-700 hover:-translate-y-0.5 transition-all disabled:opacity-50"
                 >
                     {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}

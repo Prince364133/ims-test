@@ -101,7 +101,7 @@ async function getTransporter(category = CATEGORIES.WORK, tenantDb = null) {
                 return nodemailer.createTransport({
                     host: ps.smtpHost,
                     port: ps.smtpPort || 587,
-                    secure: ps.smtpPort === 465,
+                    secure: ps.smtpSecure !== undefined ? ps.smtpSecure : (ps.smtpPort === 465),
                     auth: { user: ps.smtpUser, pass: ps.smtpPass },
                 });
             }

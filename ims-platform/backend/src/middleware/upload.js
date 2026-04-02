@@ -32,26 +32,48 @@ const upload = multer({
 /**
  * Middleware to handle file uploads to preferred storage mode
  * Multi-tenant aware: fetches settings from req.tenantDb
+ * @param {string} folder - Target folder in storage (e.g. 'logos', 'expenses')
+ * @param {Object} options - { isLogo: boolean }
  */
-function handleUpload(folder = 'general') {
+function handleUpload(folder = 'general', options = {}) {
     return async (req, res, next) => {
         if (!req.file) return next();
 
         // Ensure tenantDb is present
         if (!req.tenantDb) {
-            console.error('[Upload Middleware] tenantDb not found. Check if tenant-db middleware is correctly applied.');
+            console.error('[Upload Middleware] tenantDb not found.');
             return res.status(500).json({ error: 'Tenant context missing for upload' });
         }
 
         try {
             const Settings = req.tenantDb.model('Settings');
             const settings = await Settings.findOne({}).lean();
+            
+            const isLogo = options.isLogo === true || folder === 'logos';
             const preferredMode = settings?.storageMode || 'google_drive';
 
             let result = null;
 
+            // --- STRICT ENFORCEMENT ---
+            // If it's NOT a logo, verify tenant has configured their own storage
+            if (!isLogo) {
+                const isCloudinaryConfigured = !!(settings?.cloudinaryCloudName && settings?.cloudinaryApiKey && settings?.cloudinaryApiSecret);
+                const isDriveConfigured = !!settings?.googleDriveServiceAccount;
+
+                if ((preferredMode === 'cloudinary' && !isCloudinaryConfigured) || 
+                    (preferredMode === 'google_drive' && !isDriveConfigured) ||
+                    preferredMode === 'local') {
+                    return res.status(403).json({ 
+                        error: 'STORAGE_NOT_CONFIGURED', 
+                        message: 'Corporate data security policy requires your own Cloud Storage (Google Drive or Cloudinary) to be configured in Settings before uploading documents, expenses, or photos.' 
+                    });
+                }
+            }
+
             // Attempt Preferred Storage
-            if (preferredMode === 'google_drive') {
+            if (preferredMode === 'google_drive' && (isLogo || settings.googleDriveServiceAccount)) {
+                // Logos usually go to Cloudinary because Drive isn't great for direct public image links
+                // Force Cloudinary for logos if possible, but respect the Drive flow if that's what's here
                 try {
                     const driveResult = await googleDriveService.uploadFile(req.file.buffer, {
                         name: req.file.originalname,
@@ -64,18 +86,27 @@ function handleUpload(folder = 'general') {
                         storageType: 'google_drive'
                     };
                 } catch (err) {
-                    console.warn('[Upload Middleware] Google Drive upload failed, falling back:', err.message);
+                    console.warn('[Upload Middleware] Google Drive upload failed:', err.message);
                 }
-            } else if (preferredMode === 'cloudinary') {
+            } 
+            
+            if (!result && (preferredMode === 'cloudinary' || isLogo)) {
                 try {
+                    // Use tenant credentials if NOT a logo, else fallback to system env if it's a logo
+                    const config = (isLogo && !settings.cloudinaryCloudName) ? {
+                        cloudName: process.env.CLOUDINARY_CLOUD_NAME,
+                        apiKey: process.env.CLOUDINARY_API_KEY,
+                        apiSecret: process.env.CLOUDINARY_API_SECRET
+                    } : {
+                        cloudName: settings.cloudinaryCloudName,
+                        apiKey: settings.cloudinaryApiKey,
+                        apiSecret: settings.cloudinaryApiSecret
+                    };
+
                     const cloudResult = await uploadToCloudinary(req.file.buffer, {
                         folder: `ims/${folder}`,
                         resourceType: req.file.mimetype.startsWith('image') ? 'image' : 'raw',
-                        config: {
-                            cloudName: settings.cloudinaryCloudName,
-                            apiKey: settings.cloudinaryApiKey,
-                            apiSecret: settings.cloudinaryApiSecret
-                        }
+                        config
                     });
                     result = {
                         fileUrl: cloudResult.secure_url,
@@ -83,34 +114,16 @@ function handleUpload(folder = 'general') {
                         storageType: 'cloudinary'
                     };
                 } catch (err) {
-                    console.warn('[Upload Middleware] Cloudinary upload failed, falling back:', err.message);
+                    console.warn('[Upload Middleware] Cloudinary upload failed:', err.message);
                 }
             }
 
-            // Fallback to Local Storage if preferred failed
+            // FINAL CHECK: If no storage succeeded and it's NOT a logo, we fail (Strict Policy)
             if (!result) {
-                const uploadDir = path.join(process.cwd(), 'uploads');
-                if (!fs.existsSync(uploadDir)) {
-                    fs.mkdirSync(uploadDir, { recursive: true });
-                }
-
-                const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-                const fileName = uniqueSuffix + '-' + req.file.originalname;
-                const filePath = path.join(uploadDir, fileName);
-
-                fs.writeFileSync(filePath, req.file.buffer);
-
-                const protocol = req.protocol;
-                const host = req.get('host');
-                const fileUrl = `${protocol}://${host}/uploads/${fileName}`;
-
-                result = {
-                    fileUrl,
-                    fileId: fileName,
-                    storageType: 'local',
-                    isFallback: true,
-                    localPath: filePath
-                };
+                return res.status(500).json({ 
+                    error: 'UPLOAD_FAILED', 
+                    message: 'Storage providers failed to process the file. Please check your storage credentials in Settings.' 
+                });
             }
 
             req.storageResult = result;

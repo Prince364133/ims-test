@@ -14,7 +14,7 @@ exports.get = async (req, res) => {
 exports.update = async (req, res) => {
     try {
         const settings = await PlatformSettings.getInstance();
-        const allowed = ['platformName', 'maintenanceMode', 'maintenanceMessage', 'maxFreeUsers', 'supportEmail', 'logoUrl', 'faviconUrl', 'currency', 'smtpHost', 'smtpPort', 'smtpUser', 'smtpFrom', 'allowSelfRegistration', 'trialDays', 'defaultPlanId', 'smtpPass', 'superAdminDbUri', 'dbHost', 'dbPort', 'dbUser', 'dbPass', 'dbName', 'dbSrv', 'brandingTagline', 'themeColor', 'companyLegalName', 'companyAddress', 'companyPhone', 'companyWebsite'];
+        const allowed = ['platformName', 'maintenanceMode', 'maintenanceMessage', 'maxFreeUsers', 'supportEmail', 'logoUrl', 'faviconUrl', 'currency', 'smtpHost', 'smtpPort', 'smtpUser', 'smtpFrom', 'smtpSecure', 'allowSelfRegistration', 'trialDays', 'defaultPlanId', 'smtpPass', 'superAdminDbUri', 'dbHost', 'dbPort', 'dbUser', 'dbPass', 'dbName', 'dbSrv', 'brandingTagline', 'themeColor', 'companyLegalName', 'companyAddress', 'companyPhone', 'companyWebsite'];
         allowed.forEach(k => { if (req.body[k] !== undefined) settings[k] = req.body[k]; });
         await settings.save();
         res.json({ message: 'Settings updated' });

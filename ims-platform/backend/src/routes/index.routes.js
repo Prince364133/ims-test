@@ -50,6 +50,7 @@ const analyticsRoutes = require('./analytics.routes');
 router.use('/auth', authLimiter, authRoutes);
 router.use('/public', require('./public.routes'));
 router.use('/setup', require('./setup.routes'));
+router.use('/branding', require('./branding.routes'));
 router.use('/webhooks', webhookRoutes);
 router.use('/health', healthRoutes);
 
