@@ -2,6 +2,10 @@ const nextConfig = {
     reactStrictMode: true,
     typescript: { ignoreBuildErrors: true }, // Optimization: Resolve hangs
     eslint: { ignoreDuringBuilds: true },      // Optimization: Resolve hangs
+    transpilePackages: ['lucide-react'],
+    experimental: {
+        optimizePackageImports: ['lucide-react'],
+    },
     images: {
         remotePatterns: [
             { protocol: 'https', hostname: 'res.cloudinary.com' },
