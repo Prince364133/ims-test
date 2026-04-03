@@ -13,14 +13,15 @@ const redis = REDIS_URL
         maxRetriesPerRequest: null, // Required by BullMQ
         enableReadyCheck: false,
         enableOfflineQueue: false, // Don't hang requests if disconnected
-        commandTimeout: 5000,      // Fail fast after 5s
-        tls: REDIS_URL.startsWith('rediss://') ? {} : undefined,
+        commandTimeout: 15000,     // Increase to 15s for stability
+        tls: REDIS_URL.startsWith('rediss://') ? { rejectUnauthorized: false } : undefined,
         retryStrategy: (times) => {
-            if (times > 3) {
-                console.warn('[Redis] Max retries reached. Stopping reconnection attempts.');
-                return null; // Stop retrying
+            const delay = Math.min(times * 100, 5000);
+            if (times > 10) {
+                console.warn('[Redis] Connection failing after 10 attempts. Entering high-latency retry mode.');
+                return 15000; // Keep trying but slowly
             }
-            return Math.min(times * 100, 3000);
+            return delay;
         }
     })
     : null;

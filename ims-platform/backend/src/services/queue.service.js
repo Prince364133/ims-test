@@ -9,81 +9,80 @@ let automationQueue = null;
 
 async function initQueues() {
     if (!redis) {
-        console.warn('[Queue] Skipping queue init — Redis not configured or in error state');
+        console.warn('[Queue] Skipping queue init — Redis not configured');
         return;
     }
 
     try {
         const connection = redis;
 
+        // Verify connection is ready before starting workers
+        if (redis.status !== 'ready') {
+            console.log('[Queue] Waiting for Redis to be ready before initializing workers...');
+            redis.once('ready', () => initQueues());
+            return;
+        }
+
         emailQueue = new Queue('email', { connection });
         notificationQueue = new Queue('notification', { connection });
         automationQueue = new Queue('automation', { connection });
 
-        // ── Email Worker ──────────────────────────────────────────────────────────
-        const emailWorker = new Worker('email', async (job) => {
+        // Helper to handle worker setup and error silencing
+        const setupWorker = (name, processor) => {
+            const w = new Worker(name, processor, { connection, lockDuration: 30000 });
+            
+            w.on('error', (err) => {
+                // Ignore "Command timed out" flooding in logs, BullMQ handles reconnection internally
+                if (err.message.includes('Command timed out')) return;
+                console.error(`[Queue Worker Error: ${name}]`, err.message);
+            });
+
+            w.on('failed', (job, err) => console.error(`[Queue] ${job?.name} failed:`, err.message));
+            
+            // If Redis disconnected, pause the worker to prevent timeout spam
+            redis.on('end', () => w.pause().catch(() => {}));
+            redis.on('ready', () => w.resume().catch(() => {}));
+            
+            return w;
+        };
+
+        // ── Workers ──────────────────────────────────────────────────────────────
+        setupWorker('email', async (job) => {
             const EmailService = require('./email.service');
             const { getTenantDb } = require('../utils/dbManager');
             const { to, subject, html, template, data, tenantId } = job.data;
-
-            try {
-                const tenantDb = await getTenantDb(tenantId);
-                if (template) {
-                    await EmailService.sendTransactEmail({ to, subject, template, data }, tenantDb);
-                } else {
-                    await EmailService.sendEmail({ to, subject, html }, tenantDb);
-                }
-                console.log(`[Queue] Email sent to ${to}: ${subject} (Tenant: ${tenantId})`);
-            } catch (err) {
-                console.error(`[Queue] Email worker error for tenant ${tenantId}:`, err.message);
-                throw err;
+            const tenantDb = await getTenantDb(tenantId);
+            if (template) {
+                await EmailService.sendTransactEmail({ to, subject, template, data }, tenantDb);
+            } else {
+                await EmailService.sendEmail({ to, subject, html }, tenantDb);
             }
-        }, { connection });
-
-        // ── Notification Worker ───────────────────────────────────────────────────
-        const notificationWorker = new Worker('notification', async (job) => {
-            const { getTenantDb } = require('../utils/dbManager');
-            const { tenantId, ...notificationData } = job.data;
-
-            try {
-                const tenantDb = await getTenantDb(tenantId);
-                const NotificationModel = tenantDb.model('Notification');
-                await NotificationModel.create(notificationData);
-                console.log(`[Queue] Notification created for user ${notificationData.userId} in tenant ${tenantId}`);
-            } catch (err) {
-                console.error(`[Queue] Notification worker error for tenant ${tenantId}:`, err.message);
-                throw err;
-            }
-        }, { connection });
-
-        // ── Automation Worker ─────────────────────────────────────────────────────
-        const automationWorker = new Worker('automation', async job => {
-            const { type, data, tenantId } = job.data;
-            const { getTenantDb } = require('../utils/dbManager');
-
-            try {
-                const { triggerN8nWebhook } = require('../routes/webhook.routes');
-                if (type === 'external_webhook') {
-                    await triggerN8nWebhook(data.path, data.payload);
-                } else if (type === 'internal_trigger') {
-                    const AutomationService = require('./automation.service');
-                    const tenantDb = await getTenantDb(tenantId);
-                    await AutomationService.processTrigger(data, tenantDb);
-                }
-            } catch (err) {
-                console.error(`[Queue] Automation worker error [${type}] for tenant ${tenantId}:`, err.message);
-                throw err;
-            }
-        }, { connection });
-
-        [emailWorker, notificationWorker, automationWorker].forEach((w) => {
-            w.on('error', (err) => console.error(`[Queue Worker Error]`, err.message));
-            w.on('failed', (job, err) => console.error(`[Queue] ${job?.name} failed:`, err.message));
         });
 
-        console.log('✅ BullMQ queues initialized (email, notification, automation)');
+        setupWorker('notification', async (job) => {
+            const { getTenantDb } = require('../utils/dbManager');
+            const { tenantId, ...notificationData } = job.data;
+            const tenantDb = await getTenantDb(tenantId);
+            const NotificationModel = tenantDb.model('Notification');
+            await NotificationModel.create(notificationData);
+        });
+
+        setupWorker('automation', async (job) => {
+            const { type, data, tenantId } = job.data;
+            const { getTenantDb } = require('../utils/dbManager');
+            const { triggerN8nWebhook } = require('../routes/webhook.routes');
+            if (type === 'external_webhook') {
+                await triggerN8nWebhook(data.path, data.payload);
+            } else if (type === 'internal_trigger') {
+                const AutomationService = require('./automation.service');
+                const tenantDb = await getTenantDb(tenantId);
+                await AutomationService.processTrigger(data, tenantDb);
+            }
+        });
+
+        console.log('✅ BullMQ queues and workers initialized (email, notification, automation)');
     } catch (err) {
-        console.error('❌ [Queue] Initialization failed. System will run without background workers.', err.message);
+        console.error('❌ [Queue] Initialization failed. System using fallback mode.', err.message);
         emailQueue = null;
         notificationQueue = null;
         automationQueue = null;
