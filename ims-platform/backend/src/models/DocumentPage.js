@@ -39,14 +39,13 @@ const documentPageSchema = new mongoose.Schema({
 });
 
 // Middleware to auto-generate slug from title if not provided
-documentPageSchema.pre('validate', function (next) {
+documentPageSchema.pre('validate', async function () {
     if (this.title && !this.slug) {
         this.slug = this.title
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, '-')
             .replace(/(^-|-$)+/g, '');
     }
-    next();
 });
 
 module.exports = mongoose.models.DocumentPage || mongoose.model('DocumentPage', documentPageSchema);

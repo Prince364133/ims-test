@@ -139,7 +139,6 @@ const navigation = [
             { id: 'emails', name: 'Emails', href: '/dashboard/emails', icon: Mail, roles: ['admin', 'manager', 'hr', 'employee'] },
             { id: 'documents', name: 'Documents', href: '/dashboard/documents', icon: FolderOpen, roles: ['admin', 'manager', 'hr', 'employee'] },
             { id: 'ai-assistant', name: 'AI Assistant', href: '/dashboard/ai', icon: Bot, roles: ['admin', 'manager', 'hr', 'employee'] },
-            { id: 'docs', name: 'Help Center', href: '/dashboard/docs', icon: BookOpen, roles: ['admin', 'manager', 'hr', 'employee'] },
         ]
     },
 
@@ -150,7 +149,6 @@ const navigation = [
         items: [
             { name: 'Apps', href: '/dashboard/settings/apps', icon: LayoutGrid, roles: ['admin'] },
             { name: 'Global Configs', href: '/dashboard/settings/global-configs', icon: Globe, roles: ['admin'] },
-            { name: 'Help & Support', href: '/dashboard/settings/help-support', icon: LifeBuoy, roles: ['admin', 'manager', 'hr'] },
         ]
     },
 ];

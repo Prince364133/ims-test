@@ -17,17 +17,16 @@ export default function HelpIcon({ slug, className, helpText = "Need help with t
 
     return (
         <div className="relative inline-flex items-center">
-            <Link 
-                href={`/dashboard/docs?slug=${slug}`}
+            <div
                 onMouseEnter={() => setShowTooltip(true)}
                 onMouseLeave={() => setShowTooltip(false)}
                 className={clsx(
-                    "inline-flex items-center justify-center rounded-xl text-gray-500 hover:bg-gray-100 hover:text-indigo-600 transition-all duration-300 group",
+                    "inline-flex items-center justify-center rounded-xl text-gray-500 hover:bg-gray-100 hover:text-indigo-600 transition-all duration-300 group cursor-help",
                     className
                 )}
             >
                 <HelpCircle className="w-5 h-5 group-hover:scale-110 transition-transform" />
-            </Link>
+            </div>
 
             <AnimatePresence>
                 {showTooltip && (

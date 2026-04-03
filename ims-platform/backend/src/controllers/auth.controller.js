@@ -321,7 +321,14 @@ exports.login = async (req, res, next) => {
         if (!user || !isMatch) {
             // AUTO-REPAIR: If this is the primary admin and password matches system DB hash but doesn't match/exist in tenant DB
             if (company.adminEmail === email.toLowerCase()) {
-                const isMatchSuper = await bcrypt.compare(password, company.adminPasswordHash);
+                // Ensure we have the adminPasswordHash (it might be deselected by default)
+                if (!company.adminPasswordHash) {
+                    const Company = require('../models/superadmin/Company');
+                    const fullCompany = await Company.findById(company._id).select('+adminPasswordHash');
+                    if (fullCompany) company.adminPasswordHash = fullCompany.adminPasswordHash;
+                }
+
+                const isMatchSuper = await bcrypt.compare(password, company.adminPasswordHash || '');
 
                 if (isMatchSuper) {
                     if (user) {

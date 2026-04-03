@@ -461,20 +461,20 @@ export default function ProjectDetailPage() {
 
                     {/* Recent tasks & Overdue tasks */}
                     <div className="space-y-4">
-                        {visibleTasks.filter(t => t.status !== 'done' && new Date(t.dueDate) < new Date()).length > 0 && (
+                        {visibleTasks.filter(t => t.status !== 'done' && t.dueDate && new Date(t.dueDate) < new Date()).length > 0 && (
                             <div className="card p-5 border-rose-100 bg-rose-50/30">
                                 <h3 className="font-semibold text-rose-900 mb-3 flex items-center gap-2">
                                     <AlertCircle className="w-5 h-5 text-rose-500" />
                                     Overdue Tasks
                                 </h3>
                                 <div className="space-y-2">
-                                    {visibleTasks.filter(t => t.status !== 'done' && new Date(t.dueDate) < new Date()).slice(0, 5).map((task) => {
+                                    {visibleTasks.filter(t => t.status !== 'done' && t.dueDate && new Date(t.dueDate) < new Date()).slice(0, 5).map((task) => {
                                         return (
                                             <div key={task._id} onClick={() => setSelectedTaskId(task._id)} className="flex items-center gap-3 py-2 border-b border-rose-100 last:border-0 cursor-pointer hover:bg-rose-50/50 rounded-lg px-2 transition-colors">
                                                 <div className="w-2 h-2 rounded-full bg-rose-500 flex-shrink-0" />
                                                 <div className="flex-1 min-w-0">
                                                     <p className="text-sm font-semibold text-rose-900 truncate">{task.title}</p>
-                                                    <p className="text-xs text-rose-600/70 truncate">Due: {format(new Date(task.dueDate), 'MMM d, yyyy')}</p>
+                                                    <p className="text-xs text-rose-600/70 truncate">Due: {task.dueDate ? format(new Date(task.dueDate), 'MMM d, yyyy') : 'No due date'}</p>
                                                 </div>
                                                 <span className="text-xs font-bold text-rose-700 bg-rose-100 px-2 py-1 rounded-md">View / Reassign</span>
                                             </div>
@@ -894,9 +894,9 @@ export default function ProjectDetailPage() {
                                             <p className="text-gray-500 text-sm mb-4">{m.description}</p>
                                             <div className="flex items-center gap-4 text-xs font-semibold">
                                                 <span className={clsx("flex items-center gap-1", m.completed ? "text-gray-400" :
-                                                    (new Date(m.dueDate) < new Date() ? "text-red-500" : "text-indigo-600"))}>
+                                                    (m.dueDate && new Date(m.dueDate) < new Date() ? "text-red-500" : "text-indigo-600"))}>
                                                     <Calendar className="w-3.5 h-3.5" />
-                                                    {format(new Date(m.dueDate), 'MMM d, yyyy')}
+                                                    {m.dueDate ? format(new Date(m.dueDate), 'MMM d, yyyy') : 'No due date'}
                                                 </span>
                                                 {isPrivileged && m.autoInvoice && (
                                                     <span className="flex items-center gap-1 text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">

@@ -56,6 +56,7 @@ export const MODULE_MAP: Record<string, ModuleInfo> = {
   '/dashboard/meeting': { appId: 'tools', moduleId: 'meeting' },
   '/dashboard/emails': { appId: 'tools', moduleId: 'emails' },
   '/dashboard/documents': { appId: 'tools', moduleId: 'documents' },
+  '/dashboard/help-support': { appId: 'tools', moduleId: 'docs' },
   '/user-preference': { appId: 'tools', moduleId: 'ai-assistant' }, // AI Assistant lives in prefs for now
 };
 
@@ -171,7 +172,7 @@ export const APPS_CONFIG: AppConfig[] = [
             { id: 'emails', name: 'Email Integration' },
             { id: 'documents', name: 'Document Cloud' },
             { id: 'ai-assistant', name: 'AI Assistant' },
-            { id: 'docs', name: 'Knowledge Base' }
+            { id: 'docs', name: 'Help & Support' }
         ]
     }
 ];

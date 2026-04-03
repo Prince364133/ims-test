@@ -1,12 +1,15 @@
 const mongoose = require('mongoose');
 const DocumentPage = require('../models/DocumentPage');
+const userSchema = require('../models/User');
+const User = mongoose.models.User || mongoose.model('User', userSchema);
+const SuperAdmin = require('../models/superadmin/SuperAdmin');
 require('dotenv').config();
 
 const docs = [
     {
         title: 'Platform Overview',
         category: 'Getting Started',
-        slug: 'dashboard',
+        slug: 'platform-overview',
         content: `# Welcome to the Enterprise IMS Platform
 
 The IMS (Integrated Management System) is your central hub for project tracking, workforce management, and sales automation. This platform is designed to streamline operations and provide real-time insights into your business health.
@@ -32,7 +35,7 @@ The Dashboard provides a 360-degree view of your organization. It aggregates cri
     {
         title: 'Project Management',
         category: 'Projects',
-        slug: 'projects',
+        slug: 'project-management',
         content: `# Project Management Suite
 
 Efficiently manage your organization's projects from conception to completion. This module allows you to organize work, manage budgets, and track progress effectively.
@@ -60,7 +63,7 @@ Use this module whenever you start a new initiative—whether it's a client enga
     {
         title: 'Task & Work Tracking',
         category: 'Projects',
-        slug: 'tasks',
+        slug: 'task-work-tracking',
         content: `# Task Tracking & Assignments
 
 Tasks are the building blocks of your projects. This module ensures that every piece of work is identified, assigned, and tracked through its lifecycle.
@@ -114,7 +117,7 @@ A Lead is any individual or organization that has shown interest in your service
     {
         title: 'HR & Attendance',
         category: 'HR',
-        slug: 'attendance',
+        slug: 'hr-attendance',
         content: `# HR: Attendance & Punctuality
 
 Maintain a disciplined and transparent workforce with integrated attendance tracking. 
@@ -137,7 +140,7 @@ At the end of the month, the Finance module pulls this data to generate accurate
     {
         title: 'Leave & Absence Management',
         category: 'HR',
-        slug: 'leaves',
+        slug: 'leave-management',
         content: `# Leave Management System
 
 A simplified workflow for requesting and approving time off.
@@ -185,7 +188,7 @@ Using the integrated Finance module ensures that your billing is directly linked
     {
         title: 'Expense Tracking',
         category: 'Finance',
-        slug: 'finance-expenses',
+        slug: 'expense-management',
         content: `# Expense Monitoring
 
 Keep your organization's spending in check with categorized expense logging.
@@ -208,7 +211,7 @@ Complete visibility into where the organization's money is going, helping in bud
     {
         title: 'AI Insights & Tools',
         category: 'Security',
-        slug: 'ai-tools',
+        slug: 'ai-insights-tools',
         content: `# Integrated AI Features
 
 Our platform leverages advanced AI to provide predictive insights and content automation.
@@ -236,13 +239,27 @@ async function seedDocs() {
         // Optional: Clear existing platform docs to avoid duplicates
         // await DocumentPage.deleteMany({ slug: { $in: docs.map(d => d.slug) } });
 
+        // Find an admin user to associate these docs with
+        let admin = await User.findOne({ email: process.env.ADMIN_EMAIL || 'admin@instaura.live' });
+        if (!admin) {
+            admin = await User.findOne({ role: 'admin' });
+        }
+        if (!admin) {
+            admin = await User.findOne({ roles: 'admin' });
+        }
+        if (!admin) {
+            admin = await SuperAdmin.findOne(); // Try superadmins collection
+        }
+        if (!admin) {
+            admin = await User.findOne(); // Grab any user if no admin found
+        }
+        
+        if (!admin) {
+            console.error('No user found to associate with docs. Please create a user first.');
+            process.exit(1);
+        }
+
         for (const doc of docs) {
-            // Find a superadmin or admin user to be the creator
-            const admin = await mongoose.model('User').findOne({ role: 'admin' });
-            if (!admin) {
-                console.error('No admin user found to associate with docs. Please create an admin user first.');
-                process.exit(1);
-            }
 
             const existing = await DocumentPage.findOne({ slug: doc.slug });
             if (existing) {
