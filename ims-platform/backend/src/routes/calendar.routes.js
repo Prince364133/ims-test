@@ -83,7 +83,11 @@ async function sendMeetingInvites(event, creator, tenantDb) {
     // Send to all targets
     for (const target of emailTargets) {
         try {
-            await EmailService.sendSystemAlert(target.email, `📅 Meeting Invite: ${event.title}`, htmlBody, tenantDb);
+            await EmailService.notify(target, 'meeting_scheduled', {
+                meetingTitle: event.title,
+                startTime: startTime ? `${dateStr} ${startTime}` : dateStr,
+                ctaUrl: meetingLink || `${process.env.CLIENT_URL}/dashboard/calendar`
+            }, tenantDb);
         } catch (e) {
             console.error(`Failed to send meeting invite to ${target.email}:`, e.message);
         }

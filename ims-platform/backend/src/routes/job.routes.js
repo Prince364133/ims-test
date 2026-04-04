@@ -83,9 +83,9 @@ router.put('/applications/:appId', protect, requireHR, async (req, res, next) =>
                 // Send Welcome Email with Credentials
                 try {
                     const EmailService = require('../services/email.service');
-                    await EmailService.sendWelcomeEmail(user, generatedPassword, req.tenantDb);
+                    await EmailService.notify(user, 'welcome', { password: generatedPassword }, req.tenantDb);
                 } catch (emailErr) {
-                    console.error('Failed to send automated welcome email:', emailErr.message);
+                    console.error('[Jobs] Failed to send automated welcome email:', emailErr.message);
                 }
 
                 await Onboarding.create({

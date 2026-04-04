@@ -55,7 +55,7 @@ class LifecycleService {
             // Notify Admin
             try {
                 const tenantDb = await dbManager.getTenantDb(company._id);
-                await EmailService.sendTrialExpiredEmail(company.adminEmail, company.adminName, tenantDb);
+                await EmailService.notify({ email: company.adminEmail, name: company.adminName }, 'trial_expired', { adminName: company.adminName }, tenantDb);
             } catch (err) {
                 console.error(`[Lifecycle] Email failed for ${company.adminEmail}:`, err.message);
             }
@@ -102,7 +102,7 @@ class LifecycleService {
             try {
                 const daysRemaining = Math.ceil((company.dataDeletionDate - now) / (1000 * 60 * 60 * 24));
                 const tenantDb = await dbManager.getTenantDb(company._id);
-                await EmailService.sendDeletionWarningEmail(company.adminEmail, company.adminName, daysRemaining, company.dataDeletionDate, tenantDb);
+                await EmailService.notify({ email: company.adminEmail, name: company.adminName }, 'deletion_warning', { retentionDays: daysRemaining, deletionDate: company.dataDeletionDate, adminName: company.adminName }, tenantDb);
 
                 // Mark as warned in metadata to avoid spamming
                 company.metadata = { ...company.metadata, deletion_warning_sent: true };

@@ -35,7 +35,7 @@ async function expireSubscriptions() {
         try {
             const admin = await getCompanyAdmin(sub.companyId);
             const tenantDb = await dbManager.getTenantDb(sub.companyId);
-            if (admin) await EmailService.sendTrialExpiredEmail(admin.email, admin.name, tenantDb);
+            if (admin) await EmailService.notify(admin, 'trial_expired', { adminName: admin.name }, tenantDb);
         } catch { /* non-fatal */ }
     }
 
@@ -75,7 +75,7 @@ async function sendExpiryReminders() {
                 const admin = await getCompanyAdmin(sub.companyId);
                 const tenantDb = await dbManager.getTenantDb(sub.companyId);
                 if (admin) {
-                    await EmailService.sendTrialReminderEmail(admin.email, admin.name, daysLeft, tenantDb);
+                    await EmailService.notify(admin, 'trial_reminder', { adminName: admin.name, daysLeft }, tenantDb);
                     sub.remindersSent.push({ type: 'trial', daysLeft });
                     await sub.save();
                     reminderCount++;
@@ -96,7 +96,12 @@ async function sendExpiryReminders() {
                 const tenantDb = await dbManager.getTenantDb(sub.companyId);
                 if (admin) {
                     const planName = sub.planId?.planName || 'Subscription';
-                    await EmailService.sendRenewalReminderEmail(admin.email, admin.name, planName, daysLeft, sub.subscriptionEndDate, tenantDb);
+                    await EmailService.notify(admin, 'renewal_reminder', { 
+                        adminName: admin.name, 
+                        planName, 
+                        daysLeft, 
+                        renewalDate: sub.subscriptionEndDate 
+                    }, tenantDb);
                     sub.remindersSent.push({ type: 'subscription', daysLeft });
                     await sub.save();
                     reminderCount++;

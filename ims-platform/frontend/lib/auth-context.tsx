@@ -33,6 +33,7 @@ interface AuthContextType {
     token: string | null;
     isLoading: boolean;
     login: (email: string, password: string, mfaToken?: string) => Promise<any>;
+    loginWithGoogle: (tokenId: string) => Promise<any>;
     logout: () => Promise<void>;
     setUser: (user: User | null) => void;
     setCompany: (company: Company | null) => void;
@@ -137,8 +138,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         disconnectSocket();
     };
 
+    const loginWithGoogle = async (tokenId: string) => {
+        try {
+            const { data } = await api.post('/api/auth/google', { tokenId });
+            
+            localStorage.setItem('platform_auth_token', data.token);
+            localStorage.setItem('platform_refresh_token', data.refreshToken);
+            
+            document.cookie = `platform_auth_token=${data.token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
+            
+            setToken(data.token);
+            setUser(data.user);
+            setCompany(data.company);
+            api.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
+            updateSocketAuth(data.token);
+            return { company: data.company, token: data.token, refreshToken: data.refreshToken };
+        } catch (err: any) {
+            const structured: any = new Error(err?.response?.data?.error || 'Google login failed');
+            throw structured;
+        }
+    };
+
     return (
-        <AuthContext.Provider value={{ user, company, token, isLoading, login, logout, setUser, setCompany, setToken, refreshUser: fetchMe }}>
+        <AuthContext.Provider value={{ user, company, token, isLoading, login, loginWithGoogle, logout, setUser, setCompany, setToken, refreshUser: fetchMe }}>
             {children}
         </AuthContext.Provider>
     );

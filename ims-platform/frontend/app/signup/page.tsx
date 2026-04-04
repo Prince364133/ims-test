@@ -1,18 +1,20 @@
 'use client';
 
-import { useState, FormEvent, useEffect, Suspense } from 'react';
+import { useState, FormEvent, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
-import { Eye, EyeOff, Lock, Mail, Loader2, User, ChevronRight, Info, Globe, Building2, Database } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, Loader2, User, ChevronRight, Info, Globe, Building2, Database, Rocket, Shield, Clock } from 'lucide-react';
 import { useSettings } from '../../lib/settings-context';
+import { motion, AnimatePresence } from 'framer-motion';
+import { GoogleLogin } from '@react-oauth/google';
+import { jwtDecode } from 'jwt-decode';
 
 function SignupForm() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { platform } = useSettings();
-    const [step, setStep] = useState(1);
 
     // Step 1: Admin & Company Registration States
     const [companyName, setCompanyName] = useState('');
@@ -23,6 +25,9 @@ function SignupForm() {
     const [logo, setLogo] = useState<File | null>(null);
     const [logoPreview, setLogoPreview] = useState<string | null>(null);
     const [registering, setRegistering] = useState(false);
+    
+    // Google Auth State
+    const [googleTokenId, setGoogleTokenId] = useState<string | null>(null);
 
     // Step 2: DB Config States
     const [setupToken, setSetupToken] = useState(searchParams.get('token') || '');
@@ -35,6 +40,19 @@ function SignupForm() {
 
     // Flow control
     const isConfigStep = !!setupToken;
+
+    const handleGoogleSuccess = (credentialResponse: any) => {
+        if (!credentialResponse.credential) return;
+        setGoogleTokenId(credentialResponse.credential);
+        try {
+            const decoded: any = jwtDecode(credentialResponse.credential);
+            if (decoded.name) setName(decoded.name);
+            if (decoded.email) setEmail(decoded.email);
+            toast.success('Google authenticated! Tell us your Company Name to finish setup.', { duration: 5000, icon: '👋' });
+        } catch (e) {
+            toast.error('Failed to parse Google credential.');
+        }
+    };
 
     const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -50,25 +68,32 @@ function SignupForm() {
         try {
             const apiUrl = process.env.NEXT_PUBLIC_API_URL;
             const formData = new FormData();
-            formData.append('companyName', companyName);
-            formData.append('adminName', name);
-            formData.append('adminEmail', email);
-            formData.append('adminPassword', password);
-            if (logo) {
-                formData.append('logo', logo);
+            
+            let endpoint = '/api/setup/register-tenant';
+
+            if (googleTokenId) {
+                endpoint = '/api/setup/register-tenant-google';
+                formData.append('companyName', companyName);
+                formData.append('adminName', name);
+                formData.append('tokenId', googleTokenId);
+                if (logo) formData.append('logo', logo);
+            } else {
+                formData.append('companyName', companyName);
+                formData.append('adminName', name);
+                formData.append('adminEmail', email);
+                formData.append('adminPassword', password);
+                if (logo) formData.append('logo', logo);
             }
 
-            const res = await fetch(`${apiUrl}/api/setup/register-tenant`, {
+            const res = await fetch(`${apiUrl}${endpoint}`, {
                 method: 'POST',
-                // Note: Don't set Content-Type header with FormData, fetch sets it automatically with boundary
                 body: formData,
             });
             const data = await res.json();
 
             if (res.ok) {
-                toast.success('Company registered! Now configure your database.');
+                toast.success('Workspace registered! Now configuring database.', { duration: 4000 });
                 setSetupToken(data.setupToken);
-                // Update URL gently
                 router.replace(`/signup?step=db_config&token=${data.setupToken}`);
             } else {
                 toast.error(data.error || 'Registration failed');
@@ -83,7 +108,6 @@ function SignupForm() {
     const handleConnectDB = async (e: FormEvent) => {
         e.preventDefault();
 
-        // Smart Auto-Correction Logic
         let correctedInput = dbInput;
         if (dbInput.includes('<db_password>') || dbInput.includes('<password>')) {
             if (dbPassword) {
@@ -100,13 +124,11 @@ function SignupForm() {
             }
         }
 
-        // Detect if the user still has placeholders after attempt to fix
         if (correctedInput.includes('<db_password>') || correctedInput.includes('<password>')) {
             toast.error('❌ Your connection string still has "<db_password>". Please replace it or enter a password above so we can fix it for you!');
             return;
         }
 
-        // Auto-detect mode
         const isUri = correctedInput.startsWith('mongodb+srv://') || correctedInput.startsWith('mongodb://');
 
         setIsDbConnecting(true);
@@ -125,10 +147,9 @@ function SignupForm() {
                 }),
             });
 
-
             const data = await res.json();
             if (res.ok) {
-                toast.success('Database connected successfully! Let\'s setup your workspace.');
+                toast.success('Database connected successfully!', { icon: '🎉' });
                 router.push(`/workspace-setup?onboardingToken=${data.onboardingToken}`);
             } else {
                 toast.error(data.error || 'Connection failed');
@@ -140,284 +161,359 @@ function SignupForm() {
         }
     };
 
-
     return (
-        <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-50/50 via-gray-50 to-white flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
-            <div className="absolute top-0 inset-x-0 h-[500px] bg-gradient-to-b from-blue-600/5 to-transparent pointer-events-none" />
-
-            <div className="sm:mx-auto sm:w-full sm:max-w-[480px] relative z-10 space-y-8">
-                <div className="text-center">
-                    <div className="inline-flex justify-center mb-6">
+        <div className="min-h-screen bg-gray-50 flex">
+            {/* ── Left Column: Marketing Showcase ──────────────────────────────────── */}
+            <div className="hidden lg:flex w-1/2 bg-gradient-to-br from-[#0f172a] via-primary-dark to-[#0f172a] text-white p-12 flex-col justify-between relative overflow-hidden">
+                <div className="absolute top-0 right-0 -mr-32 -mt-32 w-96 h-96 bg-primary/20 rounded-full blur-3xl opacity-50" />
+                <div className="absolute bottom-0 left-0 -ml-32 -mb-32 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl opacity-50" />
+                
+                <div className="relative z-10">
+                    <motion.div 
+                        initial={{ opacity: 0, y: -20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.6 }}
+                        className="flex items-center gap-3 mb-16"
+                    >
                         {platform?.platformLogo ? (
-                            <img src={platform.platformLogo} alt={platform.platformName} className="w-20 h-20 object-contain" />
+                            <img src={platform.platformLogo} alt="Logo" className="w-12 h-12 bg-white rounded-xl shadow-lg border-2 border-white/20 p-1" />
                         ) : (
-                            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center shadow-md">
-                                <span className="text-white font-black text-4xl">
-                                    {(platform?.platformName || 'Platform').charAt(0).toUpperCase()}
-                                </span>
+                            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-xl shadow-lg border border-white/10">
+                                {platform?.platformName?.[0]?.toUpperCase() || 'P'}
                             </div>
                         )}
-                    </div>
-                    <h2 className="text-3xl font-bold tracking-tight text-gray-900">
-                        {isConfigStep ? 'Database Configuration' : 'Create Workspace'}
-                    </h2>
-                    <p className="mt-3 text-sm text-gray-500 font-medium">
-                        {isConfigStep
-                            ? 'Connect your dedicated MongoDB Atlas cluster'
-                            : `Initialize your ${platform?.platformName || 'management system'}`
-                        }
-                    </p>
+                        <span className="font-bold tracking-widest text-lg uppercase">{platform?.platformName || 'Platform'}</span>
+                    </motion.div>
+
+                    <motion.div 
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: 0.6, delay: 0.2 }}
+                        className="max-w-xl"
+                    >
+                        <h1 className="text-5xl font-extrabold leading-tight tracking-tight mb-6">
+                            Start Building Your <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-300 to-indigo-300">Workspace.</span>
+                        </h1>
+                        <p className="text-lg text-gray-300 leading-relaxed mb-12">
+                            Join thousands of companies scaling their operations effortlessly. Deploy your dedicated architecture instantly and get complete control over your data.
+                        </p>
+
+                        <div className="space-y-6">
+                            {[
+                                { icon: Rocket, title: "Instant Deployment", desc: "Your workspace is ready in seconds, fully isolated." },
+                                { icon: Shield, title: "Data Sovereignty", desc: "Bring your own database or use our optimized clusters." },
+                                { icon: Clock, title: "Zero Maintenance", desc: "We manage the infrastructure so you can focus on growth." }
+                            ].map((feature, i) => (
+                                <motion.div 
+                                    key={i}
+                                    initial={{ opacity: 0, y: 10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.4, delay: 0.4 + (i * 0.1) }}
+                                    className="flex items-center gap-4 bg-white/5 p-5 rounded-2xl border border-white/10 backdrop-blur-sm hover:bg-white/10 transition-colors"
+                                >
+                                    <div className="flex-shrink-0 w-12 h-12 bg-white/10 rounded-full flex items-center justify-center shadow-inner">
+                                        <feature.icon className="w-6 h-6 text-blue-300" />
+                                    </div>
+                                    <div>
+                                        <h4 className="font-bold text-white text-base">{feature.title}</h4>
+                                        <p className="text-sm text-gray-300">{feature.desc}</p>
+                                    </div>
+                                </motion.div>
+                            ))}
+                        </div>
+                    </motion.div>
                 </div>
+                
+                <motion.div 
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 1, delay: 1 }}
+                    className="relative z-10 text-sm text-gray-500 font-medium"
+                >
+                    &copy; {new Date().getFullYear()} {platform?.platformName || 'Platform'}. All rights reserved.
+                </motion.div>
+            </div>
 
-                <div className="bg-white/80 backdrop-blur-xl border border-gray-100/80 rounded-[2rem] p-8 sm:p-10 shadow-[0_8px_40px_rgba(0,0,0,0.04)] relative">
-
-                    {/* STEP 2: DB CONFIG */}
-                    {isConfigStep ? (
-                        <form onSubmit={handleConnectDB} className="space-y-5 animate-in fade-in zoom-in-95 duration-300">
-                            <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl text-sm text-blue-800 mb-6">
-                                <div className="flex justify-between items-start">
-                                    <div>
-                                        <p className="font-semibold mb-1">Step 2: Connect your Database</p>
-                                        <p className="text-blue-600/80 text-xs leading-relaxed">Your company has been registered in the system registry. Now, link your dedicated MongoDB Atlas cluster to store your employees and tasks.</p>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowGuide(true)}
-                                        className="shrink-0 text-[10px] text-blue-600 hover:text-blue-800 font-bold bg-white px-2 py-1 rounded-md border border-blue-200 shadow-sm transition-all hover:bg-blue-50 flex items-center gap-1"
-                                    >
-                                        <Info className="w-3 h-3" /> How to Setup
-                                    </button>
-                                </div>
+            {/* ── Right Column: Signup Form ─────────────────────────────────────────── */}
+            <div className="w-full lg:w-1/2 flex items-center justify-center p-8 sm:p-12 xl:p-24 relative overflow-y-auto">
+                <div className="w-full max-w-md relative z-10">
+                    
+                    {/* Mobile Logo */}
+                    <div className="lg:hidden flex items-center justify-center gap-3 mb-10">
+                        {platform?.platformLogo ? (
+                            <img src={platform.platformLogo} alt="Logo" className="w-10 h-10 bg-white rounded-lg shadow-sm p-1" />
+                        ) : (
+                            <div className="w-10 h-10 rounded-lg bg-primary text-white flex items-center justify-center font-bold text-lg shadow-sm">
+                                {platform?.platformName?.[0]?.toUpperCase() || 'P'}
                             </div>
+                        )}
+                        <span className="font-bold text-xl text-gray-900">{platform?.platformName || 'Platform'}</span>
+                    </div>
 
-                            <div 
-                                onClick={() => setUseImsDatabase(!useImsDatabase)}
-                                className={clsx(
-                                    "p-4 rounded-2xl border-2 cursor-pointer transition-all duration-300 flex items-center justify-between group",
-                                    useImsDatabase 
-                                        ? "border-blue-600 bg-blue-50 shadow-md ring-4 ring-blue-500/10" 
-                                        : "border-gray-100 bg-white hover:border-blue-200"
-                                )}
-                            >
-                                <div className="flex items-center gap-3">
+                    <div className="mb-10 text-center lg:text-left">
+                        <h2 className="text-3xl font-extrabold text-gray-900 tracking-tight mb-2">
+                            {isConfigStep ? 'Database Configuration' : 'Create Workspace'}
+                        </h2>
+                        <p className="text-gray-500 font-medium text-sm">
+                            {isConfigStep
+                                ? 'Connect your dedicated MongoDB Atlas cluster'
+                                : 'Initialize your management environment in seconds'}
+                        </p>
+                    </div>
+
+                    <motion.div 
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ duration: 0.4 }}
+                    >
+                        {isConfigStep ? (
+                            <form onSubmit={handleConnectDB} className="space-y-5">
+                                <div className="p-5 bg-blue-50 border border-blue-100 rounded-2xl text-sm text-blue-900 mb-6 shadow-sm">
+                                    <div className="flex justify-between items-start">
+                                        <div>
+                                            <p className="font-bold mb-1.5 flex items-center gap-2">
+                                                <Database className="w-4 h-4" /> Connect Database
+                                            </p>
+                                            <p className="text-blue-700/80 text-xs leading-relaxed max-w-[250px]">
+                                                Link your dedicated MongoDB Atlas cluster to store your employees and tasks securely.
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowGuide(true)}
+                                            className="shrink-0 text-[10px] text-blue-700 font-bold bg-white px-3 py-1.5 rounded-lg border border-blue-200 shadow-sm hover:bg-blue-600 hover:text-white transition-all flex items-center gap-1.5"
+                                        >
+                                            <Info className="w-3.5 h-3.5" /> Guide
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div 
+                                    onClick={() => setUseImsDatabase(!useImsDatabase)}
+                                    className={clsx(
+                                        "p-4 rounded-2xl border-2 cursor-pointer transition-all duration-300 flex items-center justify-between group",
+                                        useImsDatabase ? "border-blue-600 bg-blue-50 shadow-md ring-4 ring-blue-500/10" : "border-gray-200 bg-white hover:border-blue-300"
+                                    )}
+                                >
+                                    <div className="flex items-center gap-4">
+                                        <div className={clsx(
+                                            "w-10 h-10 rounded-xl flex items-center justify-center transition-colors",
+                                            useImsDatabase ? "bg-blue-600 text-white shadow-inner" : "bg-gray-100 text-gray-500 group-hover:bg-blue-100 group-hover:text-blue-700"
+                                        )}>
+                                            <Database className="w-5 h-5" />
+                                        </div>
+                                        <div>
+                                            <p className={clsx("text-sm font-bold", useImsDatabase ? "text-blue-900" : "text-gray-900")}>
+                                                Use Platform DB
+                                            </p>
+                                            <p className="text-[11px] text-gray-500 font-medium">Shared, fully-managed infrastructure</p>
+                                        </div>
+                                    </div>
                                     <div className={clsx(
-                                        "p-2 rounded-xl transition-colors",
-                                        useImsDatabase ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-500 group-hover:bg-blue-100 group-hover:text-blue-600"
+                                        "w-12 h-6 rounded-full relative transition-colors duration-300 shadow-inner",
+                                        useImsDatabase ? "bg-blue-600" : "bg-gray-200"
                                     )}>
-                                        <Database className="w-5 h-5" />
-                                    </div>
-                                    <div>
-                                        <p className={clsx("text-sm font-bold", useImsDatabase ? "text-blue-900" : "text-gray-700")}>
-                                            Use Platform IMS Database
-                                        </p>
-                                        <p className="text-[10px] text-gray-500">Fast tracking & shared infrastructure (Recommended)</p>
+                                        <div className={clsx(
+                                            "absolute top-1 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-300",
+                                            useImsDatabase ? "translate-x-7" : "translate-x-1"
+                                        )} />
                                     </div>
                                 </div>
-                                <div className={clsx(
-                                    "w-10 h-5 rounded-full relative transition-colors duration-300",
-                                    useImsDatabase ? "bg-blue-600" : "bg-gray-200"
-                                )}>
-                                    <div className={clsx(
-                                        "absolute top-1 w-3 h-3 rounded-full bg-white shadow-sm transition-transform duration-300",
-                                        useImsDatabase ? "translate-x-6" : "translate-x-1"
-                                    )} />
-                                </div>
-                            </div>
 
-                            {!useImsDatabase && (
-                                <div className="space-y-5 animate-in fade-in slide-in-from-top-2 duration-300">
-                                    <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700 block">Atlas Username</label>
-                                        <div className="relative group">
-                                            <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                {!useImsDatabase && (
+                                    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="space-y-4 pt-2">
+                                        <div className="relative group/input">
+                                            <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within/input:text-primary transition-colors" />
                                             <input
                                                 type="text"
                                                 value={dbUsername}
                                                 onChange={(e) => setDbUsername(e.target.value)}
-                                                placeholder="Database User"
+                                                placeholder="Atlas Username"
                                                 required
-                                                className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 outline-none transition-all"
+                                                className="w-full bg-white border border-gray-200 rounded-2xl pl-12 pr-4 py-3.5 text-sm font-medium focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 outline-none transition-all shadow-sm"
                                             />
                                         </div>
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-blue-600">Atlas Password</label>
-                                        <div className="relative group">
-                                            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-600 transition-colors" />
+                                        <div className="relative group/input">
+                                            <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within/input:text-primary transition-colors" />
                                             <input
                                                 type={showPassword ? 'text' : 'password'}
                                                 value={dbPassword}
                                                 onChange={(e) => setDbPassword(e.target.value)}
-                                                placeholder="••••••••"
+                                                placeholder="Atlas Password"
                                                 required
-                                                className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-11 py-3 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 outline-none transition-all"
+                                                className="w-full bg-white border border-gray-200 rounded-2xl pl-12 pr-12 py-3.5 text-sm font-medium focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 outline-none transition-all shadow-sm"
                                             />
-                                            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors p-1">
-                                                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors p-1">
+                                                {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                                             </button>
                                         </div>
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-blue-600">
-                                            Cluster URL / Connection URI
-                                        </label>
-                                        <div className="relative group">
-                                            <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-600 transition-colors" />
+                                        <div className="relative group/input">
+                                            <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within/input:text-primary transition-colors" />
                                             <input
                                                 type="text"
                                                 value={dbInput}
                                                 onChange={(e) => setDbInput(e.target.value)}
-                                                placeholder="cluster0.xxxxx.mongodb.net or mongodb+srv://..."
+                                                placeholder="Cluster URL / Connection URI"
                                                 required
-                                                className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-sm focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 outline-none transition-all"
+                                                className="w-full bg-white border border-gray-200 rounded-2xl pl-12 pr-4 py-3.5 text-sm font-medium focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 outline-none transition-all shadow-sm"
                                             />
                                         </div>
-                                        <p className="text-[10px] text-gray-400 mt-1">
-                                            Paste your cluster domain OR full connection string from Atlas. 
-                                        </p>
-                                    </div>
-                                </div>
-                            )}
+                                    </motion.div>
+                                )}
 
-                            <button
-                                type="submit"
-                                disabled={isDbConnecting}
-                                className="w-full py-4 mt-2 rounded-xl font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(37,99,235,0.25)] disabled:opacity-70"
-                            >
-                                {isDbConnecting && <Loader2 className="w-4 h-4 animate-spin" />}
-                                {isDbConnecting ? 'Initializing System...' : 'Connect & Test Database'}
-                            </button>
-
-                            <div className="mt-4 p-4 rounded-xl border border-amber-100 bg-amber-50 shadow-sm">
-                                <h4 className="flex items-center gap-1.5 text-sm font-semibold text-amber-800 mb-2">
-                                    <Info className="w-4 h-4" /> Connection Issues?
-                                </h4>
-                                <ol className="text-xs text-amber-900/80 space-y-1.5 pl-5 list-decimal font-medium">
-                                    <li>Click <a href="https://cloud.mongodb.com/v2/console/security/network" target="_blank" rel="noopener noreferrer" className="font-bold underline hover:text-amber-700">Atlas Guide</a> to open MongoDB Network Access.</li>
-                                    <li>Click <span className="font-bold border border-amber-200 bg-amber-100/50 px-1 rounded">Add IP Address</span>.</li>
-                                    <li>Select <span className="font-bold">Allow Access from Anywhere</span> or add your current IP.</li>
-                                    <li>Click Confirm and wait 30 seconds before testing again.</li>
-                                </ol>
-                            </div>
-                        </form>
-                    ) : (
-
-                        /* STEP 1: REGISTRATION */
-                        <form onSubmit={handleRegisterCompany} className="space-y-5 animate-in fade-in zoom-in-95 duration-300">
-                            {/* Logo Upload Section */}
-                            <div className="flex flex-col items-center justify-center space-y-4 pb-2">
-                                <label className="relative group cursor-pointer">
-                                    <div className={clsx(
-                                        "w-24 h-24 rounded-2xl border-2 border-dashed flex items-center justify-center overflow-hidden transition-all duration-300",
-                                        logoPreview ? "border-blue-500 bg-blue-50/30" : "border-gray-200 bg-gray-50/50 hover:border-blue-400 hover:bg-blue-50/30"
-                                    )}>
-                                        {logoPreview ? (
-                                            <img src={logoPreview} alt="Logo Preview" className="w-full h-full object-contain" />
-                                        ) : (
-                                            <div className="flex flex-col items-center space-y-1 text-gray-400">
-                                                <Building2 className="w-8 h-8" />
-                                                <span className="text-[10px] font-medium tracking-tight">ADD LOGO</span>
+                                <button
+                                    type="submit"
+                                    disabled={isDbConnecting}
+                                    className="w-full py-4 mt-4 rounded-2xl font-bold text-white bg-gray-900 hover:bg-black transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-gray-900/20 disabled:opacity-70 disabled:cursor-not-allowed"
+                                >
+                                    {isDbConnecting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Database className="w-5 h-5" />}
+                                    {isDbConnecting ? 'Connecting...' : 'Connect Database'}
+                                </button>
+                            </form>
+                        ) : (
+                            <div className="space-y-6">
+                                {/* Google Auth Shortcut */}
+                                {!googleTokenId && (
+                                    <div className="mb-6">
+                                        <div className="w-full relative shadow-sm hover:shadow-md transition-shadow rounded overflow-hidden">
+                                            <GoogleLogin 
+                                                onSuccess={handleGoogleSuccess}
+                                                onError={() => toast.error('Google Auth Failed')}
+                                                useOneTap
+                                                theme="outline"
+                                                size="large"
+                                                text="signup_with"
+                                                width="100%"
+                                                shape="pill"
+                                            />
+                                        </div>
+                                        <div className="relative my-6">
+                                            <div className="absolute inset-0 flex items-center">
+                                                <div className="w-full border-t border-gray-200"></div>
                                             </div>
-                                        )}
-                                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <span className="text-white text-[10px] font-bold">CHANGE</span>
+                                            <div className="relative flex justify-center text-sm">
+                                                <span className="px-4 bg-gray-50 text-gray-400 font-medium uppercase tracking-wider text-xs">Or completely register via Email</span>
+                                            </div>
                                         </div>
                                     </div>
-                                    <input
-                                        type="file"
-                                        accept="image/*"
-                                        onChange={handleLogoChange}
-                                        className="hidden"
-                                    />
-                                </label>
-                                <div className="text-center">
-                                    <p className="text-[10px] text-gray-400 font-medium uppercase tracking-widest">Workspace Identity</p>
-                                    <p className="text-xs text-gray-500 mt-1">Upload your brand logo (Optional)</p>
-                                </div>
-                            </div>
+                                )}
 
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-blue-600">Company Name</label>
-                                <div className="relative group">
-                                    <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-600 transition-colors" />
-                                    <input
-                                        type="text"
-                                        value={companyName}
-                                        onChange={(e) => setCompanyName(e.target.value)}
-                                        placeholder="Your Company Name"
-                                        required
-                                        className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-gray-900 placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 focus:bg-white transition-all shadow-sm"
-                                    />
-                                </div>
-                            </div>
+                                {googleTokenId && (
+                                    <div className="bg-emerald-50 border border-emerald-100 p-4 rounded-xl flex gap-3 text-emerald-800 mb-6 font-medium text-sm">
+                                        <span className="text-xl">🙌</span>
+                                        <div>
+                                            Google Account successfully linked! Just tell us your workspace name and verify personal details to finalize.
+                                        </div>
+                                    </div>
+                                )}
 
-                            <hr className="border-gray-100 my-2" />
+                                <form onSubmit={handleRegisterCompany} className="space-y-4">
+                                    <div className="flex justify-center mb-6">
+                                        <label className="relative group cursor-pointer inline-block">
+                                            <div className={clsx(
+                                                "w-24 h-24 rounded-3xl border-2 border-dashed flex items-center justify-center overflow-hidden transition-all duration-300",
+                                                logoPreview ? "border-blue-500 bg-blue-50" : "border-gray-200 bg-white hover:border-blue-400 hover:bg-blue-50/50 shadow-sm"
+                                            )}>
+                                                {logoPreview ? (
+                                                    <img src={logoPreview} alt="Logo" className="w-full h-full object-contain p-2" />
+                                                ) : (
+                                                    <div className="flex flex-col items-center space-y-1.5 text-gray-400">
+                                                        <Building2 className="w-7 h-7" />
+                                                        <span className="text-[9px] font-bold tracking-widest leading-none">LOGO</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <input type="file" accept="image/*" onChange={handleLogoChange} className="hidden" />
+                                        </label>
+                                    </div>
 
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-blue-600">Admin Name</label>
-                                <div className="relative group">
-                                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-600 transition-colors" />
-                                    <input
-                                        type="text"
-                                        value={name}
-                                        onChange={(e) => setName(e.target.value)}
-                                        placeholder="John Doe"
-                                        required
-                                        className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-gray-900 placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 focus:bg-white transition-all shadow-sm"
-                                    />
-                                </div>
-                            </div>
+                                    <div className="space-y-4">
+                                        <div className="relative group/input">
+                                            <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within/input:text-blue-600 transition-colors" />
+                                            <input
+                                                type="text"
+                                                value={companyName}
+                                                onChange={(e) => setCompanyName(e.target.value)}
+                                                placeholder="Company Name"
+                                                required
+                                                className="w-full bg-white border border-gray-200 rounded-2xl pl-12 pr-4 py-3.5 text-gray-900 text-sm font-medium focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 outline-none transition-all shadow-sm"
+                                            />
+                                        </div>
+                                        <div className="relative group/input">
+                                            <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within/input:text-blue-600 transition-colors" />
+                                            <input
+                                                type="text"
+                                                value={name}
+                                                onChange={(e) => setName(e.target.value)}
+                                                placeholder="Admin Full Name"
+                                                required
+                                                className="w-full bg-white border border-gray-200 rounded-2xl pl-12 pr-4 py-3.5 text-gray-900 text-sm font-medium focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 outline-none transition-all shadow-sm"
+                                            />
+                                        </div>
 
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-blue-600">Admin Email</label>
-                                <div className="relative group">
-                                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-600 transition-colors" />
-                                    <input
-                                        type="email"
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        placeholder="admin@yourdomain.com"
-                                        required
-                                        className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-gray-900 placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 focus:bg-white transition-all shadow-sm"
-                                    />
-                                </div>
-                            </div>
+                                        {!googleTokenId && (
+                                            <>
+                                                <div className="relative group/input">
+                                                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within/input:text-blue-600 transition-colors" />
+                                                    <input
+                                                        type="email"
+                                                        value={email}
+                                                        onChange={(e) => setEmail(e.target.value)}
+                                                        placeholder="Admin Email Address"
+                                                        required
+                                                        className="w-full bg-white border border-gray-200 rounded-2xl pl-12 pr-4 py-3.5 text-gray-900 text-sm font-medium focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 outline-none transition-all shadow-sm"
+                                                    />
+                                                </div>
+                                                <div className="relative group/input">
+                                                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within/input:text-blue-600 transition-colors" />
+                                                    <input
+                                                        type={showPassword ? 'text' : 'password'}
+                                                        value={password}
+                                                        onChange={(e) => setPassword(e.target.value)}
+                                                        placeholder="Secure Password"
+                                                        required
+                                                        className="w-full bg-white border border-gray-200 rounded-2xl pl-12 pr-12 py-3.5 text-gray-900 text-sm font-medium focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 outline-none transition-all shadow-sm"
+                                                    />
+                                                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors p-1">
+                                                        {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                                                    </button>
+                                                </div>
+                                            </>
+                                        )}
+                                        
+                                        {googleTokenId && (
+                                            <div className="relative group/input">
+                                                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within/input:text-blue-600 transition-colors" />
+                                                <input
+                                                    type="email"
+                                                    value={email}
+                                                    disabled
+                                                    placeholder="Google Linked Email"
+                                                    className="w-full bg-gray-100 border border-gray-200 rounded-2xl pl-12 pr-4 py-3.5 text-gray-500 text-sm font-medium cursor-not-allowed transition-all shadow-sm"
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
 
-                            <div className="space-y-1.5">
-                                <label className="text-sm font-semibold text-gray-700 block transition-colors focus-within:text-blue-600">Admin Password</label>
-                                <div className="relative group">
-                                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-blue-600 transition-colors" />
-                                    <input
-                                        type={showPassword ? 'text' : 'password'}
-                                        value={password}
-                                        onChange={(e) => setPassword(e.target.value)}
-                                        placeholder="••••••••"
-                                        required
-                                        className="w-full bg-gray-50/50 border border-gray-200 rounded-xl pl-11 pr-11 py-3 text-gray-900 placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600/50 focus:bg-white transition-all shadow-sm"
-                                    />
-                                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors p-1">
-                                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    <button
+                                        type="submit"
+                                        disabled={registering}
+                                        className="w-full py-4 mt-6 rounded-2xl font-bold text-white bg-gray-900 hover:bg-black transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-gray-900/20 disabled:opacity-70 disabled:cursor-not-allowed group"
+                                    >
+                                        {registering ? <Loader2 className="w-5 h-5 animate-spin" /> : <Shield className="w-5 h-5 group-hover:scale-110 transition-transform" />}
+                                        {registering ? 'Creating Workspace...' : 'Create Workspace'}
                                     </button>
-                                </div>
+                                </form>
                             </div>
-
-                            <button
-                                type="submit"
-                                disabled={registering}
-                                className="w-full py-4 mt-2 rounded-xl font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(37,99,235,0.25)] hover:shadow-[0_6px_20px_rgba(37,99,235,0.3)] disabled:opacity-70 disabled:cursor-not-allowed"
-                            >
-                                {registering && <Loader2 className="w-4 h-4 animate-spin" />}
-                                {registering ? 'Registering...' : 'Register Workspace'}
-                            </button>
-                        </form>
-                    )}
+                        )}
+                    </motion.div>
 
                     {!isConfigStep && (
-                        <div className="mt-8 pt-6 border-t border-gray-100 text-center">
-                            <p className="text-sm text-gray-500">
+                        <div className="mt-8 pt-6 border-t border-gray-200 text-center">
+                            <p className="text-sm font-medium text-gray-500">
                                 Already have an account?{' '}
-                                <Link href="/login" className="text-blue-600 font-semibold hover:text-blue-700 transition-colors inline-flex items-center gap-0.5">
-                                    Sign In <ChevronRight className="w-4 h-4" />
+                                <Link href="/login" className="text-primary hover:text-primary-dark font-bold transition-colors inline-flex items-center gap-0.5 hover:underline">
+                                    Sign In here <ChevronRight className="w-4 h-4" />
                                 </Link>
                             </p>
                         </div>
@@ -425,86 +521,28 @@ function SignupForm() {
                 </div>
             </div>
 
-            {/* MongoDB Setup Guide Modal */}
             {showGuide && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col animate-in slide-in-from-bottom-4 duration-300">
-                        <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-                            <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-                                <Database className="w-6 h-6 text-green-600" /> MongoDB Atlas Setup Guide
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm">
+                    <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
+                        <div className="px-8 py-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                            <h3 className="text-xl font-extrabold text-gray-900 flex items-center gap-3">
+                                <Database className="w-6 h-6 text-emerald-600" /> Atlas Setup Guide
                             </h3>
-                            <button onClick={() => setShowGuide(false)} className="text-gray-400 hover:text-gray-600 transition-colors bg-white hover:bg-gray-100 rounded-full p-2 border border-gray-200 shadow-sm">
-                                ✕
+                            <button onClick={() => setShowGuide(false)} className="text-gray-400 hover:text-gray-900 transition-colors p-2 bg-white rounded-full shadow-sm border border-gray-200">
+                                <X className="w-5 h-5" />
                             </button>
                         </div>
-
-                        <div className="p-6 overflow-y-auto space-y-8">
-                            {/* Step 1: Create Cluster */}
-                            <div className="space-y-3">
-                                <h4 className="font-bold text-lg text-gray-900 flex items-center gap-2">
-                                    <span className="bg-blue-100 text-blue-700 w-6 h-6 rounded-full flex items-center justify-center text-sm">1</span>
-                                    Create a Free Cluster
-                                </h4>
-                                <div className="pl-8 text-sm text-gray-600 space-y-2">
-                                    <p>1. Go to <a href="https://cloud.mongodb.com/v2" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline font-semibold">cloud.mongodb.com/v2</a> and sign in.</p>
-                                    <p>2. Create a new Project, then click <strong>Build a Database</strong>.</p>
-                                    <p>3. Choose the <strong>Free M0</strong> tier and click Create.</p>
-                                </div>
-                            </div>
-
-                            {/* Step 2: Database User */}
-                            <div className="space-y-3">
-                                <h4 className="font-bold text-lg text-gray-900 flex items-center gap-2">
-                                    <span className="bg-blue-100 text-blue-700 w-6 h-6 rounded-full flex items-center justify-center text-sm">2</span>
-                                    Create Database User Credentials
-                                </h4>
-                                <div className="pl-8 text-sm text-gray-600 space-y-2">
-                                    <p>1. Under Security in the left sidebar, click <strong>Database Access</strong>.</p>
-                                    <p>2. Click <span className="inline-block bg-green-500 text-white px-2 py-0.5 rounded text-xs">Add New Database User</span>.</p>
-                                    <p>3. Select <strong>Password</strong> for the authentication method.</p>
-                                    <p>4. Type a Username (e.g., <code>db_admin</code>) and a strong Password.</p>
-                                    <p>5. Click <strong>Add User</strong>. <span className="text-amber-600 font-medium">Use these exact credentials in our {platform?.platformName || 'system'} form.</span></p>
-                                </div>
-                            </div>
-
-                            {/* Step 3: Network Access (IP Whitelist) */}
-                            <div className="space-y-3">
-                                <h4 className="font-bold text-lg text-gray-900 flex items-center gap-2">
-                                    <span className="bg-blue-100 text-blue-700 w-6 h-6 rounded-full flex items-center justify-center text-sm">3</span>
-                                    Allow Network Access (IP Whitelist)
-                                </h4>
-                                <div className="pl-8 text-sm text-gray-600 space-y-2">
-                                    <p>1. Go to <a href="https://cloud.mongodb.com/v2/console/security/network" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline font-semibold">Network Access</a> (under Security in the left sidebar).</p>
-                                    <p>2. Click <span className="inline-block bg-green-500 text-white px-2 py-0.5 rounded text-xs">Add IP Address</span>.</p>
-                                    <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg my-2">
-                                        <p className="font-semibold text-amber-900">Important: To allow connections from the {platform?.platformName || 'system'}, you must allow access from anywhere.</p>
-                                        <p className="mt-1">Click the <strong>"Allow Access from Anywhere"</strong> button. This will automatically fill the IP Address field with exactly: <code className="bg-white border text-red-600 border-amber-300 px-1.5 py-0.5 rounded">0.0.0.0/0</code></p>
-                                    </div>
-                                    <p>3. Click <strong>Confirm</strong>. <span className="text-gray-500 italic">Wait about 30-60 seconds for the status to change from "Pending" to "Active".</span></p>
-                                </div>
-                            </div>
-
-                            {/* Step 4: Get Cluster URL */}
-                            <div className="space-y-3">
-                                <h4 className="font-bold text-lg text-gray-900 flex items-center gap-2">
-                                    <span className="bg-blue-100 text-blue-700 w-6 h-6 rounded-full flex items-center justify-center text-sm">4</span>
-                                    Get your Cluster URL
-                                </h4>
-                                <div className="pl-8 text-sm text-gray-600 space-y-2">
-                                    <p>1. Click <strong>Database</strong> in the top left sidebar to see your clusters.</p>
-                                    <p>2. Click the <strong>Connect</strong> button next to your cluster.</p>
-                                    <p>3. Choose <strong>Drivers</strong> (Connect to your application).</p>
-                                    <p>4. You will see a connection string that looks like this:<br />
-                                        <code className="block mt-1 p-2 bg-gray-100 rounded border text-xs break-all text-gray-800">mongodb+srv://&lt;username&gt;:&lt;password&gt;@<span className="bg-blue-200 text-blue-900 px-1 rounded font-bold">cluster.xyz.mongodb.net</span>/?retryWrites=true&w=majority</code>
-                                    </p>
-                                    <p>5. Copy the connection string and paste it straight into the <strong>Cluster URL</strong> field in the {platform?.platformName || 'system'} form.</p>
-                                </div>
+                        <div className="p-8 overflow-y-auto space-y-8 bg-white">
+                            <div className="space-y-2 text-sm text-gray-600">
+                                <p><strong className="text-gray-900">1.</strong> Go to <a href="https://cloud.mongodb.com" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline font-bold">cloud.mongodb.com</a> and sign in.</p>
+                                <p><strong className="text-gray-900">2.</strong> Create a <strong>Database User</strong> (Security &gt; Database Access).</p>
+                                <p><strong className="text-gray-900">3.</strong> Allow <strong>Network Access</strong> from anywhere (<code className="bg-gray-100 px-1 rounded">0.0.0.0/0</code>).</p>
+                                <p><strong className="text-gray-900">4.</strong> Get your <strong>Connection String</strong> and bring it back here.</p>
                             </div>
                         </div>
-
-                        <div className="p-6 border-t border-gray-100 bg-gray-50/50 flex justify-end">
-                            <button onClick={() => setShowGuide(false)} className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium shadow-sm transition-colors active:scale-95">
-                                I understand, close guide
+                        <div className="px-8 py-5 border-t border-gray-100 bg-gray-50 flex justify-end">
+                            <button onClick={() => setShowGuide(false)} className="px-6 py-2.5 bg-gray-900 hover:bg-black text-white rounded-xl font-bold transition-all shadow-lg">
+                                Got it
                             </button>
                         </div>
                     </div>
@@ -516,7 +554,7 @@ function SignupForm() {
 
 export default function SignupPage() {
     return (
-        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-gray-50"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>}>
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-gray-50"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>}>
             <SignupForm />
         </Suspense>
     );

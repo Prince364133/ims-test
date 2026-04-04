@@ -231,14 +231,11 @@ exports.sendDocumentEmail = async (req, res, next) => {
             return res.status(400).json({ error: 'File data and file name are required' });
         }
 
-        const result = await EmailService.sendDocumentWithAttachment(
-            to,
-            name || 'Valued Recipient',
-            documentName || 'Document',
-            message || 'Attached document for your review.',
-            finalAttachment,
-            req.tenantDb
-        );
+        const result = await EmailService.notify(to, 'document_attachment', {
+            name: name || 'Valued Recipient',
+            documentName: documentName || 'Document',
+            message: message || 'Attached document for your review.',
+        }, req.tenantDb, { attachments: [finalAttachment], category: 'WORK' });
 
         if (!result.success) {
             return res.status(500).json({ error: result.error || 'Failed to send document email' });

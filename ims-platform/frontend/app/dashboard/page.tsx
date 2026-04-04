@@ -14,6 +14,7 @@ import {
 import { useSettings } from '../../lib/settings-context';
 import Link from 'next/link';
 import EmployeeDashboard from '../../components/dashboard/EmployeeDashboard';
+import RecentProjects from '../../components/dashboard/RecentProjects';
 
 interface DashboardStats {
     employees: { total: number; active: number };
@@ -65,7 +66,9 @@ export default function DashboardPage() {
     const { settings } = useSettings();
     const [stats, setStats] = useState<DashboardStats | null>(null);
     const [chartData, setChartData] = useState<any[]>([]);
+    const [recentProjects, setRecentProjects] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [fetchingProjects, setFetchingProjects] = useState(true);
     const [error, setError] = useState('');
 
     // Non-admins see their own personal dashboard
@@ -87,14 +90,19 @@ export default function DashboardPage() {
     useEffect(() => {
         Promise.all([
             api.get('/api/hrms/dashboard'),
-            api.get('/api/hrms/weekly-trends')
+            api.get('/api/hrms/weekly-trends'),
+            api.get('/api/projects?limit=5')
         ])
-            .then(([dashRes, trendsRes]) => {
+            .then(([dashRes, trendsRes, projectsRes]) => {
                 setStats(dashRes.data);
                 setChartData(trendsRes.data);
+                setRecentProjects(projectsRes.data.projects || []);
             })
             .catch(() => setError('Failed to load dashboard stats'))
-            .finally(() => setLoading(false));
+            .finally(() => {
+                setLoading(false);
+                setFetchingProjects(false);
+            });
     }, []);
 
     const getStatValue = (key: string) => {
@@ -251,6 +259,13 @@ export default function DashboardPage() {
                     </>
                 )}
             </div>
+
+            {/* Recent Projects */}
+            {!loading && (
+                <div className="mt-6">
+                    <RecentProjects projects={recentProjects} loading={fetchingProjects} />
+                </div>
+            )}
         </div>
     );
 }

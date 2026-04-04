@@ -81,15 +81,15 @@ exports.verifyMandate = async (req, res, next) => {
 
         // Send confirmation email
         try {
-            await EmailService.sendSubscriptionConfirmationEmail(
-                req.user.email,
-                req.user.name,
-                result.plan.planName,
-                (await PlatformSettings.getInstance()).trialMandateAmount / 100, // ₹1
-                result.subscription.trialEndDate,
-                req.tenantDb
-            );
-        } catch { /* ignore email error */ }
+            const settings = await PlatformSettings.getInstance();
+            await EmailService.notify(req.user, 'subscription_confirmation', {
+                planName: result.plan.planName,
+                amount: settings.trialMandateAmount / 100, // ₹1
+                expiryDate: result.subscription.trialEndDate
+            }, req.tenantDb);
+        } catch (emailErr) {
+            console.error('[Billing] Subscription confirmation email failed:', emailErr.message);
+        }
 
         // Log Activity in Tenant DB
         try {
@@ -150,10 +150,14 @@ exports.activatePlan = async (req, res, next) => {
         });
 
         try {
-            await EmailService.sendSubscriptionConfirmationEmail(
-                req.user.email, req.user.name, result.plan.planName, result.subscription.amount, result.subscription.subscriptionEndDate, req.tenantDb
-            );
-        } catch { }
+            await EmailService.notify(req.user, 'subscription_confirmation', {
+                planName: result.plan.planName,
+                amount: result.subscription.amount,
+                expiryDate: result.subscription.subscriptionEndDate
+            }, req.tenantDb);
+        } catch (emailErr) {
+            console.error('[Billing] Activation confirmation email failed:', emailErr.message);
+        }
 
         // Log Activity in Tenant DB
         try {

@@ -28,24 +28,28 @@ async function getCompanyInfo(tenantDb) {
     const platform = await getPlatformBranding();
     if (!tenantDb) return platform;
 
-    const CompanyConfig = tenantDb.model('CompanyConfig');
-    const config = await CompanyConfig.findOne();
+    try {
+        const CompanyConfig = tenantDb.model('CompanyConfig');
+        const config = await CompanyConfig.findOne();
 
-    if (!config) {
+        if (!config) {
+            return platform;
+        }
+
+        return {
+            companyName: config.companyName || platform.companyName,
+            tagline: config.tagline || platform.tagline,
+            brandColor: config.brandColor || platform.brandColor,
+            companyLogo: config.companyLogo || platform.companyLogo,
+            emailLogo: config.emailLogo || platform.emailLogo,
+            websiteUrl: config.websiteUrl || platform.websiteUrl,
+            address: config.address || platform.address,
+            phone: config.phoneNumber || platform.phone
+        };
+    } catch (err) {
+        console.warn(`[EmailService] Error fetching company info from tenant DB: ${err.message}. Falling back to platform branding.`);
         return platform;
     }
-
-    // Return company config but use platform as fallback for missing fields
-    return {
-        companyName: config.companyName || platform.companyName,
-        tagline: config.tagline || platform.tagline,
-        brandColor: config.brandColor || platform.brandColor,
-        companyLogo: config.companyLogo || platform.companyLogo,
-        emailLogo: config.emailLogo || platform.emailLogo,
-        websiteUrl: config.websiteUrl || platform.websiteUrl,
-        address: config.address || platform.address,
-        phone: config.phoneNumber || platform.phone
-    };
 }
 
 /**
@@ -747,7 +751,89 @@ async function buildTemplate(templateId, data, tenantDb) {
     return { subject, html: baseLayout(subject, content, company) };
 }
 
-// ── Retrofitted original exported methods ────────────────────────────────────────────────────────────
+// ── Centralized Notification Engine ────────────────────────────────────────────────────────────
+
+/**
+ * Maps system event names to their corresponding email templates.
+ */
+function mapEventToTemplate(event) {
+    const map = {
+        'task_assigned': 'task_assigned',
+        'project_assigned': 'project_assigned',
+        'goal_assigned': 'goal_assigned',
+        'salary_generated': 'salary_generated',
+        'attendance_late': 'attendance_late',
+        'project_risk_alert': 'project_risk_alert',
+        'task_reminder': 'task_reminder',
+        'task_deadline_approaching': 'task_deadline_approaching',
+        'document_shared': 'document_shared',
+        'leave_request_approved': 'leave_approved',
+        'leave_request_rejected': 'leave_rejected',
+        'invoice_created': 'invoice_generated',
+        'payment_received': 'payment_received',
+        'trial_started': 'trial_started',
+        'trial_reminder': 'trial_reminder',
+        'trial_expired': 'trial_expired',
+        'subscription_confirmation': 'subscription_confirmation',
+        'renewal_reminder': 'renewal_reminder',
+        'deletion_warning': 'deletion_warning',
+        'invoice_reminder': 'invoice_generated',
+        'document_shared': 'document_shared',
+        'document_tagged': 'document_shared',
+        'document_attachment': 'document_attachment',
+    };
+    return map[event] || 'transitional';
+}
+
+/**
+ * Unified entry point for all system notifications.
+ * Handles template resolution, branding injection, and SMTP routing.
+ */
+async function notify(recipient, event, data, tenantDb, options = {}) {
+    const to = typeof recipient === 'string' ? recipient : recipient?.email;
+    const name = typeof recipient === 'string' ? 'User' : (recipient?.name || 'User');
+    
+    if (!to) {
+        console.error(`[EmailService] Notification aborted: Recipient email missing for event "${event}".`);
+        return { success: false, error: 'Recipient email missing' };
+    }
+
+    try {
+        const templateId = mapEventToTemplate(event);
+        console.log(`[EmailService] Dispatching notification: ${event} -> ${templateId} to ${to}`);
+        
+        let subject, html;
+        if (templateId === 'transitional') {
+             const company = await getCompanyInfo(tenantDb);
+             const sub = data.subject || `${company.companyName} Update`;
+             html = baseLayout(sub, `
+                <p>Hi ${name},</p>
+                <p>${data.message || data.description || 'You have a new update from the system.'}</p>
+                ${data.ctaLink ? `<a href="${data.ctaLink}" class="button">${data.ctaText || 'View Details'}</a>` : ''}
+             `, company);
+             subject = data.subject || `${company.companyName} — ${sub}`;
+        } else {
+             const result = await buildTemplate(templateId, { ...data, name }, tenantDb);
+             subject = data.subject || result.subject;
+             html = result.html;
+        }
+
+        const category = options.category || data.category || (['welcome', 'verification', 'password_reset'].includes(templateId) ? CATEGORIES.SYSTEM : CATEGORIES.WORK);
+
+        return await send({
+            to,
+            subject,
+            html,
+            templateName: templateId,
+            templateData: data,
+            category,
+            attachments: options.attachments || data.attachments || []
+        }, tenantDb);
+    } catch (err) {
+        console.error(`[EmailService] Notification Dispatch Error [${event}]:`, err.message);
+        return { success: false, error: err.message };
+    }
+}
 
 async function sendEmailTemplate(to, templateName, templateData, tenantDb, category = CATEGORIES.WORK) {
     const { queueEmail } = require('./queue.service');
@@ -757,7 +843,9 @@ async function sendEmailTemplate(to, templateName, templateData, tenantDb, categ
 }
 
 module.exports = {
-    getTransporter, // Exported for pre-queue checks
+    getTransporter, 
+    notify,
+    CATEGORIES,
     
     verifyConfig: async (category, tenantDb) => {
         const transporter = await getTransporter(category, tenantDb);

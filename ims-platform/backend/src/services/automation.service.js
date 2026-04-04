@@ -348,122 +348,12 @@ class AutomationService {
     /**
      * Private helper to route events to specific email templates
      */
+    /**
+     * Private helper to route events to the centralized notification engine
+     */
     async #handleEmailDispatch(eventType, user, params, tenantDb) {
-        const companyName = process.env.COMPANY_NAME || 'Your Company';
-        const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
-
-        let subject = '';
-        let templateData = {
-            name: user.name,
-            companyName,
-            ctaLink: clientUrl,
-            ...params.metadata
-        };
-
-        switch (eventType) {
-            case 'project_assigned':
-                // Use specialized template from EmailService
-                await EmailService.sendProjectAssignedEmail(
-                    user.email,
-                    user.name,
-                    params.metadata.projectName || 'A new project',
-                    `${clientUrl}/dashboard/projects/${params.relatedItem.itemId}`,
-                    tenantDb
-                );
-                break;
-            case 'task_assigned':
-                // Use specialized template from EmailService
-                await EmailService.sendTaskAssignedEmail(
-                    user.email,
-                    user.name,
-                    params.metadata.taskName || 'A new task',
-                    params.metadata.projectName || 'Personal',
-                    `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`,
-                    tenantDb
-                );
-                break;
-            case 'goal_assigned':
-                // Use specialized motivational template from EmailService
-                await EmailService.sendGoalAssignedEmail(
-                    user.email,
-                    user.name,
-                    params.metadata.goalTitle || 'A new goal',
-                    params.metadata.motivation || '',
-                    params.metadata.celebration || '',
-                    params.metadata.difficulty || 'medium',
-                    params.metadata.dueDate || 'Ongoing',
-                    `${clientUrl}/dashboard/goals`,
-                    tenantDb
-                );
-                break;
-            case 'salary_generated':
-                subject = `Salary Slip Generated - ${params.metadata.month || 'Current Month'}`;
-                templateData.message = `Your salary slip for ${params.metadata.month} has been generated and is ready for viewing.`;
-                templateData.ctaText = 'View Payslip';
-                templateData.ctaLink = `${clientUrl}/dashboard/profile/me`;
-                break;
-            case 'attendance_late':
-                subject = `Late Attendance Notification`;
-                templateData.message = `Our system recorded a late check-in today. Please ensure you mark your attendance on time.`;
-                templateData.ctaText = 'View Dashboard';
-                break;
-            case 'project_risk_alert':
-                subject = `Risk Alert: Project "${params.metadata.projectName}"`;
-                templateData.message = `High risk detected (Score: ${params.metadata.riskScore}). Action required.`;
-                templateData.ctaText = 'Analyze Risk';
-                templateData.ctaLink = `${clientUrl}/dashboard/projects/${params.relatedItem.itemId}`;
-                break;
-            case 'task_deadline_approaching':
-            case 'task_reminder':
-                subject = `Reminder: Task "${params.metadata.taskName}"`;
-                templateData.message = `The task "${params.metadata.taskName}" is due soon. Please check your progress.`;
-                templateData.ctaText = 'View Task';
-                templateData.ctaLink = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
-                break;
-            case 'project_deadline':
-            case 'project_deadline_approaching':
-                subject = `Deadline: Project "${params.metadata.projectName}"`;
-                templateData.message = `Project "${params.metadata.projectName}" is nearing its deadline.`;
-                templateData.ctaText = 'Open Project';
-                templateData.ctaLink = `${clientUrl}/dashboard/projects/${params.relatedItem.itemId}`;
-                break;
-            case 'task_completed':
-                subject = `Completed: ${params.metadata.taskName}`;
-                templateData.message = params.description;
-                templateData.ctaText = 'View Task Details';
-                templateData.ctaLink = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
-                break;
-            case 'task_overdue':
-                subject = `Overdue Alert: ${params.metadata.taskName}`;
-                templateData.message = `Urgent: The task "${params.metadata.taskName}" is past its due date.`;
-                templateData.ctaText = 'View Task';
-                templateData.ctaLink = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
-                break;
-            case 'project_status_changed':
-                subject = `Status Update: ${params.metadata.projectName}`;
-                templateData.message = `The status of "${params.metadata.projectName}" is now ${params.metadata.newStatus}.`;
-                templateData.ctaText = 'View Project';
-                templateData.ctaLink = `${clientUrl}/dashboard/projects/${params.relatedItem.itemId}`;
-                break;
-            case 'task_escalated':
-                subject = `Escalation: Task "${params.metadata.taskName}"`;
-                templateData.message = `Task "${params.metadata.taskName}" has been escalated.`;
-                templateData.ctaText = 'View Task';
-                templateData.ctaLink = `${clientUrl}/dashboard/tasks/${params.relatedItem.itemId}`;
-                break;
-            case 'attendance_alert':
-                subject = `HR Alert: Attendance Pattern Detected`;
-                templateData.message = `Employee ${params.metadata.employeeName} has triggered an attendance threshold alert (${params.metadata.lateCount} late entries).`;
-                templateData.ctaText = 'Review Records';
-                templateData.ctaLink = `${clientUrl}/dashboard/hr/attendance`;
-                break;
-            default:
-                subject = `Update from ${companyName}`;
-                templateData.message = params.description;
-                templateData.ctaText = 'Open Dashboard';
-        }
-
-        return await EmailService.sendTransitionalEmail(user.email, subject, templateData, tenantDb);
+        // use the new centralized notify method which handles template mapping internally
+        return await EmailService.notify(user, eventType, params.metadata, tenantDb);
     }
 
     /**

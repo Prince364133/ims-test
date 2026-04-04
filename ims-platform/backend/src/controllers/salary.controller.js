@@ -138,14 +138,14 @@ exports.markPaid = async (req, res, next) => {
 
         // Generate and email Payslip
         try {
-            await EmailService.sendEmail(salary.employeeId.email, 'Payslip Generated', 'salary_generated', {
+            await EmailService.notify(salary.employeeId, 'salary_generated', {
                 employeeName: salary.employeeId.name,
                 month: salary.month,
                 netSalary: salary.netSalary,
                 dashboardUrl: process.env.CLIENT_URL || 'http://localhost:3000'
             }, req.tenantDb);
         } catch (emailErr) {
-            console.error('Failed to send payslip email:', emailErr);
+            console.error('[Salary] Failed to send payslip email:', emailErr.message);
         }
 
         res.json({ success: true, salary });

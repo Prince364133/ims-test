@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const dns = require('dns').promises;
 const { uploadToCloudinary } = require('../config/cloudinary');
+const { OAuth2Client } = require('google-auth-library');
 
 // Helper to get System Company Model
 function getSystemCompanyModel() {
@@ -128,6 +129,119 @@ exports.registerTenant = async (req, res) => {
 
     } catch (err) {
         console.error('Register Tenant Error:', err);
+        if (err.code === 11000) {
+            const field = Object.keys(err.keyPattern)[0];
+            const message = field === 'companyName'
+                ? 'A company with this name is already registered.'
+                : 'A company is already registered with this admin email.';
+            return res.status(409).json({ success: false, error: message });
+        }
+        res.status(500).json({ success: false, error: 'Failed to register company.' });
+    }
+};
+
+exports.registerTenantGoogle = async (req, res) => {
+    try {
+        const { companyName, adminName, tokenId } = req.body;
+
+        if (!companyName || !adminName || !tokenId) {
+            return res.status(400).json({ success: false, error: 'Company Name, Admin Name, and Google Token are required.' });
+        }
+
+        // Verify Google token
+        const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+        let payload;
+        try {
+            const ticket = await client.verifyIdToken({
+                idToken: tokenId,
+                audience: process.env.GOOGLE_CLIENT_ID,
+            });
+            payload = ticket.getPayload();
+        } catch (err) {
+            return res.status(401).json({ success: false, error: 'Invalid Google token' });
+        }
+
+        const adminEmail = payload.email;
+
+        const Company = getSystemCompanyModel();
+        
+        // Explicitly check for company name uniqueness (case-insensitive)
+        const existingCompanyName = await Company.findOne({ 
+            companyName: { $regex: new RegExp(`^${companyName.trim()}$`, 'i') } 
+        });
+        if (existingCompanyName) {
+            return res.status(409).json({ success: false, error: 'A company with this name is already registered.' });
+        }
+
+        // Check if admin email already exists globally in System DB
+        const existingCompany = await Company.findOne({ adminEmail: adminEmail.toLowerCase() });
+        if (existingCompany) {
+            return res.status(409).json({ success: false, error: 'A company is already registered with this admin email. Each admin can only own one workspace.' });
+        }
+
+        // Auto-generate a URL-safe slug from companyName
+        const baseSlug = companyName
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '')
+            .slice(0, 30);
+
+        let slug = baseSlug;
+        let suffix = 1;
+        while (await Company.findOne({ slug })) {
+            slug = `${baseSlug}${suffix}`;
+            suffix++;
+        }
+
+        if (!slug) {
+            slug = `workspace${Date.now().toString().slice(-6)}`;
+        }
+
+        // Generate a random password since Google Auth is used
+        const randomPassword = crypto.randomBytes(16).toString('hex');
+        const adminPasswordHash = await bcrypt.hash(randomPassword, 12);
+
+        // Handle Optional logo upload
+        let logoUrl = null;
+        if (req.file) {
+            try {
+                const cloudResult = await uploadToCloudinary(req.file.buffer, {
+                    folder: 'ims/logos',
+                    resourceType: 'image'
+                });
+                logoUrl = cloudResult.secure_url;
+            } catch (err) {
+                console.error('[Register Tenant Google] Logo upload failed:', err.message);
+            }
+        }
+
+        const setupToken = crypto.randomBytes(32).toString('hex');
+
+        // Create the company shell in the System DB
+        const newCompany = await Company.create({
+            companyName,
+            adminName,
+            adminEmail: adminEmail.toLowerCase(),
+            adminPasswordHash,
+            adminRole: 'admin',
+            databaseConfigured: false,
+            subscriptionStatus: 'trial',
+            trialStartDate: new Date(),
+            trialEndDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days trial
+            slug,
+            logoUrl,
+            metadata: { setupToken }
+        });
+
+        res.status(201).json({
+            success: true,
+            message: 'Company registered. Please configure database.',
+            setupToken,
+            companyId: newCompany._id,
+            slug
+        });
+
+    } catch (err) {
+        console.error('Register Tenant Google Error:', err);
         if (err.code === 11000) {
             const field = Object.keys(err.keyPattern)[0];
             const message = field === 'companyName'

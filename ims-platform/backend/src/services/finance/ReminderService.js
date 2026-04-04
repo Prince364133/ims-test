@@ -101,7 +101,15 @@ class ReminderService {
 
         // Reuse transitional template if specific reminder template doesn't exist
         // Or build custom HTML here
-        return EmailService.sendTransitionalEmail(invoice.clientId.email, subject, data, tenantDb);
+        return EmailService.notify(invoice.clientId.email, 'invoice_reminder', {
+            subject,
+            message: `This is a friendly reminder that payment for Invoice <strong>#${invoice.invoiceNumber}</strong> is ${isOverdue ? 'overdue' : 'upcoming'}.`,
+            invoiceNumber: invoice.invoiceNumber,
+            amount,
+            dueDate: new Date(invoice.dueDate).toLocaleDateString(),
+            ctaLink: `${process.env.CLIENT_URL}/pay/${invoice._id}`,
+            ctaText: 'View & Pay Invoice'
+        }, tenantDb);
     }
 }
 

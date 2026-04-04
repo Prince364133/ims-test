@@ -7,6 +7,13 @@ const Company = require('../models/superadmin/Company');
  */
 exports.getTenantDb = async (tenantId) => {
     if (!tenantId) return null;
+    
+    // Prevent CastError if tenantId is not a valid ObjectId
+    if (!mongoose.Types.ObjectId.isValid(tenantId)) {
+        console.error(`[DB Manager] Invalid tenantId attempted: "${tenantId}"`);
+        throw new Error(`Tenant DB connection failed: Invalid workspace identifier "${tenantId}"`);
+    }
+
     const company = await Company.findById(tenantId);
     if (!company || !company.mongoUri) {
         throw new Error(`Tenant DB connection failed: Company ${tenantId} not found or URI missing`);

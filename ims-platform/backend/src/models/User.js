@@ -12,6 +12,7 @@ const userSchema = new mongoose.Schema(
             type: String, required: [true, 'Email is required'],
             unique: true, lowercase: true, trim: true,
         },
+        googleId: { type: String, unique: true, sparse: true },
         password: { type: String, required: [true, 'Password is required'], minlength: 6, select: false },
         roles: {
             type: [String],

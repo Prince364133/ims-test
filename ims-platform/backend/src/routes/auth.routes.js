@@ -7,12 +7,13 @@ const {
     register, login, logout, refreshToken,
     getMe, changePassword,
     setupMFA, enableMFA,
-    completeWorkspaceSetup,
+    completeWorkspaceSetup, googleLogin,
     findWorkspaces, forgotPassword, checkForgotEligibility
 } = require('../controllers/auth.controller');
 
 router.post('/register', register);
 router.post('/login', login);
+router.post('/google', googleLogin);
 router.post('/forgot-password', forgotPassword);
 router.get('/check-forgot-eligibility', checkForgotEligibility);
 router.get('/find-workspaces', findWorkspaces);

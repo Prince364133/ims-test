@@ -140,6 +140,12 @@ async function tenantDbMiddleware(req, res, next) {
         }
 
         console.log(`[Tenant DB] Resolving connection for companyId: ${companyId}`);
+        
+        // 0.75 Validate companyId as a valid ObjectId to prevent CastError ("test" etc.)
+        if (!mongoose.Types.ObjectId.isValid(companyId)) {
+            console.error(`[Tenant DB] Invalid companyId provided: "${companyId}". Aborting resolution.`);
+            return res.status(400).json({ error: 'Invalid workspace identifier provided. Please ensure your URL and headers are correct.' });
+        }
 
         // 1. Fetch Company (with Redis Caching)
         let company = null;

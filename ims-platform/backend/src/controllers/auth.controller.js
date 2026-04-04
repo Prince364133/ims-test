@@ -139,7 +139,7 @@ exports.register = async (req, res, next) => {
                 const trialResult = await BillingService.createTrialSubscription(req.company._id, user._id);
                 const trialDaysActive = trialResult.trialDays || ps.trialDays || 14;
                 
-                await EmailService.sendTrialStartedEmail(user.email, user.name, trialDaysActive, req.tenantDb);
+                await EmailService.notify(user, 'trial_started', { trialDays: trialDaysActive }, req.tenantDb);
 
                 const Notification = req.tenantDb.model('Notification');
                 const { getIo } = require('../sockets');
@@ -173,7 +173,7 @@ exports.register = async (req, res, next) => {
         // Send Welcome Email (Proactive)
         try {
             // Note: password is the plaintext password from req.body
-            await EmailService.sendWelcomeEmail(user, password, req.tenantDb);
+            await EmailService.notify(user, 'welcome', { password }, req.tenantDb);
         } catch (emailErr) {
             console.error('[Auth] Failed to send welcome email:', emailErr.message);
         }
@@ -634,11 +634,10 @@ exports.completeWorkspaceSetup = async (req, res, next) => {
 
         // 5. Send Welcome Email to the Workspace Admin
         try {
-            const EmailService = require('../services/email.service');
             const PlatformSettings = require('../models/superadmin/PlatformSettings');
             const ps = await PlatformSettings.getInstance();
             const loginUrl = ps.platformApiUrl || process.env.CLIENT_URL || '';
-            await EmailService.sendCompanyWelcomeEmail(updatedUser.email, updatedUser.name, loginUrl, req.tenantDb);
+            await EmailService.notify(updatedUser, 'company_welcome', { loginUrl }, req.tenantDb);
         } catch (emailErr) {
             console.error('[Auth] Failed to send company welcome email:', emailErr.message);
         }
@@ -713,9 +712,9 @@ exports.forgotPassword = async (req, res, next) => {
         // Send email with new password via system SMTP
         try {
             const companyName = company.companyName || 'Your Company';
-            const result = await EmailService.sendForgotPasswordEmail(user, tempPassword, companyName, tenantDb);
-            if (!result.success) {
-                console.warn('[Auth] Forgot password email not sent:', result.error);
+            const result = await EmailService.notify(user, 'forgot_password', { tempPassword, companyName }, tenantDb);
+            if (!result || !result.success) {
+                console.warn('[Auth] Forgot password email not sent:', result?.error);
             }
         } catch (emailErr) {
             console.error('[Auth] Failed to send forgot password email:', emailErr.message);
@@ -750,6 +749,81 @@ exports.checkForgotEligibility = async (req, res, next) => {
         const userRole = user.role || (user.roles && user.roles[0]) || 'employee';
         res.json({ eligible: ['admin', 'manager'].includes(userRole) });
     } catch (err) { next(err); }
+};
+
+// ─── Google Auth Login ────────────────────────────────────────────────────────
+exports.googleLogin = async (req, res, next) => {
+    try {
+        const { tokenId } = req.body;
+        if (!tokenId) return res.status(400).json({ error: 'Google tokenId is required' });
+
+        const { OAuth2Client } = require('google-auth-library');
+        const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+        const ticket = await client.verifyIdToken({
+            idToken: tokenId,
+            audience: process.env.GOOGLE_CLIENT_ID,
+        });
+        const payload = ticket.getPayload();
+        const email = payload.email.toLowerCase();
+        
+        const TenantUserMapping = require('../models/superadmin/TenantUserMapping');
+        const mapping = await TenantUserMapping.findOne({ email }).populate('companyId');
+        
+        let tenantDb;
+        const dbManager = require('../utils/dbManager');
+        
+        if (!mapping || !mapping.companyId?.databaseConfigured) {
+             // Let user know they need to sign up or haven't configured DB
+             return res.status(404).json({ error: 'No workspace found for this Google account. Please create an account.' });
+        }
+        
+        try {
+            tenantDb = await dbManager.getTenantConnection(mapping.companyId._id, mapping.companyId.mongoUri);
+        } catch(err) {
+            return res.status(500).json({ error: 'Failed to connect to workspace database.' });
+        }
+        
+        const TenantUser = tenantDb.model('User');
+        let user = await TenantUser.findOne({ email });
+
+        if (!user) {
+             // Unexpected: mapping exists but no user in DB. They need to create an account?
+             return res.status(404).json({ error: 'User not found in workspace.' });
+        }
+
+        // Sync google profile picture if needed / available
+        if (payload.picture && !user.photoUrl) {
+            user.photoUrl = payload.picture;
+        }
+        if (!user.googleId) {
+             user.googleId = payload.sub;
+        }
+        await user.save();
+
+        if (!user.isActive) {
+            return res.status(403).json({ error: 'Your account has been deactivated.' });
+        }
+
+        // Standard Login Procedure Returns
+        const token = signAccessToken(user._id, mapping.companyId._id);
+        const refreshToken = signRefreshToken(user._id, mapping.companyId._id);
+        
+        res.json({
+            token,
+            refreshToken,
+            user: sanitizeUser(user, mapping.companyId._id),
+            company: {
+                id: mapping.companyId._id,
+                name: mapping.companyId.companyName,
+                slug: mapping.companyId.slug
+            }
+        });
+
+    } catch (err) {
+        console.error('[GoogleLogin]', err);
+        res.status(401).json({ error: 'Google Authentication failed. Invalid token.' });
+    }
 };
 
 // ─── Helper ───────────────────────────────────────────────────────────────────

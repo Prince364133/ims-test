@@ -71,8 +71,8 @@ class SmartNotificationService {
             const user = await User.findById(userId).select('name email').lean();
             if (user && user.email) {
                 const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
-                await EmailService.sendTransitionalEmail(user.email, title, {
-                    name: user.name,
+                await EmailService.notify(user, type, {
+                    subject: title,
                     message: message,
                     ctaLink: actionUrl ? `${clientUrl}${actionUrl}` : null,
                     ctaText: 'View Details'
@@ -108,8 +108,8 @@ class SmartNotificationService {
         if (user && user.email) {
             const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
             const summary = unread.map(n => `• ${n.title}: ${n.message}`).join('\n');
-            await EmailService.sendTransitionalEmail(user.email, 'Your Daily Activity Summary', {
-                name: user.name,
+            await EmailService.notify(user, 'daily_summary', {
+                subject: 'Your Daily Activity Summary',
                 message: `You have ${unread.length} new notifications:\n\n${summary}`,
                 ctaLink: `${clientUrl}/dashboard/notifications`,
                 ctaText: 'Open Notifications'

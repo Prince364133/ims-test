@@ -15,6 +15,11 @@ router.get('/status', setupController.getSetupStatus);
 // @access  Public
 router.post('/register-tenant', upload.single('logo'), setupController.registerTenant);
 
+// @route   POST /api/setup/register-tenant-google
+// @desc    Register a new company admin via Google OAuth into the System DB
+// @access  Public
+router.post('/register-tenant-google', upload.single('logo'), setupController.registerTenantGoogle);
+
 // @route   POST /api/setup/configure-tenant
 // @desc    Configure database credentials for a specific tenant token and seed it
 // @access  Public
