@@ -388,7 +388,8 @@ exports.login = async (req, res, next) => {
             company: {
                 _id: company._id,
                 companyName: company.companyName,
-                slug: company.slug || null,  // ← CVE-6: Return slug for post-login redirect
+                slug: company.slug || null,
+                logoUrl: company.logoUrl,
                 databaseConfigured: company.databaseConfigured,
                 isSuspended: company.isSuspended,
                 suspendedReason: company.suspendedReason,
@@ -477,6 +478,8 @@ exports.getMe = async (req, res) => {
         user: sanitizeUser(req.user, req.user.companyId || req.company?._id),
         company: company ? {
             _id: company._id,
+            companyName: company.companyName,
+            logoUrl: company.logoUrl,
             databaseConfigured: company.databaseConfigured,
             isSuspended: company.isSuspended,
             suspendedReason: company.suspendedReason,
@@ -814,9 +817,13 @@ exports.googleLogin = async (req, res, next) => {
             refreshToken,
             user: sanitizeUser(user, mapping.companyId._id),
             company: {
-                id: mapping.companyId._id,
-                name: mapping.companyId.companyName,
-                slug: mapping.companyId.slug
+                _id: mapping.companyId._id,
+                companyName: mapping.companyId.companyName,
+                slug: mapping.companyId.slug,
+                databaseConfigured: mapping.companyId.databaseConfigured,
+                isOnboardingComplete: mapping.companyId.isOnboardingComplete,
+                onboardingToken: mapping.companyId.metadata?.onboardingToken,
+                setupToken: mapping.companyId.metadata?.setupToken
             }
         });
 

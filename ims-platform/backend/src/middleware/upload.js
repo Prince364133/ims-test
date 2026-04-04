@@ -49,8 +49,10 @@ function handleUpload(folder = 'general', options = {}) {
             const Settings = req.tenantDb.model('Settings');
             const settings = await Settings.findOne({}).lean();
             
-            const isLogo = options.isLogo === true || folder === 'logos';
+            const isLogo = options.isLogo === true || folder === 'logos' || folder === 'employees';
             const preferredMode = settings?.storageMode || 'google_drive';
+            
+            console.log(`[Upload DEBUG] folder: ${folder}, isLogo: ${isLogo}, options:`, options);
 
             let result = null;
 

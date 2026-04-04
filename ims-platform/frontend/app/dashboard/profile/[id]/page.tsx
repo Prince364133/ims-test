@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import api from '../../../../lib/api';
 import { useAuth } from '../../../../lib/auth-context';
@@ -23,7 +23,7 @@ export default function UnifiedProfilePage() {
     const { id } = useParams();
     const router = useRouter();
     const searchParams = useSearchParams();
-    const { user: currentUser } = useAuth();
+    const { user: currentUser, company } = useAuth();
     const [profileUser, setProfileUser] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('overview');
@@ -53,6 +53,8 @@ export default function UnifiedProfilePage() {
     const [documents, setDocuments] = useState<any[]>([]);
     const [notes, setNotes] = useState('');
     const [isSavingNotes, setIsSavingNotes] = useState(false);
+    const [photoUploading, setPhotoUploading] = useState(false);
+    const photoInputRef = useRef<HTMLInputElement>(null);
 
     async function fetchData() {
         setLoading(true);
@@ -222,6 +224,50 @@ export default function UnifiedProfilePage() {
         }
     };
 
+    const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        // Size check (2MB)
+        if (file.size > 2 * 1024 * 1024) {
+            toast.error('Image size must be less than 2MB');
+            return;
+        }
+
+        setPhotoUploading(true);
+        const toastId = toast.loading('Uploading photo...');
+
+        try {
+            const formData = new FormData();
+            
+            if (profileUser.role === 'client') {
+                formData.append('logo', file);
+                const { data } = await api.put(`/api/clients/${profileUser._id}`, formData, {
+                    headers: { 'Content-Type': 'multipart/form-data' }
+                });
+                setProfileUser((prev: any) => ({ ...prev, photoUrl: data.client.logoUrl }));
+            } else {
+                formData.append('photo', file);
+                const { data } = await api.put(`/api/users/${profileUser._id}/photo`, formData, {
+                    headers: { 'Content-Type': 'multipart/form-data' }
+                });
+                setProfileUser((prev: any) => ({ ...prev, photoUrl: data.photoUrl }));
+            }
+
+            toast.success('Profile photo updated!', { id: toastId });
+            // Refresh auth context if it's our own profile
+            if (currentUser?._id === profileUser._id) {
+                // If there's a mechanism in AuthContext to refresh, we'd call it here
+                // For now, local state update is enough for this page.
+            }
+        } catch (err: any) {
+            toast.error(err.response?.data?.error || 'Failed to upload photo', { id: toastId });
+        } finally {
+            setPhotoUploading(false);
+            if (photoInputRef.current) photoInputRef.current.value = '';
+        }
+    };
+
     useEffect(() => {
         if (currentUser) fetchData();
     }, [id, currentUser]);
@@ -272,19 +318,37 @@ export default function UnifiedProfilePage() {
                 <div className="absolute inset-0 bg-white/10 backdrop-blur-[2px]" />
                 <div className="absolute bottom-6 left-8 flex items-end gap-6">
                     <div className="relative group">
-                        <div className="w-32 h-32 rounded-2xl border-4 border-white overflow-hidden bg-white shadow-xl bg-gradient-to-br from-indigo-50 to-purple-50 flex items-center justify-center">
-                            {profileUser.photoUrl ? (
-                                <img src={profileUser.photoUrl} alt={profileUser.name} className="w-full h-full object-cover" />
+                        <div className="w-32 h-32 rounded-2xl border-4 border-white overflow-hidden bg-white shadow-xl bg-gradient-to-br from-indigo-50 to-purple-50 flex items-center justify-center relative">
+                            {(profileUser.photoUrl || (profileUser.role === 'admin' ? company?.logoUrl : null)) ? (
+                                <img src={profileUser.photoUrl || company?.logoUrl} alt={profileUser.name} className="w-full h-full object-cover" />
                             ) : (
                                 <span className="text-4xl font-bold text-indigo-600">
                                     {profileUser.name?.[0]?.toUpperCase()}
                                 </span>
                             )}
+                            {photoUploading && (
+                                <div className="absolute inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center">
+                                    <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
+                                </div>
+                            )}
                         </div>
                         {canEdit && (
-                            <button className="absolute -bottom-2 -right-2 p-2 bg-white rounded-xl shadow-lg hover:scale-110 transition-transform text-indigo-600 border border-gray-100">
-                                <Pencil className="w-4 h-4" />
-                            </button>
+                            <>
+                                <input
+                                    type="file"
+                                    ref={photoInputRef}
+                                    onChange={handlePhotoFileChange}
+                                    accept="image/*"
+                                    className="hidden"
+                                />
+                                <button
+                                    onClick={() => photoInputRef.current?.click()}
+                                    disabled={photoUploading}
+                                    className="absolute -bottom-2 -right-2 p-2 bg-white rounded-xl shadow-lg hover:scale-110 transition-transform text-indigo-600 border border-gray-100 disabled:opacity-50 disabled:cursor-not-allowed group-hover:ring-4 ring-indigo-500/10"
+                                >
+                                    <Pencil className="w-4 h-4" />
+                                </button>
+                            </>
                         )}
                     </div>
                     <div className="mb-2 text-white drop-shadow-md">
@@ -480,21 +544,22 @@ export default function UnifiedProfilePage() {
                 {/* Right Column: Tabs & Dynamic Content */}
                 <div className="lg:col-span-2 space-y-6">
                     {/* Navigation Tabs */}
-                    <div className="flex p-1.5 bg-white border border-gray-200 rounded-2xl shadow-sm overflow-x-auto no-scrollbar">
+                    <div className="flex p-1 bg-gray-50/50 border border-gray-200 rounded-2xl shadow-sm overflow-x-auto no-scrollbar scroll-smooth">
                         {tabs.map((tab) => {
                             const Icon = tab.icon;
+                            const isActive = activeTab === tab.id;
                             return (
                                 <button
                                     key={tab.id}
                                     onClick={() => setActiveTab(tab.id)}
                                     className={clsx(
-                                        "flex items-center gap-2.5 px-6 py-3 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
-                                        activeTab === tab.id
-                                            ? "bg-indigo-600 text-white shadow-lg scale-105"
-                                            : "text-gray-500 hover:text-indigo-600 hover:bg-indigo-50"
+                                        "flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all whitespace-nowrap min-w-fit",
+                                        isActive
+                                            ? "bg-white text-indigo-600 shadow-sm border border-gray-100"
+                                            : "text-gray-500 hover:text-indigo-600 hover:bg-white/50"
                                     )}
                                 >
-                                    <Icon className="w-4 h-4" />
+                                    <Icon className={clsx("w-4 h-4", isActive ? "text-indigo-600" : "text-gray-400")} />
                                     {tab.label}
                                 </button>
                             );
@@ -674,20 +739,38 @@ export default function UnifiedProfilePage() {
                                 </div>
                                 <div className="divide-y divide-gray-50">
                                     {tasks.map((task: any) => (
-                                        <div key={task._id} className="p-6 flex items-center gap-4 hover:bg-gray-50 transition-colors">
-                                            <div className={clsx(
-                                                "w-10 h-10 rounded-xl flex items-center justify-center",
-                                                task.status === 'completed' ? "bg-emerald-100 text-emerald-600" : "bg-amber-100 text-amber-600"
-                                            )}>
-                                                {task.status === 'completed' ? <CheckCircle2 className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
-                                            </div>
-                                            <div className="flex-1">
-                                                <h4 className="text-sm font-bold text-gray-900">{task.title}</h4>
-                                                <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{task.description}</p>
+                                        <div key={task._id} className="p-6 flex items-center justify-between hover:bg-gray-50/50 transition-colors group">
+                                            <div className="flex items-center gap-4">
+                                                <div className={clsx(
+                                                    "w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110",
+                                                    task.status === 'completed' || task.status === 'done' ? "bg-emerald-100 text-emerald-600" : 
+                                                    task.status === 'in_progress' ? "bg-blue-100 text-blue-600" :
+                                                    "bg-amber-100 text-amber-600"
+                                                )}>
+                                                    {task.status === 'completed' || task.status === 'done' ? <CheckCircle2 className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
+                                                </div>
+                                                <div>
+                                                    <h4 className="text-sm font-bold text-gray-900 group-hover:text-indigo-600 transition-colors">{task.title}</h4>
+                                                    <div className="flex items-center gap-3 mt-1">
+                                                        <p className="text-xs text-gray-500 line-clamp-1">{task.description}</p>
+                                                        {task.dueDate && (
+                                                            <span className="flex items-center gap-1 text-[10px] text-gray-400 font-medium">
+                                                                <Calendar className="w-3 h-3" />
+                                                                {format(new Date(task.dueDate), 'MMM dd')}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
                                             </div>
                                             <div className="text-right">
-                                                <p className="text-xs font-bold text-gray-900 capitalize">{task.status}</p>
-                                                <p className="text-[10px] text-gray-400 mt-1">Due: {task.dueDate ? format(new Date(task.dueDate), 'MMM dd') : 'No date'}</p>
+                                                <span className={clsx(
+                                                    "px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider",
+                                                    task.status === 'completed' || task.status === 'done' ? "bg-emerald-50 text-emerald-600" :
+                                                    task.status === 'in_progress' ? "bg-blue-50 text-blue-600" :
+                                                    "bg-amber-50 text-amber-600"
+                                                )}>
+                                                    {task.status.replace(/_/g, ' ')}
+                                                </span>
                                             </div>
                                         </div>
                                     ))}

@@ -151,15 +151,15 @@ exports.deleteUser = async (req, res, next) => {
 exports.updatePhoto = async (req, res, next) => {
     try {
         const User = req.tenantDb.model('User');
-        if (!req.cloudinaryResult) {
+        if (!req.storageResult) {
             return res.status(400).json({ error: 'Photo upload failed' });
         }
         const user = await User.findByIdAndUpdate(
             req.params.id,
-            { photoUrl: req.cloudinaryResult.secure_url },
+            { photoUrl: req.storageResult.fileUrl },
             { new: true }
         ).lean();
-        res.json({ user, photoUrl: req.cloudinaryResult.secure_url });
+        res.json({ user, photoUrl: req.storageResult.fileUrl });
     } catch (err) { next(err); }
 };
 

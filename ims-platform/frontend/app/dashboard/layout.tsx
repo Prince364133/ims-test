@@ -163,8 +163,8 @@ function Sidebar({ isCollapsed, setIsCollapsed, isHovered, setIsHovered }: Sideb
             <div className="p-5 border-b border-gray-200/50 bg-gray-50/30">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3 min-w-0">
-                        {(company?.companyLogo || settings?.logoUrl) ? (
-                            <img src={company?.companyLogo || settings.logoUrl} alt="Company Logo" className="w-10 h-10 rounded-xl min-w-[40px] object-contain bg-white shadow-sm border border-gray-100" />
+                        {(company?.logoUrl || settings?.logoUrl) ? (
+                            <img src={company?.logoUrl || settings?.logoUrl} alt="Company Logo" className="w-10 h-10 rounded-xl min-w-[40px] object-contain bg-white shadow-sm border border-gray-100" />
                         ) : (
                             <div className="w-10 h-10 rounded-xl min-w-[40px] bg-gradient-to-br from-indigo-600 to-violet-700 flex items-center justify-center shadow-md">
                                 <span className="text-white font-black text-lg">{(company?.companyName || settings?.companyName)?.[0]?.toUpperCase() || platform?.platformName?.[0]?.toUpperCase() || 'P'}</span>
@@ -359,9 +359,9 @@ function Sidebar({ isCollapsed, setIsCollapsed, isHovered, setIsHovered }: Sideb
             <div className="p-4 border-t border-gray-200/50 bg-gray-50/30">
                 <Link href="/dashboard/profile/me" className="flex items-center gap-3 p-2.5 rounded-2xl hover:bg-white/60 hover:backdrop-blur-md hover:shadow-sm transition-all cursor-pointer group border border-transparent hover:border-gray-200/50">
                     <div className="relative">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform shadow-md">
-                            {user?.photoUrl ? (
-                                <img src={user.photoUrl} alt={user.name} className="w-full h-full rounded-xl object-cover" />
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform shadow-md overflow-hidden bg-white">
+                            {(user?.photoUrl || company?.logoUrl) ? (
+                                <img src={user?.photoUrl || company?.logoUrl} alt={user?.name} className="w-full h-full rounded-xl object-cover" />
                             ) : (
                                 <span className="text-white text-sm font-black">{user?.name?.[0]?.toUpperCase()}</span>
                             )}
@@ -440,10 +440,14 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
         }
 
         if (!authLoading && user && company) {
-            // Gate 1: Database config required
-            if (!(company as any).databaseConfigured && pathname !== '/setup/configure') {
-                router.push('/setup/configure');
-                return;
+            // Gate 1: Database config required (Only for admins)
+            const isSetupPath = pathname?.startsWith('/signup') || pathname?.startsWith('/workspace-setup');
+            if (isAdmin && !(company as any).databaseConfigured && !isSetupPath) {
+                const setupToken = (company as any).setupToken || (company as any).metadata?.setupToken;
+                if (setupToken) {
+                    router.push(`/signup?step=db_config&token=${setupToken}`);
+                    return;
+                }
             }
 
             // Gate 3: Mandate setup required for admins
@@ -493,11 +497,11 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
                         <HelpIcon slug={getHelpSlug()} className="w-9 h-9" />
                         <NotificationsPanel />
                         <Link href="/dashboard/profile/me" className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-gray-100 transition-colors cursor-pointer group">
-                            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm">
-                                {user.photoUrl ? (
-                                    <img src={user.photoUrl} alt={user.name} className="w-full h-full rounded-full object-cover" />
+                            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm overflow-hidden bg-white">
+                                {(user?.photoUrl || company?.logoUrl) ? (
+                                    <img src={user?.photoUrl || company?.logoUrl} alt={user?.name} className="w-full h-full rounded-full object-cover" />
                                 ) : (
-                                    <span className="text-white text-xs font-bold">{user.name?.[0]?.toUpperCase()}</span>
+                                    <span className="text-white text-xs font-bold">{user?.name?.[0]?.toUpperCase()}</span>
                                 )}
                             </div>
                             <span className="text-sm font-medium text-gray-700 group-hover:text-indigo-600 transition-colors">{user.name?.split(' ')[0]}</span>

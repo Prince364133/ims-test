@@ -179,6 +179,15 @@
   .custom-scrollbar:hover::-webkit-scrollbar-thumb {
     @apply bg-gray-300;
   }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 }
 
 /* Smooth page transitions */

@@ -38,7 +38,7 @@ function LoginForm() {
         setGoogleLoading(true);
         try {
             const result = await loginWithGoogle(credentialResponse.credential);
-            handlePostLoginRedirect(result.company);
+            handlePostLoginRedirect(result.company, result.user);
         } catch (err: any) {
             toast.error(err?.message || 'Google login failed');
         } finally {
@@ -55,7 +55,7 @@ function LoginForm() {
                 setMfaRequired(true);
                 toast.success('Enter your 6-digit authenticator code');
             } else {
-                handlePostLoginRedirect(result.company);
+                handlePostLoginRedirect(result.company, result.user);
             }
         } catch (err: any) {
             if (err.setupToken) {
@@ -64,6 +64,10 @@ function LoginForm() {
                 return;
             }
             if (err.onboardingRequired && err.onboardingToken) {
+                // If it's an error from the backend saying onboarding is required, 
+                // we should still check if this user is an admin or not if we have the user info.
+                // But normally this error happens for regular logins where the backend blocks the token.
+                // For Google login, the backend doesn't block it anymore, it passes through.
                 toast('Redirecting to complete workspace onboarding...', { icon: '🚀' });
                 router.push(`/workspace-setup?onboardingToken=${err.onboardingToken}`);
                 return;
@@ -84,7 +88,7 @@ function LoginForm() {
         setLoading(true);
         try {
             const result = await login(email, password, mfaToken);
-            handlePostLoginRedirect(result.company);
+            handlePostLoginRedirect(result.company, result.user);
         } catch (err: any) {
             toast.error(err?.message || err?.response?.data?.error || 'Invalid MFA code');
         } finally {
@@ -119,18 +123,26 @@ function LoginForm() {
         setForgotNotEligible(null);
     };
 
-    const handlePostLoginRedirect = (company?: any) => {
-        if (company?.name) {
-            toast.success(`Welcome back to ${company.name}!`, { icon: '👋', duration: 5000 });
+    const handlePostLoginRedirect = (company?: any, user?: any) => {
+        const companyName = company?.name || company?.companyName;
+        if (companyName) {
+            toast.success(`Welcome back to ${companyName}!`, { icon: '👋', duration: 5000 });
         }
-        if (company && !company.databaseConfigured && company.setupToken) {
-            router.push(`/signup?step=db_config&token=${company.setupToken}`);
-            return;
+
+        const isAdmin = user?.role === 'admin' || user?.roles?.includes('admin');
+
+        // Only enforce onboarding/setup for admins
+        if (isAdmin) {
+            if (company && !company.databaseConfigured && company.setupToken) {
+                router.push(`/signup?step=db_config&token=${company.setupToken}`);
+                return;
+            }
+            if (company && company.isOnboardingComplete === false && company.onboardingToken) {
+                router.push(`/workspace-setup?onboardingToken=${company.onboardingToken}`);
+                return;
+            }
         }
-        if (company && company.isOnboardingComplete === false && company.onboardingToken) {
-            router.push(`/workspace-setup?onboardingToken=${company.onboardingToken}`);
-            return;
-        }
+
         const returnUrl = searchParams.get('returnUrl');
         api.post('/api/attendance/auto-checkin').catch(() => {});
         router.push(returnUrl ? decodeURIComponent(returnUrl) : '/dashboard');

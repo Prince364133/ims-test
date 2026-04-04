@@ -48,7 +48,8 @@ class AutomationService {
 
             // 2. Offload processing to background queue
             const { queueAutomation } = require('./queue.service');
-            const tenantId = tenantDb.name; // In our dbManager, tenantId is the db name
+            // Use companyId attached to connection for proper tenant identification in the queue
+            const tenantId = tenantDb.companyId ? tenantDb.companyId.toString() : tenantDb.name;
 
             // Include eventType explicitly in the params for the queue
             const result = await queueAutomation('internal_trigger', { ...params, eventType, logId: log._id }, tenantId);

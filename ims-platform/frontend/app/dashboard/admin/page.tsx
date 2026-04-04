@@ -53,13 +53,24 @@ export default function CEODashboard() {
 
             // Preference for backend aggregated data
             if (insightsData.taskVelocity) {
-                setTaskVelocity(insightsData.taskVelocity);
+                const colors: Record<string, string> = {
+                    'To Do': '#94a3b8',
+                    'In Progress': '#6366f1',
+                    'In Review': '#f59e0b',
+                    'Done': '#10b981'
+                };
+                const transformed = insightsData.taskVelocity.map((v: any) => ({
+                    ...v,
+                    count: (v.completed || 0) + (v.added || 0),
+                    color: colors[v.name] || '#6366f1'
+                }));
+                setTaskVelocity(transformed);
             } else {
                 setTaskVelocity([
-                    { name: 'To Do', completed: 0, added: statusMap['todo'] },
-                    { name: 'In Progress', completed: 0, added: statusMap['in_progress'] },
-                    { name: 'In Review', completed: 0, added: statusMap['in_review'] },
-                    { name: 'Done', completed: statusMap['done'], added: 0 },
+                    { name: 'To Do', count: statusMap['todo'], color: '#94a3b8' },
+                    { name: 'In Progress', count: statusMap['in_progress'], color: '#6366f1' },
+                    { name: 'In Review', count: statusMap['in_review'], color: '#f59e0b' },
+                    { name: 'Done', count: statusMap['done'], color: '#10b981' },
                 ]);
             }
 
@@ -84,9 +95,10 @@ export default function CEODashboard() {
 
 
     const TEAM_VELOCITY = taskVelocity.length > 0 ? taskVelocity : [
-        { name: 'To Do', completed: 0, added: 0 },
-        { name: 'In Progress', completed: 0, added: 0 },
-        { name: 'Done', completed: 0, added: 0 },
+        { name: 'To Do', count: 0, color: '#94a3b8' },
+        { name: 'In Progress', count: 0, color: '#6366f1' },
+        { name: 'In Review', count: 0, color: '#f59e0b' },
+        { name: 'Done', count: 0, color: '#10b981' },
     ];
 
     const PROJECT_HEALTH = projectHealth.length > 0 ? projectHealth : [
@@ -306,19 +318,30 @@ export default function CEODashboard() {
                         <CheckSquare className="w-5 h-5 text-indigo-500" />
                         Task Status Distribution (Live)
                     </h3>
-                    <div className="h-[250px]">
+                    <div className="h-[280px]">
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={TEAM_VELOCITY} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} barGap={8}>
+                            <BarChart data={TEAM_VELOCITY} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                                <defs>
+                                    {TEAM_VELOCITY.map((entry, index) => (
+                                        <linearGradient key={`gradient-${index}`} id={`barGradient-${index}`} x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stopColor={entry.color} stopOpacity={1} />
+                                            <stop offset="100%" stopColor={entry.color} stopOpacity={0.8} />
+                                        </linearGradient>
+                                    ))}
+                                </defs>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} dy={10} />
-                                <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
+                                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12, fontWeight: 600 }} dy={10} />
+                                <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} allowDecimals={false} />
                                 <Tooltip
-                                    cursor={{ fill: '#f8fafc' }}
-                                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 15px rgba(0,0,0,0.05)' }}
+                                    cursor={{ fill: '#f1f5f9', radius: 12 }}
+                                    contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)', padding: '12px' }}
+                                    itemStyle={{ fontWeight: 800, fontSize: '14px' }}
                                 />
-                                <Legend verticalAlign="top" height={36} iconType="circle" />
-                                <Bar dataKey="completed" name="Tasks Completed" fill="#4f46e5" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                                <Bar dataKey="added" name="Tasks Added" fill="#94a3b8" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                                <Bar dataKey="count" name="Total Tasks" radius={[12, 12, 0, 0]} maxBarSize={60}>
+                                    {TEAM_VELOCITY.map((entry, index) => (
+                                        <Cell key={`cell-${index}`} fill={`url(#barGradient-${index})`} />
+                                    ))}
+                                </Bar>
                             </BarChart>
                         </ResponsiveContainer>
                     </div>

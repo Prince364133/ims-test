@@ -105,8 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(data.user);
             setCompany(data.company);
             api.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
-            updateSocketAuth(data.token);
-            return { company: data.company, token: data.token, refreshToken: data.refreshToken };
+            return { user: data.user, company: data.company, token: data.token, refreshToken: data.refreshToken };
         } catch (err: any) {
             // Re-throw with the full response data so caller can inspect
             // setupToken, onboardingToken, onboardingRequired etc.
@@ -151,8 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(data.user);
             setCompany(data.company);
             api.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
-            updateSocketAuth(data.token);
-            return { company: data.company, token: data.token, refreshToken: data.refreshToken };
+            return { user: data.user, company: data.company, token: data.token, refreshToken: data.refreshToken };
         } catch (err: any) {
             const structured: any = new Error(err?.response?.data?.error || 'Google login failed');
             throw structured;
