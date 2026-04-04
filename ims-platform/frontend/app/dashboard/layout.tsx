@@ -1,5 +1,7 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -24,7 +26,6 @@ import api from '../../lib/api';
 import { toast } from 'react-hot-toast';
 import { MODULE_MAP, APP_DEPENDENCIES } from '../../lib/module-map';
 
-export const dynamic = 'force-dynamic';
 
 // navigation moved to ../../lib/navigation.ts
 

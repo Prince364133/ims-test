@@ -8,7 +8,18 @@ if (!API_URL) {
 }
 
 const getBaseURL = () => {
-    if (typeof window === 'undefined') return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+    // Prevent build-time hangs: if we are in a build phase on the server, 
+    // and the target is localhost, return a mock or immediate fail.
+    const isBuildPhase = process.env.NEXT_PHASE === 'phase-production-build';
+    const isServer = typeof window === 'undefined';
+    
+    if (isServer) {
+        const rawUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+        if (isBuildPhase && rawUrl.includes('localhost')) {
+            return 'http://127.0.0.1:0'; // Immediate connection refusal to avoid hang
+        }
+        return rawUrl;
+    }
 
     const hostname = window.location.hostname;
     const parts = hostname.split('.');
