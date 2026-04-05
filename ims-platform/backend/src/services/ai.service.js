@@ -10,13 +10,6 @@ class AIService {
      * @param {Object} settings - Tenant-specific settings (optional)
      */
     async getClient(settings) {
-        // If no settings provided, it won't be able to fetch them globally in a multi-tenant way safely
-        // unless we have a clear system-wide default. For this platform, we prefer passed settings.
-        if (!settings) {
-            const GlobalSettings = require('../models/Settings');
-            settings = await GlobalSettings.findOne().lean();
-        }
-
         if (!settings || !settings.aiProvider || settings.aiProvider === 'none') {
             return null;
         }

@@ -98,7 +98,7 @@ export default function ReportsPage() {
                 const { data } = await api.get('/api/assets', { params: { limit: 200 } });
                 setAssets(data.assets || []);
             } else if (tab === 'leaves') {
-                const { data } = await api.get('/api/leaves', { params: { limit: 200 } });
+                const { data } = await api.get('/api/leaves', { params: { month, limit: 200 } });
                 setLeaves(data.leaves || []);
             } else if (tab === 'goals') {
                 const { data } = await api.get('/api/goals', { params: { limit: 200 } });
@@ -151,13 +151,13 @@ export default function ReportsPage() {
         } else if (tab === 'expenses') {
             downloadCSV(
                 ['Title', 'Category', 'Amount', 'Status', 'Employee', 'Date', 'Notes'],
-                expenses.map(e => [e.title, e.category, e.amount, e.status, e.userId?.name || '', new Date(e.createdAt).toLocaleDateString(), e.notes || '']),
+                expenses.map(e => [e.title, e.category, e.amount, e.status, e.employeeId?.name || '', new Date(e.createdAt).toLocaleDateString(), e.notes || '']),
                 `expenses_${month}.csv`
             );
         } else if (tab === 'leaves') {
             downloadCSV(
                 ['Employee', 'Department', 'Type', 'Start', 'End', 'Days', 'Status', 'Reason'],
-                leaves.map(l => [l.userId?.name, l.userId?.department, l.leaveType, new Date(l.startDate).toLocaleDateString(), new Date(l.endDate).toLocaleDateString(), l.totalDays, l.status, l.reason || '']),
+                leaves.map(l => [l.employeeId?.name, l.employeeId?.department, l.leaveType, new Date(l.startDate).toLocaleDateString(), new Date(l.endDate).toLocaleDateString(), l.totalDays || l.days || 1, l.status, l.reason || '']),
                 `leaves_report.csv`
             );
         } else if (tab === 'goals') {
@@ -386,14 +386,14 @@ export default function ReportsPage() {
                                                 {leaves.map((l: any) => (
                                                     <tr key={l._id}>
                                                         <td>
-                                                            <p className="font-medium text-gray-900">{l.userId?.name}</p>
-                                                            <p className="text-xs text-gray-400">{l.userId?.department}</p>
+                                                            <p className="font-medium text-gray-900">{l.employeeId?.name || '—'}</p>
+                                                            <p className="text-xs text-gray-400">{l.employeeId?.department || '—'}</p>
                                                         </td>
-                                                        <td><span className="badge badge-blue capitalize">{l.leaveType?.replace('_', ' ')}</span></td>
+                                                        <td><span className="badge badge-blue capitalize">{l.leaveType?.replace('_', ' ') || l.type?.replace('_', ' ')}</span></td>
                                                         <td className="text-sm text-gray-600">
-                                                            {new Date(l.startDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} – {new Date(l.endDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                                            {l.startDate ? new Date(l.startDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—'} – {l.endDate ? new Date(l.endDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
                                                         </td>
-                                                        <td><span className="badge badge-gray">{l.totalDays || 1} day{l.totalDays > 1 ? 's' : ''}</span></td>
+                                                        <td><span className="badge badge-gray">{l.totalDays || l.days || 1} day{(l.totalDays || l.days) > 1 ? 's' : ''}</span></td>
                                                         <td><span className={clsx('badge', l.status === 'approved' ? 'badge-green' : l.status === 'pending' ? 'badge-orange' : 'badge-red')}>{l.status}</span></td>
                                                         <td className="text-sm text-gray-500 max-w-[200px] truncate">{l.reason || '—'}</td>
                                                     </tr>
@@ -509,7 +509,7 @@ export default function ReportsPage() {
                                                             <p className="font-medium text-gray-900">{e.title}</p>
                                                             <p className="text-xs text-gray-400 line-clamp-1">{e.notes}</p>
                                                         </td>
-                                                        <td className="text-sm text-gray-600">{e.userId?.name || '—'}</td>
+                                                        <td className="text-sm text-gray-600">{e.employeeId?.name || '—'}</td>
                                                         <td><span className="badge badge-blue capitalize">{e.category}</span></td>
                                                         <td className="font-semibold text-gray-900">₹{e.amount?.toLocaleString()}</td>
                                                         <td className="text-sm text-gray-500">{new Date(e.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</td>

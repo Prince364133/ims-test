@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
-import { Eye, EyeOff, Lock, Mail, Loader2, User, ChevronRight, Info, Globe, Building2, Database, Rocket, Shield, Clock } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, Loader2, User, ChevronRight, Info, Globe, Building2, Database, Rocket, Shield, Clock, X } from 'lucide-react';
 import { useSettings } from '../../lib/settings-context';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GoogleLogin } from '@react-oauth/google';
@@ -175,8 +175,8 @@ function SignupForm() {
                         transition={{ duration: 0.6 }}
                         className="flex items-center gap-3 mb-16"
                     >
-                        {platform?.platformLogo ? (
-                            <img src={platform.platformLogo} alt="Logo" className="w-12 h-12 bg-white rounded-xl shadow-lg border-2 border-white/20 p-1" />
+                        {platform?.logo ? (
+                            <img src={platform.logo} alt="Logo" className="w-12 h-12 bg-white rounded-xl shadow-lg border-2 border-white/20 p-1" />
                         ) : (
                             <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-xl shadow-lg border border-white/10">
                                 {platform?.platformName?.[0]?.toUpperCase() || 'P'}
@@ -230,7 +230,7 @@ function SignupForm() {
                     transition={{ duration: 1, delay: 1 }}
                     className="relative z-10 text-sm text-gray-500 font-medium"
                 >
-                    &copy; {new Date().getFullYear()} {platform?.platformName || 'Platform'}. All rights reserved.
+                    &copy; <span suppressHydrationWarning>{new Date().getFullYear()}</span> {platform?.platformName || 'Platform'}. All rights reserved.
                 </motion.div>
             </div>
 
@@ -240,8 +240,8 @@ function SignupForm() {
                     
                     {/* Mobile Logo */}
                     <div className="lg:hidden flex items-center justify-center gap-3 mb-10">
-                        {platform?.platformLogo ? (
-                            <img src={platform.platformLogo} alt="Logo" className="w-10 h-10 bg-white rounded-lg shadow-sm p-1" />
+                        {platform?.logo ? (
+                            <img src={platform.logo} alt="Logo" className="w-10 h-10 bg-white rounded-lg shadow-sm p-1" />
                         ) : (
                             <div className="w-10 h-10 rounded-lg bg-primary text-white flex items-center justify-center font-bold text-lg shadow-sm">
                                 {platform?.platformName?.[0]?.toUpperCase() || 'P'}
@@ -280,6 +280,7 @@ function SignupForm() {
                                         </div>
                                         <button
                                             type="button"
+                                            suppressHydrationWarning
                                             onClick={() => setShowGuide(true)}
                                             className="shrink-0 text-[10px] text-blue-700 font-bold bg-white px-3 py-1.5 rounded-lg border border-blue-200 shadow-sm hover:bg-blue-600 hover:text-white transition-all flex items-center gap-1.5"
                                         >
@@ -364,6 +365,7 @@ function SignupForm() {
                                 <button
                                     type="submit"
                                     disabled={isDbConnecting}
+                                    suppressHydrationWarning
                                     className="w-full py-4 mt-4 rounded-2xl font-bold text-white bg-gray-900 hover:bg-black transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-gray-900/20 disabled:opacity-70 disabled:cursor-not-allowed"
                                 >
                                     {isDbConnecting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Database className="w-5 h-5" />}
@@ -498,6 +500,7 @@ function SignupForm() {
                                     <button
                                         type="submit"
                                         disabled={registering}
+                                        suppressHydrationWarning
                                         className="w-full py-4 mt-6 rounded-2xl font-bold text-white bg-gray-900 hover:bg-black transition-all duration-300 active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-gray-900/20 disabled:opacity-70 disabled:cursor-not-allowed group"
                                     >
                                         {registering ? <Loader2 className="w-5 h-5 animate-spin" /> : <Shield className="w-5 h-5 group-hover:scale-110 transition-transform" />}

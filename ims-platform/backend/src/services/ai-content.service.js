@@ -1,7 +1,6 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const OpenAI = require('openai');
 const Groq = require('groq-sdk');
-const AiRequestLog = require('../models/AiRequestLog');
 
 class AiContentService {
     /**
@@ -262,6 +261,21 @@ Ensure the structure exactly matches this format:
                     durationMs: Date.now() - startTime
                 }
             };
+        }
+    }
+
+    /**
+     * Log an AI request to the tenant's database
+     * @param {Object} tenantDb - The tenant's database connection
+     * @param {Object} data - The log data
+     */
+    async logAiRequest(tenantDb, data) {
+        try {
+            if (!tenantDb) return;
+            const AiRequestLog = tenantDb.model('AiRequestLog');
+            await AiRequestLog.create(data);
+        } catch (err) {
+            console.error('[AiContentService] Failed to log AI request:', err.message);
         }
     }
 }

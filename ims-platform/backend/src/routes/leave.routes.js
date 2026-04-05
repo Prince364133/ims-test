@@ -4,17 +4,24 @@ const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/auth');
 const { requireHR } = require('../middleware/rbac');
-const Leave = require('../models/Leave');
 const { createNotification } = require('../utils/notify');
+
+/**
+ * All Leave routes are tenant-isolated.
+ * Models are retrieved from req.tenantDb to ensure data comes from the correct workspace.
+ */
 
 // Employee applies for leave
 router.post('/', protect, async (req, res, next) => {
     try {
         const { startDate, endDate, type, reason } = req.body;
         if (!startDate || !endDate) return res.status(400).json({ error: 'Start and end date required' });
+        
+        const Leave = req.tenantDb.model('Leave');
         const start = new Date(startDate);
         const end = new Date(endDate);
         const days = Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1);
+        
         const leave = await Leave.create({
             employeeId: req.user._id,
             type: type || 'casual',
@@ -31,21 +38,26 @@ router.post('/', protect, async (req, res, next) => {
 router.get('/', protect, async (req, res, next) => {
     try {
         const { employeeId, status, month } = req.query;
+        const Leave = req.tenantDb.model('Leave');
         const filter = {};
+        
         if (req.user.role === 'employee') {
             filter.employeeId = req.user._id;
         } else if (employeeId) {
             filter.employeeId = employeeId;
         }
+        
         if (status) filter.status = status;
         if (month) {
             filter.startDate = { $regex: `^${month}` };
         }
+        
         const leaves = await Leave.find(filter)
             .populate('employeeId', 'name email department employeeId')
             .populate('reviewedBy', 'name')
             .sort({ createdAt: -1 })
             .lean();
+            
         res.json({ leaves });
     } catch (err) { next(err); }
 });
@@ -55,24 +67,27 @@ router.put('/:id/review', protect, requireHR, async (req, res, next) => {
     try {
         const { status, reviewNote } = req.body;
         if (!['approved', 'rejected'].includes(status)) return res.status(400).json({ error: 'Invalid status' });
+        
+        const Leave = req.tenantDb.model('Leave');
         const leave = await Leave.findByIdAndUpdate(
             req.params.id,
             { status, reviewedBy: req.user._id, reviewedAt: new Date(), reviewNote },
             { new: true }
         ).populate('employeeId', 'name email department').populate('reviewedBy', 'name').lean();
+        
         if (!leave) return res.status(404).json({ error: 'Leave not found' });
 
         // Notify employee about the decision
         try {
             await createNotification({
-                userId: leave.employeeId._id,
+                userId: leave.employeeId?._id || leave.employeeId,
                 type: 'attendance',
                 title: `Leave ${status === 'approved' ? 'Approved ✅' : 'Rejected ❌'}`,
                 message: `Your ${leave.type} leave (${leave.days} day${leave.days > 1 ? 's' : ''}) has been ${status}${reviewNote ? ': ' + reviewNote : ''}.`,
                 actionUrl: '/dashboard/attendance',
                 io: require('../sockets').getIo(),
             });
-        } catch (e) { /* swallow */ }
+        } catch (e) { /* swallow notification errors */ }
 
         res.json({ leave });
     } catch (err) { next(err); }
@@ -81,6 +96,7 @@ router.put('/:id/review', protect, requireHR, async (req, res, next) => {
 // Delete own pending leave request
 router.delete('/:id', protect, async (req, res, next) => {
     try {
+        const Leave = req.tenantDb.model('Leave');
         const leave = await Leave.findById(req.params.id);
         if (!leave) return res.status(404).json({ error: 'Not found' });
         if (leave.status !== 'pending') return res.status(400).json({ error: 'Can only delete pending requests' });

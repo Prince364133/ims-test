@@ -69,11 +69,10 @@ const assetSchema = new mongoose.Schema({
 });
 
 // Calculate status based on renewal date if applicable
-assetSchema.pre('save', function (next) {
+assetSchema.pre('save', async function () {
     if (this.renewalDate && this.renewalDate < new Date()) {
         this.status = 'expired';
     }
-    next();
 });
 
 module.exports = assetSchema;

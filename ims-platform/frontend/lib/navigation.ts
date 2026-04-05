@@ -118,7 +118,6 @@ export const navigation = [
             { id: 'emails', name: 'Emails', href: '/dashboard/emails', icon: Mail, roles: ['admin', 'manager', 'hr', 'employee'] },
             { id: 'documents', name: 'Documents', href: '/dashboard/documents', icon: FolderOpen, roles: ['admin', 'manager', 'hr', 'employee'] },
             { id: 'ai-assistant', name: 'AI Assistant', href: '/dashboard/ai', icon: Bot, roles: ['admin', 'manager', 'hr', 'employee'] },
-            { id: 'docs', name: 'Help & Support', href: '/dashboard/help-support', icon: HelpCircle, roles: ['admin', 'manager', 'hr', 'employee'] },
         ]
     },
 

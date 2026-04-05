@@ -113,7 +113,7 @@ exports.uploadFile = async (req, res, next) => {
 exports.addFileLink = async (req, res, next) => {
     try {
         const Document = req.tenantDb.model('Document');
-        const { name, fileUrl, folder = 'general', relatedId, relatedModel, description, tags, isConfidential } = req.body;
+        const { name, fileUrl, folder = 'general', relatedId, relatedModel, description, tags, isConfidential, category = 'General' } = req.body;
         if (!fileUrl) return res.status(400).json({ error: 'File URL is required' });
 
         const doc = await Document.create({
@@ -124,6 +124,7 @@ exports.addFileLink = async (req, res, next) => {
             fileType: 'link',
             fileSize: 0,
             folder,
+            category,
             uploadedBy: req.user._id,
             relatedId: relatedId || null,
             relatedModel: relatedModel || '',

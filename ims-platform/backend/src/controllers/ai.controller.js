@@ -59,7 +59,8 @@ exports.chatWithAI = async (req, res, next) => {
         const User = tenantDb.model('User');
         const Invoice = tenantDb.model('Invoice');
         const Leave = tenantDb.model('Leave');
-        const { Job, Application } = tenantDb.model('Job');
+        const Job = tenantDb.model('Job');
+        const Application = tenantDb.model('Application');
         const Attendance = tenantDb.model('Attendance');
         const Settings = tenantDb.model('Settings');
 

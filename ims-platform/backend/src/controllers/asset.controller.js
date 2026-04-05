@@ -68,13 +68,42 @@ exports.getAssetById = async (req, res, next) => {
 // CREATE asset
 exports.createAsset = async (req, res, next) => {
     try {
+        if (!req.tenantDb) {
+            return res.status(500).json({ error: 'Tenant database connection missing' });
+        }
         const Asset = req.tenantDb.model('Asset');
-        const asset = await Asset.create({
+        
+        // Basic required field validation before DB interaction
+        if (!req.body.name || !req.body.type) {
+            return res.status(400).json({ error: 'Asset name and type are required' });
+        }
+
+        const assetData = {
             ...req.body,
             createdBy: req.user._id
+        };
+
+        const asset = await Asset.create(assetData);
+        
+        res.status(201).json({ 
+            success: true,
+            message: 'Asset created successfully',
+            asset 
         });
-        res.status(201).json({ asset });
-    } catch (err) { next(err); }
+    } catch (err) { 
+        console.error('[Asset Controller] Create Error:', err);
+        
+        if (err.name === 'ValidationError') {
+            return res.status(400).json({ 
+                error: 'The data provided is invalid. Please check the fields.', 
+                details: Object.values(err.errors).map(e => e.message) 
+            });
+        }
+        
+        res.status(500).json({ 
+            error: 'An unexpected error occurred while creating the asset. Please try again later.' 
+        });
+    }
 };
 
 // UPDATE asset

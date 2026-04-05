@@ -37,6 +37,8 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
     const [activeTab, setActiveTab] = useState<'upload' | 'link'>('upload');
     const [linkName, setLinkName] = useState('');
     const [linkUrl, setLinkUrl] = useState('');
+    const [linkCategory, setLinkCategory] = useState('General');
+    const [linkDescription, setLinkDescription] = useState('');
     const [isSavingLink, setIsSavingLink] = useState(false);
     const [dragging, setDragging] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -50,7 +52,13 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
             if (settings) {
                 const isDrive = settings.storageMode === 'google_drive';
                 const hasKeys = !!settings.googleDriveServiceAccount && !!settings.googleDriveFolderId;
-                setDriveConfigured(isDrive && hasKeys);
+                const configured = isDrive && hasKeys;
+                setDriveConfigured(configured);
+                
+                // Root Cause Fix: Automatically switch to link tab if drive is not configured
+                if (!configured) {
+                    setActiveTab('link');
+                }
             }
         }).catch(() => { }).finally(() => setSettingsLoading(false));
     }, []);
@@ -118,6 +126,8 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
             const { data } = await api.post('/api/files/link', {
                 name: linkName || linkUrl.split('/').pop() || 'Untitled Link',
                 fileUrl: linkUrl,
+                category: linkCategory,
+                description: linkDescription,
                 relatedId,
                 relatedModel
             });
@@ -303,6 +313,39 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                                         className="input"
                                         type="url"
                                         required
+                                    />
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="label">Category</label>
+                                        <select 
+                                            value={linkCategory} 
+                                            onChange={e => setLinkCategory(e.target.value)}
+                                            className="input"
+                                        >
+                                            <option value="General">General</option>
+                                            <option value="Project">Project File</option>
+                                            <option value="Contract">Contract/Agreement</option>
+                                            <option value="Finance">Financial/Receipt</option>
+                                            <option value="Asset">Brand Asset</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="label">Confidential</label>
+                                        <div className="flex items-center h-[42px]">
+                                            <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                                            <span className="ml-2 text-xs text-gray-500">Admin Only</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="label">Description</label>
+                                    <textarea
+                                        value={linkDescription}
+                                        onChange={e => setLinkDescription(e.target.value)}
+                                        placeholder="Add some context about this link..."
+                                        className="input min-h-[80px] py-2"
                                     />
                                 </div>
                                 <div className="flex gap-3 pt-2">
