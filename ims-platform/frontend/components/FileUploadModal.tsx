@@ -186,31 +186,17 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                         </div>
 
                         {activeTab === 'upload' ? (
-                            !driveConfigured ? (
-                                <div className="flex flex-col items-center justify-center py-6 text-center px-2">
-                                    <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center mb-4">
-                                        <AlertCircle className="w-6 h-6 text-amber-500" />
-                                    </div>
-                                    <h3 className="text-base font-bold text-gray-900 mb-2">Google Drive Not Configured</h3>
-                                    <p className="text-gray-500 text-xs mb-4 max-w-sm">
-                                        For security and centralized storage, all file uploads must go directly to Google Drive.
-                                        Please configure Google Drive in the system settings first.
-                                    </p>
-                                    <div className="flex flex-col w-full gap-2 mt-2">
-                                        <Link href="/dashboard/settings" onClick={onClose} className="w-full flex justify-center py-2 px-4 bg-indigo-600 text-white rounded-lg font-semibold shadow-sm hover:bg-indigo-700 transition text-sm">
-                                            Configure Google Drive
-                                        </Link>
-                                        <button 
-                                            type="button"
-                                            onClick={() => setActiveTab('link')}
-                                            className="w-full py-2 px-4 bg-gray-50 text-gray-700 rounded-lg font-semibold border border-gray-200 hover:bg-gray-100 transition text-sm"
-                                        >
-                                            Add via Link instead
-                                        </button>
-                                    </div>
-                                </div>
-                            ) : (
                             <>
+                                {/* Optional: Subtle warning if not configured instead of a blocking screen */}
+                                {!driveConfigured && !settingsLoading && (
+                                    <div className="flex items-center gap-2 p-2.5 bg-amber-50 border border-amber-100 rounded-xl mb-4">
+                                        <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
+                                        <p className="text-[10px] text-amber-700 leading-tight">
+                                            Cloud storage is not configured. Uploads may fail. Use <b>Add via Link</b> for external documents.
+                                        </p>
+                                    </div>
+                                )}
+
                                 {/* Drop zone */}
                                 <div
                                     onDrop={onDrop}
@@ -295,7 +281,6 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                                     )}
                                 </div>
                             </>
-                            )
                         ) : (
                             <form onSubmit={handleAddLink} className="space-y-4">
                                 <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl mb-2">
