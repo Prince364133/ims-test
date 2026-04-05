@@ -3,7 +3,7 @@ const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/auth');
 const { requireAdmin } = require('../middleware/rbac');
-const Invoice = require('../models/Invoice');
+// 1. Removed direct model import to enforce tenant isolation
 const FraudDetectionService = require('../services/finance/FraudDetectionService');
 
 // GET /api/invoices

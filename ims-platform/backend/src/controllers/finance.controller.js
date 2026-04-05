@@ -175,31 +175,39 @@ exports.getTransactions = async (req, res, next) => {
 
 exports.getDashboardStats = async (req, res, next) => {
     try {
-        const TenantTransaction = req.tenantDb.model('TenantTransaction');
         const Invoice = req.tenantDb.model('Invoice');
+        const Salary = req.tenantDb.model('Salary');
+        const Expense = req.tenantDb.model('Expense');
         const User = req.tenantDb.model('User');
 
-        const [inboundTotal, outboundTotal, pendingInvoices, unverifiedBanks] = await Promise.all([
-            TenantTransaction.aggregate([
-                { $match: { type: 'inbound', status: 'completed' } },
-                { $group: { _id: null, total: { $sum: '$amount' } } }
+        const [revenueRes, salaryRes, expenseRes, pendingInvoices, unverifiedBanks] = await Promise.all([
+            Invoice.aggregate([
+                { $match: { status: 'paid' } },
+                { $group: { _id: null, total: { $sum: '$totalAmount' } } }
             ]),
-            TenantTransaction.aggregate([
-                { $match: { type: 'outbound', status: 'completed' } },
+            Salary.aggregate([
+                { $match: { status: 'paid' } },
+                { $group: { _id: null, total: { $sum: '$netSalary' } } }
+            ]),
+            Expense.aggregate([
+                { $match: { status: 'approved' } },
                 { $group: { _id: null, total: { $sum: '$amount' } } }
             ]),
             Invoice.countDocuments({ status: { $in: ['sent', 'overdue'] } }),
             User.countDocuments({ 'bankDetails.verificationStatus': { $ne: 'verified' }, role: { $ne: 'client' } })
         ]);
 
+        const totalRevenue = revenueRes[0]?.total || 0;
+        const totalPayouts = (salaryRes[0]?.total || 0) + (expenseRes[0]?.total || 0);
+
         res.json({
             success: true,
             stats: {
-                totalRevenue: inboundTotal[0]?.total || 0,
-                totalPayouts: outboundTotal[0]?.total || 0,
+                totalRevenue,
+                totalPayouts,
                 pendingInvoices,
                 unverifiedBanks,
-                netBalance: (inboundTotal[0]?.total || 0) - (outboundTotal[0]?.total || 0)
+                netBalance: totalRevenue - totalPayouts
             }
         });
     } catch (err) { next(err); }

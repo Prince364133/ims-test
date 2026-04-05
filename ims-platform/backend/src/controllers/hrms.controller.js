@@ -1,12 +1,4 @@
-const User = require('../models/User');
-const Project = require('../models/Project');
-const Task = require('../models/Task');
-const Attendance = require('../models/Attendance');
-const Salary = require('../models/Salary');
-const Client = require('../models/Client');
-const Invoice = require('../models/Invoice');
-const Expense = require('../models/Expense');
-const Review = require('../models/Review');
+// 1. Removed direct model imports to enforce strict tenant isolation
 const { format, startOfMonth, endOfMonth } = require('../utils/dateHelpers');
 
 exports.getDashboard = async (req, res, next) => {

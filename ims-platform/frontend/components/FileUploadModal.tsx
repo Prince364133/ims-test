@@ -196,9 +196,18 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                                         For security and centralized storage, all file uploads must go directly to Google Drive.
                                         Please configure Google Drive in the system settings first.
                                     </p>
-                                    <Link href="/dashboard/settings" onClick={onClose} className="w-full flex justify-center py-2 px-4 bg-indigo-600 text-white rounded-lg font-semibold shadow-sm hover:bg-indigo-700 transition text-sm">
-                                        Configure Google Drive
-                                    </Link>
+                                    <div className="flex flex-col w-full gap-2 mt-2">
+                                        <Link href="/dashboard/settings" onClick={onClose} className="w-full flex justify-center py-2 px-4 bg-indigo-600 text-white rounded-lg font-semibold shadow-sm hover:bg-indigo-700 transition text-sm">
+                                            Configure Google Drive
+                                        </Link>
+                                        <button 
+                                            type="button"
+                                            onClick={() => setActiveTab('link')}
+                                            className="w-full py-2 px-4 bg-gray-50 text-gray-700 rounded-lg font-semibold border border-gray-200 hover:bg-gray-100 transition text-sm"
+                                        >
+                                            Add via Link instead
+                                        </button>
+                                    </div>
                                 </div>
                             ) : (
                             <>
