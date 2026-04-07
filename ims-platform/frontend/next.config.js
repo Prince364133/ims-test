@@ -1,5 +1,6 @@
 const nextConfig = {
     reactStrictMode: true,
+    output: 'standalone',
     typescript: { ignoreBuildErrors: true }, // Optimization: Resolve hangs
     eslint: { ignoreDuringBuilds: true },      // Optimization: Resolve hangs
     transpilePackages: ['lucide-react'],
