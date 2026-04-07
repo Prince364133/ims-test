@@ -89,6 +89,11 @@ export interface CompanyConfig {
     enabledApps?: string[];
     enabledModules?: string[];
     databaseConfigured?: boolean; // Meta status for setup
+    
+    // Attendance Settings
+    standardStartTime?: string;
+    standardEndTime?: string;
+    gracePeriod?: number;
 }
 
 export interface PlatformBranding {

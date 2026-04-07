@@ -36,7 +36,10 @@ exports.getDashboard = async (req, res, next) => {
             Project.countDocuments({ status: 'in_progress' }),
             Task.countDocuments({}),
             Task.countDocuments({ status: { $in: ['todo', 'in_progress'] } }),
-            Attendance.countDocuments({ date: today, status: 'present' }),
+            Attendance.countDocuments({ 
+                date: today, 
+                status: { $in: ['present', 'late', 'work_from_home', 'half_day'] } 
+            }),
             Client.countDocuments({}),
             Salary.countDocuments({ month: thisMonth, status: 'pending' }),
             Project.countDocuments({ status: 'in_progress', updatedAt: { $gte: lastMonthStart, $lte: lastMonthEnd } }),
@@ -248,5 +251,62 @@ exports.getCEOInsights = async (req, res, next) => {
             retentionRate,
             satisfactionScore
         });
+    } catch (err) { next(err); }
+};
+
+exports.getAttendanceTrend = async (req, res, next) => {
+    try {
+        const Attendance = req.tenantDb.model('Attendance');
+        
+        // Last 15 days
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - 14);
+        startDate.setHours(0, 0, 0, 0);
+
+        const User = req.tenantDb.model('User');
+        const activeEmployees = await User.countDocuments({ role: 'employee', isActive: true });
+
+        const results = await Attendance.aggregate([
+            { 
+                $match: { 
+                    createdAt: { $gte: startDate }
+                } 
+            },
+            {
+                $group: {
+                    _id: '$date', // YYYY-MM-DD
+                    present: {
+                        $sum: {
+                            $cond: [{ $in: ['$status', ['present', 'late', 'work_from_home', 'half_day']] }, 1, 0]
+                        }
+                    },
+                    absent: {
+                        $sum: {
+                            $cond: [{ $eq: ['$status', 'absent'] }, 1, 0]
+                        }
+                    }
+                }
+            },
+            { $sort: { _id: 1 } }
+        ]);
+
+        // Fill gaps
+        const trendData = [];
+        for (let i = 14; i >= 0; i--) {
+            const date = new Date();
+            date.setDate(date.getDate() - i);
+            const dateStr = date.toISOString().split('T')[0];
+            const existing = results.find(r => r._id === dateStr);
+            
+            trendData.push({
+                date: dateStr,
+                display: date.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }),
+                present: existing ? existing.present : 0,
+                absent: existing ? existing.absent : 0,
+                total: activeEmployees
+            });
+        }
+
+        res.json(trendData);
     } catch (err) { next(err); }
 };

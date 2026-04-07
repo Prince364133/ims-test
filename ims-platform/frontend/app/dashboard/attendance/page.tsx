@@ -5,12 +5,15 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import api from '../../../lib/api';
 import {
     Calendar, Loader2, CheckCheck, X, Clock, Home,
-    Plus, FileText, CheckCircle, XCircle, Palmtree, Pencil, Trash2
+    Plus, FileText, CheckCircle, XCircle, Palmtree, Pencil, Trash2, Eye
 } from 'lucide-react';
 import clsx from 'clsx';
 import MarkAttendanceModal from '../../../components/MarkAttendanceModal';
 import { useAuth } from '../../../lib/auth-context';
 import toast from 'react-hot-toast';
+import {
+    BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, LineChart, Line
+} from 'recharts';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type TabType = 'attendance' | 'leaves' | 'holidays';
@@ -94,6 +97,68 @@ function LeaveRequestModal({ onClose, onSuccess }: { onClose: () => void; onSucc
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+    );
+}
+
+// ─── View Leave Modal ────────────────────────────────────────────────────────
+function ViewLeaveModal({ leave, onClose }: { leave: any; onClose: () => void }) {
+    if (!leave) return null;
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                    <h2 className="text-lg font-semibold text-gray-900">Leave Details</h2>
+                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
+                        <X className="w-4 h-4 text-gray-500" />
+                    </button>
+                </div>
+                <div className="px-6 py-5 space-y-4">
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 font-bold">
+                            {leave.employeeId?.name?.[0]?.toUpperCase()}
+                        </div>
+                        <div>
+                            <p className="font-semibold text-gray-900">{leave.employeeId?.name}</p>
+                            <p className="text-xs text-gray-500">{leave.employeeId?.department} • {leave.employeeId?.employeeId}</p>
+                        </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="p-3 bg-gray-50 rounded-xl">
+                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Type</p>
+                            <span className={clsx('badge capitalize', LEAVE_TYPE_COLORS[leave.type] || 'badge-gray')}>{leave.type}</span>
+                        </div>
+                        <div className="p-3 bg-gray-50 rounded-xl">
+                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Status</p>
+                            <span className={clsx('badge capitalize', leave.status === 'approved' ? 'badge-green' : leave.status === 'rejected' ? 'badge-red' : 'badge-orange')}>
+                                {leave.status}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div className="p-3 bg-gray-50 rounded-xl">
+                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Duration</p>
+                        <p className="text-sm text-gray-700 font-medium">{leave.startDate} to {leave.endDate} ({leave.days} days)</p>
+                    </div>
+
+                    <div className="p-3 bg-gray-50 rounded-xl">
+                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Reason</p>
+                        <p className="text-sm text-gray-600 whitespace-pre-wrap">{leave.reason || "No reason provided."}</p>
+                    </div>
+
+                    {leave.reviewedBy && (
+                        <div className="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100/50">
+                            <p className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider mb-1">Reviewed By</p>
+                            <p className="text-sm text-indigo-700 font-medium">{leave.reviewedBy.name}</p>
+                        </div>
+                    )}
+
+                    <div className="flex justify-end pt-2">
+                        <button onClick={onClose} className="btn-primary w-full shadow-lg shadow-indigo-200">Close</button>
+                    </div>
+                </div>
             </div>
         </div>
     );
@@ -213,13 +278,20 @@ function AttendancePageInner() {
     const [editingHoliday, setEditingHoliday] = useState<any>(null);
     const [year, setYear] = useState(thisYear());
 
+    // Trend state
+    const [trendData, setTrendData] = useState<any[]>([]);
+    const [trendLoading, setTrendLoading] = useState(true);
+
+    const [selectedLeave, setSelectedLeave] = useState<any>(null);
+
     const isHR = user?.role === 'admin' || user?.role === 'hr' || user?.role === 'manager';
 
     // ── Data loaders ──
     function loadAttendance() {
         setLoading(true);
         api.get('/api/attendance', { params: { month } })
-            .then(({ data }) => setRecords(data.records))
+            .then(({ data }) => setRecords(data.records || []))
+            .catch(() => setRecords([]))
             .finally(() => setLoading(false));
     }
 
@@ -227,6 +299,7 @@ function AttendancePageInner() {
         setLeavesLoading(true);
         api.get('/api/leaves', { params: { month } })
             .then(({ data }) => setLeaves(data.leaves || []))
+            .catch(() => setLeaves([]))
             .finally(() => setLeavesLoading(false));
     }
 
@@ -234,12 +307,22 @@ function AttendancePageInner() {
         setHolidaysLoading(true);
         api.get('/api/holidays', { params: { year } })
             .then(({ data }) => setHolidays(data.holidays || []))
+            .catch(() => setHolidays([]))
             .finally(() => setHolidaysLoading(false));
+    }
+
+    function loadTrend() {
+        setTrendLoading(true);
+        api.get('/api/hrms/attendance-trend')
+            .then(({ data }) => setTrendData(data || []))
+            .catch(() => setTrendData([]))
+            .finally(() => setTrendLoading(false));
     }
 
     useEffect(() => { loadAttendance(); }, [month]);
     useEffect(() => { loadLeaves(); }, [month]);
     useEffect(() => { loadHolidays(); }, [year]);
+    useEffect(() => { loadTrend(); }, []);
 
     // Sync tab if URL param changes externally (e.g. sidebar link)
     useEffect(() => {
@@ -285,6 +368,12 @@ function AttendancePageInner() {
                     holiday={editingHoliday}
                     onClose={() => { setShowHolidayModal(false); setEditingHoliday(null); }}
                     onSuccess={() => { setShowHolidayModal(false); setEditingHoliday(null); loadHolidays(); }}
+                />
+            )}
+            {selectedLeave && (
+                <ViewLeaveModal
+                    leave={selectedLeave}
+                    onClose={() => setSelectedLeave(null)}
                 />
             )}
 
@@ -346,6 +435,88 @@ function AttendancePageInner() {
             {/* ── ATTENDANCE TAB ── */}
             {tab === 'attendance' && (
                 <>
+                    {/* Attendance Trend Chart */}
+                    <div className="card p-5 mb-6">
+                        <div className="flex items-center justify-between mb-6">
+                            <div>
+                                <h3 className="font-bold text-gray-900">Attendance Trend</h3>
+                                <p className="text-xs text-gray-500">Daily breakdown for the last 15 days</p>
+                            </div>
+                            <div className="flex items-center gap-4 text-xs font-medium">
+                                <div className="flex items-center gap-1.5">
+                                    <div className="w-2.5 h-2.5 rounded-full bg-indigo-500"></div>
+                                    <span className="text-gray-600">Present</span>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <div className="w-2.5 h-2.5 rounded-full bg-rose-400"></div>
+                                    <span className="text-gray-600">Absent</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        {trendLoading ? (
+                            <div className="h-[260px] flex items-center justify-center">
+                                <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+                            </div>
+                        ) : (
+                            <div className="h-[260px] w-full">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <LineChart data={trendData}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                        <XAxis 
+                                            dataKey="display" 
+                                            axisLine={false} 
+                                            tickLine={false} 
+                                            tick={{ fill: '#94a3b8', fontSize: 10 }}
+                                            dy={10}
+                                        />
+                                        <YAxis 
+                                            axisLine={false} 
+                                            tickLine={false} 
+                                            tick={{ fill: '#94a3b8', fontSize: 10 }}
+                                        />
+                                        <Tooltip 
+                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', fontSize: '12px' }}
+                                        />
+                                        <Legend 
+                                            verticalAlign="top" 
+                                            align="right" 
+                                            iconType="circle" 
+                                            wrapperStyle={{ paddingBottom: '20px', fontSize: '12px', fontWeight: 500 }} 
+                                        />
+                                        <Line 
+                                            type="monotone" 
+                                            dataKey="total" 
+                                            name="Total Employees" 
+                                            stroke="#6366f1" 
+                                            strokeWidth={3} 
+                                            dot={{ r: 3, fill: '#6366f1', strokeWidth: 2, stroke: '#fff' }}
+                                            activeDot={{ r: 5, strokeWidth: 0 }}
+                                        />
+                                        <Line 
+                                            type="monotone" 
+                                            dataKey="present" 
+                                            name="Present" 
+                                            stroke="#10b981" 
+                                            strokeWidth={3} 
+                                            dot={{ r: 3, fill: '#10b981', strokeWidth: 2, stroke: '#fff' }}
+                                            activeDot={{ r: 5, strokeWidth: 0 }}
+                                        />
+                                        <Line 
+                                            type="monotone" 
+                                            dataKey="absent" 
+                                            name="Absent" 
+                                            stroke="#ef4444" 
+                                            strokeWidth={3} 
+                                            dot={{ r: 3, fill: '#ef4444', strokeWidth: 2, stroke: '#fff' }}
+                                            activeDot={{ r: 5, strokeWidth: 0 }}
+                                        />
+                                    </LineChart>
+                                </ResponsiveContainer>
+                            </div>
+                        )}
+                    </div>
+
                     <div className="flex gap-3 mb-5">
                         <input type="month" value={month} onChange={e => setMonth(e.target.value)} className="input w-48" />
                     </div>
@@ -452,18 +623,23 @@ function AttendancePageInner() {
                                                 </td>
                                                 {isHR && (
                                                     <td>
-                                                        {l.status === 'pending' ? (
-                                                            <div className="flex items-center gap-1.5">
-                                                                <button onClick={() => handleReviewLeave(l._id, 'approved')} className="w-6 h-6 rounded-md bg-green-50 hover:bg-green-100 flex items-center justify-center text-green-600 transition-colors" title="Approve">
-                                                                    <CheckCircle className="w-4 h-4" />
-                                                                </button>
-                                                                <button onClick={() => handleReviewLeave(l._id, 'rejected')} className="w-6 h-6 rounded-md bg-red-50 hover:bg-red-100 flex items-center justify-center text-red-500 transition-colors" title="Reject">
-                                                                    <XCircle className="w-4 h-4" />
-                                                                </button>
-                                                            </div>
-                                                        ) : (
-                                                            <span className="text-xs text-gray-400">Reviewed</span>
-                                                        )}
+                                                        <div className="flex items-center gap-1.5">
+                                                            <button onClick={() => setSelectedLeave(l)} className="w-6 h-6 rounded-md bg-indigo-50 hover:bg-indigo-100 flex items-center justify-center text-indigo-600 transition-colors" title="View Details">
+                                                                <Eye className="w-4 h-4" />
+                                                            </button>
+                                                            {l.status === 'pending' ? (
+                                                                <>
+                                                                    <button onClick={() => handleReviewLeave(l._id, 'approved')} className="w-6 h-6 rounded-md bg-green-50 hover:bg-green-100 flex items-center justify-center text-green-600 transition-colors" title="Approve">
+                                                                        <CheckCircle className="w-4 h-4" />
+                                                                    </button>
+                                                                    <button onClick={() => handleReviewLeave(l._id, 'rejected')} className="w-6 h-6 rounded-md bg-red-50 hover:bg-red-100 flex items-center justify-center text-red-500 transition-colors" title="Reject">
+                                                                        <XCircle className="w-4 h-4" />
+                                                                    </button>
+                                                                </>
+                                                            ) : (
+                                                                <span className="text-[10px] font-medium text-gray-400 uppercase tracking-tighter">Reviewed</span>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                 )}
                                             </tr>
