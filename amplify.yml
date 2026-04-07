@@ -4,18 +4,17 @@ applications:
       phases:
         preBuild:
           commands:
-            - cd ims-platform/frontend
             - npm install -g pnpm
             - pnpm install --frozen-lockfile
         build:
           commands:
             - pnpm run build
       artifacts:
-        baseDirectory: ims-platform/frontend/.next
+        baseDirectory: .next
         files:
           - '**/*'
       cache:
         paths:
-          - ims-platform/frontend/.next/cache/**/*
+          - .next/cache/**/*
           - node_modules/**/*
     appRoot: ims-platform/frontend
