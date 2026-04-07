@@ -173,6 +173,8 @@ export default function FinancialDashboard() {
                             value={filterType}
                             onChange={(e) => setFilterType(e.target.value)}
                             className="text-sm border-gray-200 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"
+                            title="Filter by Transaction Type"
+                            aria-label="Filter by Transaction Type"
                         >
                             <option value="">All Types</option>
                             <option value="inbound">Inbound (Revenue)</option>
@@ -183,6 +185,8 @@ export default function FinancialDashboard() {
                             value={filterStatus}
                             onChange={(e) => setFilterStatus(e.target.value)}
                             className="text-sm border-gray-200 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"
+                            title="Filter by Status"
+                            aria-label="Filter by Status"
                         >
                             <option value="">All Status</option>
                             <option value="completed">Completed</option>
@@ -295,6 +299,8 @@ export default function FinancialDashboard() {
                                 onClick={() => setPage(p => Math.max(1, p - 1))}
                                 disabled={page === 1}
                                 className="p-2 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors"
+                                aria-label="Previous Page"
+                                title="Previous"
                             >
                                 <ChevronLeft className="w-4 h-4" />
                             </button>
@@ -302,6 +308,8 @@ export default function FinancialDashboard() {
                                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                                 disabled={page === totalPages}
                                 className="p-2 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors"
+                                aria-label="Next Page"
+                                title="Next"
                             >
                                 <ChevronRight className="w-4 h-4" />
                             </button>

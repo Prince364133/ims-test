@@ -110,7 +110,7 @@ function GoalCard({ goal, onEdit, onProgressUpdate, canEdit }: { goal: any; onEd
                         {goal.status}
                     </span>
                     {canEdit && (
-                        <button onClick={onEdit} className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-gray-50 rounded-lg transition-colors border border-transparent hover:border-gray-100">
+                        <button onClick={onEdit} className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-gray-50 rounded-lg transition-colors border border-transparent hover:border-gray-100" aria-label="Edit Goal" title="Edit">
                             <Pencil className="w-4 h-4" />
                         </button>
                     )}
@@ -292,6 +292,8 @@ export default function GoalsPage() {
                             value={filterStatus} 
                             onChange={e => setFilterStatus(e.target.value)} 
                             className="bg-transparent text-sm font-medium text-gray-600 focus:outline-none cursor-pointer h-full"
+                            title="Filter by Status"
+                            aria-label="Filter goals by status"
                         >
                             <option value="">All Statuses</option>
                             <option value="active">Active</option>
@@ -306,6 +308,8 @@ export default function GoalsPage() {
                             value={filterType} 
                             onChange={e => setFilterType(e.target.value)} 
                             className="bg-transparent text-sm font-medium text-gray-600 focus:outline-none cursor-pointer h-full"
+                            title="Filter by Goal Type"
+                            aria-label="Filter goals by type"
                         >
                             <option value="">All Types</option>
                             <option value="personal">Personal</option>
@@ -321,6 +325,8 @@ export default function GoalsPage() {
                                 value={filterOwner} 
                                 onChange={e => setFilterOwner(e.target.value)} 
                                 className="bg-transparent text-sm font-medium text-gray-600 focus:outline-none cursor-pointer h-full"
+                                title="Filter by Owner"
+                                aria-label="Filter goals by owner"
                             >
                                 <option value="">All Owners</option>
                                 {owners.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
