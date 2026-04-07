@@ -1,0 +1,19 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - cd ims-platform/frontend
+        - npm install -g pnpm
+        - pnpm install --frozen-lockfile
+    build:
+      commands:
+        - pnpm run build
+  artifacts:
+    baseDirectory: ims-platform/frontend/.next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - ims-platform/frontend/.next/cache/**/*
+      - node_modules/**/*

@@ -1,7 +1,10 @@
 [build]
   base = "ims-platform/frontend"
-  command = "pnpm install && pnpm run build"
+  command = "pnpm install --frozen-lockfile && pnpm run build"
   publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "20"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"

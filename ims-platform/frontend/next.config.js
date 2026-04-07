@@ -5,7 +5,7 @@ const nextConfig = {
     eslint: { ignoreDuringBuilds: true },      // Optimization: Resolve hangs
     transpilePackages: ['lucide-react'],
     experimental: {
-        // optimizePackageImports: ['lucide-react'],
+        optimizePackageImports: ['react', 'react-dom', 'lucide-react', 'framer-motion', '@dnd-kit/core', 'recharts'],
     },
     images: {
         remotePatterns: [
