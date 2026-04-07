@@ -57,14 +57,26 @@ export default function UnifiedProfilePage() {
     const photoInputRef = useRef<HTMLInputElement>(null);
 
     async function fetchData() {
+        const targetId = id === 'me' ? currentUser?._id : id as string;
+
+        // Validation: Only proceed if targetId is a valid MongoDB ObjectId (24 hex chars)
+        // or equals 'me' (which we already handled)
+        const isValidObjectId = /^[0-9a-fA-F]{24}$/.test(targetId || '');
+        
+        if (!targetId || targetId === 'undefined') {
+            setLoading(false);
+            return; // Silent wait for hydration
+        }
+
+        if (!isValidObjectId && id !== 'me') {
+            console.warn(`[Profile] Invalid ID format skipped: ${targetId}`);
+            setLoading(false);
+            // toast.error('Invalid profile link'); // Optional: can be annoying if it's transient
+            return;
+        }
+
         setLoading(true);
         try {
-            const targetId = id === 'me' ? currentUser?._id : id;
-            if (!targetId || targetId === 'undefined') {
-                setLoading(false);
-                toast.error('Invalid profile ID');
-                return;
-            }
 
             let userData: any;
             try {
@@ -114,18 +126,19 @@ export default function UnifiedProfilePage() {
             // Fetch related data based on role
             const isEmployeeOrAdmin = ['admin', 'manager', 'hr', 'employee'].includes(userData.role);
             const isClient = userData.role === 'client';
+            const isAdmin = currentUser?.role === 'admin'; // Use local check to avoid closure ref error
 
             const promises: Promise<any>[] = [];
 
             if (isEmployeeOrAdmin) {
-                // Fix tasks mapping: endpoint is /api/tasks?assigneeId=... and returns { tasks, total }
+                // Tasks
                 promises.push(api.get(`/api/tasks?assigneeId=${targetId}`).then(res => setTasks(res.data.tasks || [])).catch(() => { }));
 
-                // Fix salary mapping: endpoint is /api/salary?employeeId=... (for HR/Admin) or /api/salary/my and returns { salaries }
+                // Salary / Financials
                 const salaryUrl = (id === 'me' || currentUser?._id === targetId) ? '/api/salary/my' : `/api/salary?employeeId=${targetId}`;
                 promises.push(api.get(salaryUrl).then(res => setSalary(res.data.salaries || [])).catch(() => { }));
 
-                // Fix attendance mapping: use /api/attendance?employeeId=... or /api/attendance/my
+                // Attendance
                 const attUrl = (id === 'me' || currentUser?._id === targetId) ? '/api/attendance/my' : `/api/attendance?employeeId=${targetId}`;
                 promises.push(api.get(attUrl).then(res => {
                     const records = res.data.records || [];
@@ -133,14 +146,18 @@ export default function UnifiedProfilePage() {
                     const attendancePercentage = records.length > 0 ? Math.round((presentCount / records.length) * 100) : 0;
                     setAttendance({ summary: { attendancePercentage }, records });
                 }).catch(() => { }));
+
+                // Stats (Only for Users)
+                promises.push(api.get(`/api/users/${targetId}/stats`).then(res => setStats(res.data)).catch(() => { }));
             }
 
-            if (isClient || userData.role === 'admin') {
+            if (isClient || isAdmin) {
+                // Projects
                 promises.push(api.get(`/api/projects`).then(res => {
                     const projectsList = res.data.projects || [];
                     if (isClient) {
                         setProjects(projectsList.filter((p: any) =>
-                            p.clientIds?.some((c: any) => c._id === targetId || c === targetId) || currentUser?._id === targetId
+                            p.clientIds?.some((c: any) => (typeof c === 'object' ? c._id : c) === targetId) || currentUser?._id === targetId
                         ));
                     } else {
                         setProjects(projectsList.slice(0, 5));
@@ -148,14 +165,14 @@ export default function UnifiedProfilePage() {
                 }).catch(() => { }));
 
                 if (isClient) {
+                    // Billing / Documents (Only for Clients)
                     promises.push(api.get(`/api/invoices?clientId=${targetId}`).then(res => setInvoices(res.data.invoices || [])).catch(() => { }));
                     promises.push(api.get(`/api/files?clientId=${targetId}`).then(res => setDocuments(res.data.files || [])).catch(() => { }));
                 }
             }
 
-            // Fetch Stats and API Key Info
-            promises.push(api.get(`/api/users/${targetId}/stats`).then(res => setStats(res.data)).catch(() => { }));
-            if (currentUser?._id === targetId || id === 'me' || isAdmin) {
+            // API Key Info (Only for Users/Admins)
+            if (!isClient && (currentUser?._id === targetId || id === 'me' || isAdmin)) {
                 const statusUrl = (currentUser?._id === targetId || id === 'me') ? '/api/apikey/status' : `/api/apikey/status?userId=${targetId}`;
                 promises.push(api.get(statusUrl).then(res => setApiKeyData(res.data)).catch(() => { }));
             }

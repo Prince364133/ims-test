@@ -59,4 +59,30 @@ async function testAndConnectDB(uri) {
     }
 }
 
-module.exports = { connectDB, testAndConnectDB };
+/**
+ * Helper to wait for the database to be in a connected state.
+ * @param {number} timeoutMs - Maximum time to wait.
+ */
+async function waitForDB(timeoutMs = 3000) {
+    if (mongoose.connection.readyState === 1) return true;
+    
+    // Allow state 2 (connecting) to wait
+    if (mongoose.connection.readyState === 2) {
+        return new Promise((resolve) => {
+            const start = Date.now();
+            const interval = setInterval(() => {
+                if (mongoose.connection.readyState === 1) {
+                    clearInterval(interval);
+                    resolve(true);
+                } else if (Date.now() - start > timeoutMs) {
+                    clearInterval(interval);
+                    resolve(false);
+                }
+            }, 100);
+        });
+    }
+
+    return false;
+}
+
+module.exports = { connectDB, testAndConnectDB, waitForDB };

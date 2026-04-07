@@ -12,7 +12,11 @@ const mongoose = require('mongoose');
 async function tenantDbMiddleware(req, res, next) {
     try {
         // FAST FAIL: Check if System DB is connected
-        if (mongoose.connection.readyState !== 1) {
+        const { waitForDB } = require('../config/db');
+        const dbReady = await waitForDB(3000); // Wait up to 3 seconds for connection
+
+        if (!dbReady) {
+            console.error(`[Tenant DB] System DB NOT connected. readyState: ${mongoose.connection.readyState}`);
             return res.status(503).json({
                 error: 'Database connection is currently unavailable. Please check backend logs or white-list your IP in MongoDB Atlas.',
                 retryAfter: 30

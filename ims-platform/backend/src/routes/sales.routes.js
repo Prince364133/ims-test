@@ -62,6 +62,13 @@ router.route('/quotes')
     .get(salesController.getQuotes)
     .post(salesController.createQuote);
 
+router.route('/quotes/:id')
+    .put(salesController.updateQuote)
+    .delete(salesController.deleteQuote);
+
+router.get('/quotes/:id/pdf', salesController.generateQuotePDF);
+router.post('/quotes/:id/send-email', salesController.sendQuoteEmail);
+
 // Revenue
 router.get('/revenue', salesController.getRevenueStats);
 

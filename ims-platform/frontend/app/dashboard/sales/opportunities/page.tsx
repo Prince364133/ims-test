@@ -2,24 +2,47 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../../lib/auth-context';
+import { useRouter } from 'next/navigation';
 import api from '../../../../lib/api';
 import {
     PieChart, Plus, Search, MoreHorizontal, Calendar,
     ArrowUpCircle, AlertCircle, DollarSign, GripVertical,
-    Loader2, ExternalLink, Trash2, Eye
+    Loader2, ExternalLink, Trash2, Eye, CheckCircle
 } from 'lucide-react';
 import Skeleton from '../../../../components/Skeleton';
 import clsx from 'clsx';
 import toast from 'react-hot-toast';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import ConfirmModal from '../../../../components/ConfirmModal';
 import ContextActions from '../../../../components/dashboard/ContextActions';
+import OpportunityModal from '../../../../components/dashboard/sales/OpportunityModal';
+import {
+    DndContext,
+    DragOverlay,
+    closestCorners,
+    KeyboardSensor,
+    PointerSensor,
+    useSensor,
+    useSensors,
+    DragStartEvent,
+    DragEndEvent,
+    DragOverEvent,
+    defaultDropAnimationSideEffects,
+    DropAnimation,
+} from '@dnd-kit/core';
+import {
+    arrayMove,
+    SortableContext,
+    sortableKeyboardCoordinates,
+    verticalListSortingStrategy,
+    useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
-const STAGES = ['Lead', 'Qualified', 'Proposal', 'Negotiation', 'ClosedWon', 'ClosedLost'];
+const STAGES = ['Lead', 'Qualified', 'Demo', 'Proposal', 'Negotiation', 'ClosedWon', 'ClosedLost'];
 const STAGE_LABELS: Record<string, string> = {
     'Lead': 'New Leads',
     'Qualified': 'Qualified',
+    'Demo': 'Demo/Meeting',
     'Proposal': 'Proposal',
     'Negotiation': 'Negotiating',
     'ClosedWon': 'Won',
@@ -29,6 +52,7 @@ const STAGE_LABELS: Record<string, string> = {
 const STAGE_COLORS: Record<string, string> = {
     'Lead': 'bg-gray-100 text-gray-800 border-gray-200',
     'Qualified': 'bg-blue-50 text-blue-700 border-blue-200',
+    'Demo': 'bg-indigo-50 text-indigo-700 border-indigo-200',
     'Proposal': 'bg-purple-50 text-purple-700 border-purple-200',
     'Negotiation': 'bg-orange-50 text-orange-700 border-orange-200',
     'ClosedWon': 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -44,7 +68,63 @@ export default function OpportunitiesKanbanPage() {
     const [convertingId, setConvertingId] = useState<string | null>(null);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState<any>(null);
     const [deleting, setDeleting] = useState(false);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [editingOpportunity, setEditingOpportunity] = useState<any>(null);
+    const [activeId, setActiveId] = useState<string | null>(null);
+    
     const router = useRouter();
+
+    const sensors = useSensors(
+        useSensor(PointerSensor, {
+            activationConstraint: {
+                distance: 8,
+            },
+        }),
+        useSensor(KeyboardSensor, {
+            coordinateGetter: sortableKeyboardCoordinates,
+        })
+    );
+
+    const handleDragStart = (event: DragStartEvent) => {
+        setActiveId(event.active.id as string);
+    };
+
+    const handleDragEnd = async (event: DragEndEvent) => {
+        const { active, over } = event;
+        setActiveId(null);
+
+        if (!over) return;
+
+        const activeId = active.id as string;
+        const overId = over.id as string;
+
+        // Find the opportunity and the new stage
+        const opp = opportunities.find(o => o._id === activeId);
+        if (!opp) return;
+
+        let newStage = overId;
+        if (!STAGES.includes(newStage)) {
+            // If dropped over a card instead of a column, find the column of that card
+            const overOpp = opportunities.find(o => o._id === overId);
+            if (overOpp) newStage = overOpp.stage;
+        }
+
+        if (opp.stage === newStage) return;
+
+        // Optimistic UI update
+        const updatedOpps = opportunities.map(o => 
+            o._id === activeId ? { ...o, stage: newStage } : o
+        );
+        setOpportunities(updatedOpps);
+
+        try {
+            await api.put(`/api/sales/opportunities/${activeId}`, { stage: newStage });
+            toast.success(`Moved to ${STAGE_LABELS[newStage]}`);
+        } catch (error) {
+            toast.error('Failed to move opportunity');
+            fetchOpportunities(); // Revert on failure
+        }
+    };
 
     const handleDeleteOpportunity = async () => {
         if (!showDeleteConfirm) return;
@@ -78,11 +158,20 @@ export default function OpportunitiesKanbanPage() {
         }
     };
 
+    const fetchOpportunities = async () => {
+        setLoading(true);
+        try {
+            const { data } = await api.get('/api/sales/opportunities');
+            setOpportunities(data.opportunities || data);
+        } catch (err) {
+            setError('Failed to load opportunities');
+        } finally {
+            setLoading(false);
+        }
+    };
+
     useEffect(() => {
-        api.get('/api/sales/opportunities')
-            .then(({ data }) => setOpportunities(data.opportunities || data))
-            .catch(() => setError('Failed to load opportunities'))
-            .finally(() => setLoading(false));
+        fetchOpportunities();
     }, []);
 
     const filteredOpps = opportunities.filter(o => o.title.toLowerCase().includes(searchTerm.toLowerCase()));
@@ -116,7 +205,13 @@ export default function OpportunitiesKanbanPage() {
                             onChange={e => setSearchTerm(e.target.value)}
                         />
                     </div>
-                    <button className="btn-primary flex items-center gap-2">
+                    <button 
+                        onClick={() => {
+                            setEditingOpportunity(null);
+                            setIsModalOpen(true);
+                        }}
+                        className="btn btn-primary flex items-center gap-2 px-6 py-2.5 rounded-xl shadow-lg shadow-indigo-100 border-2 border-transparent hover:scale-105 transition-all"
+                    >
                         <Plus className="w-4 h-4" />
                         New Deal
                     </button>
@@ -140,130 +235,46 @@ export default function OpportunitiesKanbanPage() {
                     ))}
                 </div>
             ) : (
-                <div className="flex gap-4 overflow-x-auto pb-4 h-full hidden-scrollbar items-start">
-                    {STAGES.map(stage => (
-                        <div key={stage} className="min-w-[320px] w-[320px] flex flex-col max-h-full">
-                            <div className="flex items-center justify-between mb-3 px-1">
-                                <div className="flex items-center gap-2">
-                                    <h3 className="font-semibold text-gray-900">{STAGE_LABELS[stage]}</h3>
-                                    <span className="bg-gray-100 text-gray-600 text-xs font-bold px-2 py-0.5 rounded-full">
-                                        {grouped[stage].length}
-                                    </span>
-                                </div>
-                                <div className="text-xs font-semibold text-gray-400">
-                                    ${grouped[stage].reduce((sum, o) => sum + (o.value || 0), 0).toLocaleString()}
-                                </div>
-                            </div>
+                <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCorners}
+                    onDragStart={handleDragStart}
+                    onDragEnd={handleDragEnd}
+                >
+                    <div className="flex gap-4 overflow-x-auto pb-6 h-full hidden-scrollbar items-start">
+                        {STAGES.map(stage => (
+                            <Column
+                                key={stage}
+                                id={stage}
+                                title={STAGE_LABELS[stage]}
+                                opportunities={grouped[stage]}
+                                onEdit={(opp) => {
+                                    setEditingOpportunity(opp);
+                                    setIsModalOpen(true);
+                                }}
+                                onDelete={(opp) => setShowDeleteConfirm(opp)}
+                                onConvert={handleConvertToProject}
+                            />
+                        ))}
+                    </div>
 
-                            <div className="flex flex-col gap-3 overflow-y-auto hidden-scrollbar pb-10 flex-1">
-                                {grouped[stage].map(opp => (
-                                    <div key={opp._id} className={clsx(
-                                        "bg-white rounded-xl border p-4 shadow-sm hover:shadow-md transition-shadow cursor-grab relative group",
-                                        STAGE_COLORS[stage].split(' ')[2] // Extracts border class
-                                    )}>
-                                        <div className={clsx("absolute top-0 left-0 w-1 h-full rounded-l-xl opacity-50", STAGE_COLORS[stage].split(' ')[0])} />
-
-                                        <div className="flex justify-between items-start mb-2">
-                                            <h4 className="font-semibold text-gray-900 leading-tight pr-6">{opp.title}</h4>
-                                            <div className="absolute right-2 top-2">
-                                                <ContextActions
-                                                    actions={[
-                                                        {
-                                                            label: 'Edit',
-                                                            icon: MoreHorizontal,
-                                                            onClick: () => toast.error('Edit modal not implemented yet'),
-                                                            variant: 'primary'
-                                                        },
-                                                        ...(stage === 'ClosedWon' && !opp.projectId ? [{
-                                                            label: 'Convert',
-                                                            icon: Plus,
-                                                            onClick: () => handleConvertToProject(opp._id)
-                                                        }] : []),
-                                                        {
-                                                            label: 'Delete',
-                                                            icon: Trash2,
-                                                            onClick: () => setShowDeleteConfirm(opp),
-                                                            variant: 'danger' as const
-                                                        }
-                                                    ]}
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div className="text-xs text-gray-500 mb-3">{opp.accountId?.name || 'Unknown Account'}</div>
-
-                                        <div className="flex items-center justify-between text-sm mt-auto border-t border-gray-50 pt-3">
-                                            <div className="font-bold text-gray-900 flex items-center gap-1">
-                                                <DollarSign className="w-3.5 h-3.5 text-gray-400" />
-                                                {opp.value.toLocaleString()}
-                                            </div>
-                                            <div className="flex items-center gap-2">
-                                                {opp.priorityScore >= 80 && (
-                                                    <div className="flex items-center gap-1 text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider tooltip" data-tip="High Priority">
-                                                        <ArrowUpCircle className="w-3 h-3" />
-                                                        P1
-                                                    </div>
-                                                )}
-                                                {opp.riskStatus === 'Stagnant' && (
-                                                    <div className="flex items-center gap-1 text-yellow-700 bg-yellow-100 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider tooltip" data-tip="Stalled > 14 Days">
-                                                        <AlertCircle className="w-3 h-3" />
-                                                        Stalled
-                                                    </div>
-                                                )}
-                                                {opp.riskStatus === 'Severely Stagnant' && (
-                                                    <div className="flex items-center gap-1 text-red-700 bg-red-100 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider tooltip" data-tip="At Risk > 30 Days">
-                                                        <AlertCircle className="w-3 h-3" />
-                                                        At Risk
-                                                    </div>
-                                                )}
-                                                {opp.nextStep && (
-                                                    <AlertCircle className="w-4 h-4 text-amber-500 tooltip" data-tip={`Next Step: ${opp.nextStep}`} />
-                                                )}
-                                                {opp.owner && (
-                                                    <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[10px] font-bold tooltip" data-tip={opp.owner.name}>
-                                                        {opp.owner.name.charAt(0)}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        {stage === 'ClosedWon' && !opp.projectId && (
-                                            <button
-                                                onClick={() => handleConvertToProject(opp._id)}
-                                                disabled={convertingId === opp._id}
-                                                className="mt-3 w-full btn-primary py-1.5 text-xs flex items-center justify-center gap-2"
-                                            >
-                                                {convertingId === opp._id ? (
-                                                    <Loader2 className="w-3 h-3 animate-spin" />
-                                                ) : (
-                                                    <Plus className="w-3 h-3" />
-                                                )}
-                                                Convert to Project
-                                            </button>
-                                        )}
-
-                                        {opp.projectId && (
-                                            <Link
-                                                href={`/dashboard/projects/${opp.projectId}`}
-                                                className="mt-3 w-full border border-indigo-100 bg-indigo-50/50 text-indigo-700 py-1.5 text-xs rounded-lg flex items-center justify-center gap-2 hover:bg-indigo-100 transition-colors"
-                                            >
-                                                <ExternalLink className="w-3 h-3" />
-                                                View Linked Project
-                                            </Link>
-                                        )}
-                                    </div>
-                                ))}
-
-                                {grouped[stage].length === 0 && (
-                                    <div className="h-24 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 flex items-center justify-center text-gray-400 text-sm italic">
-                                        Drop to {STAGE_LABELS[stage]}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    ))}
-                </div>
+                    <DragOverlay dropAnimation={dropAnimation}>
+                        {activeId ? (
+                            <DealCard
+                                opp={opportunities.find(o => o._id === activeId)}
+                                isDragging
+                            />
+                        ) : null}
+                    </DragOverlay>
+                </DndContext>
             )}
+
+            <OpportunityModal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                onSuccess={fetchOpportunities}
+                editingOpportunity={editingOpportunity}
+            />
             <ConfirmModal
                 isOpen={!!showDeleteConfirm}
                 title="Delete Opportunity"
@@ -277,3 +288,201 @@ export default function OpportunitiesKanbanPage() {
         </div>
     );
 }
+
+// ── Components ─────────────────────────────────────────────────────────────
+
+interface ColumnProps {
+    id: string;
+    title: string;
+    opportunities: any[];
+    onEdit: (opp: any) => void;
+    onDelete: (opp: any) => void;
+    onConvert: (id: string) => void;
+}
+
+function Column({ id, title, opportunities, onEdit, onDelete, onConvert }: ColumnProps) {
+    const { setNodeRef } = useSortable({ id });
+
+    return (
+        <div className="min-w-[320px] w-[320px] flex flex-col max-h-full">
+            <div className="flex items-center justify-between mb-4 px-1">
+                <div className="flex items-center gap-2">
+                    <h3 className="font-bold text-indigo-900 tracking-tight">{title}</h3>
+                    <span className="bg-indigo-50 text-indigo-600 text-[10px] font-black px-2 py-0.5 rounded-full border border-indigo-100">
+                        {opportunities.length}
+                    </span>
+                </div>
+                <div className="text-xs font-bold text-gray-400">
+                    ${opportunities.reduce((sum, o) => sum + (o.value || 0), 0).toLocaleString()}
+                </div>
+            </div>
+
+            <div ref={setNodeRef} className="flex flex-col gap-4 overflow-y-auto hidden-scrollbar pb-10 flex-1 min-h-[200px]">
+                <SortableContext items={opportunities.map(o => o._id)} strategy={verticalListSortingStrategy}>
+                    {opportunities.map(opp => (
+                        <SortableDealCard 
+                            key={opp._id} 
+                            opp={opp} 
+                            onEdit={onEdit} 
+                            onDelete={onDelete}
+                            onConvert={onConvert}
+                        />
+                    ))}
+                </SortableContext>
+
+                {opportunities.length === 0 && (
+                    <div className="h-32 rounded-2xl border-2 border-dashed border-gray-100 bg-gray-50/30 flex flex-col items-center justify-center text-gray-400 text-xs italic gap-2 transition-colors hover:bg-gray-50/50">
+                        <Plus className="w-4 h-4 opacity-20" />
+                        Move deals here
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function SortableDealCard({ opp, onEdit, onDelete, onConvert }: any) {
+    const {
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
+        isDragging,
+    } = useSortable({ id: opp._id });
+
+    const style = {
+        transform: CSS.Translate.toString(transform),
+        transition,
+    };
+
+    if (isDragging) {
+        return (
+            <div ref={setNodeRef} style={style} className="opacity-30">
+                <DealCard opp={opp} />
+            </div>
+        );
+    }
+
+    return (
+        <div ref={setNodeRef} style={style}>
+            <DealCard 
+                opp={opp} 
+                dragHandleProps={{ ...attributes, ...listeners }} 
+                onEdit={onEdit}
+                onDelete={onDelete}
+                onConvert={onConvert}
+            />
+        </div>
+    );
+}
+
+function DealCard({ opp, dragHandleProps, isDragging, onEdit, onDelete, onConvert }: any) {
+    if (!opp) return null;
+
+    return (
+        <div className={clsx(
+            "bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-xl hover:border-indigo-100 transition-all cursor-default relative group flex flex-col",
+            isDragging && "shadow-2xl border-indigo-200 ring-2 ring-indigo-500/10 cursor-grabbing rotate-2"
+        )}>
+            {/* Color Strip */}
+            <div className={clsx("absolute top-0 left-0 w-1.5 h-full rounded-l-2xl opacity-40 transition-opacity group-hover:opacity-100", 
+                STAGE_COLORS[opp.stage]?.split(' ')[0] || 'bg-gray-200'
+            )} />
+
+            <div className="flex justify-between items-start mb-2 gap-4">
+                <h4 className="font-bold text-gray-900 leading-snug group-hover:text-indigo-600 transition-colors">{opp.title}</h4>
+                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button 
+                        onClick={() => onEdit(opp)}
+                        aria-label="Edit Deal"
+                        className="p-1.5 hover:bg-indigo-50 text-gray-400 hover:text-indigo-600 rounded-lg transition-colors border border-transparent hover:border-indigo-100"
+                    >
+                        <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-gray-500 mb-4 bg-gray-50/50 w-fit px-2 py-1 rounded-lg border border-gray-100/50">
+                <span className="font-semibold text-gray-700">{opp.accountId?.companyName || opp.accountId?.name || 'Private Account'}</span>
+            </div>
+
+            <div className="mt-auto space-y-4">
+                <div className="flex items-center justify-between">
+                    <div className="flex flex-col">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter">Value</span>
+                        <div className="font-black text-gray-900 tracking-tight flex items-baseline gap-0.5">
+                            <span className="text-xs text-gray-400">$</span>
+                            {opp.value?.toLocaleString()}
+                        </div>
+                    </div>
+                    <div className="flex flex-col items-end">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter">Score</span>
+                        <div className={clsx(
+                            "text-xs font-black px-2 py-0.5 rounded-md",
+                            opp.priorityScore >= 80 ? "bg-orange-100 text-orange-700" :
+                            opp.priorityScore >= 50 ? "bg-indigo-100 text-indigo-700" : "bg-gray-100 text-gray-600"
+                        )}>
+                            {opp.priorityScore || 0}%
+                        </div>
+                    </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-gray-50">
+                    <div className="flex -space-x-2">
+                        {opp.owner && (
+                            <div className="w-7 h-7 rounded-full border-2 border-white bg-indigo-500 text-white flex items-center justify-center text-[10px] font-bold shadow-sm" title={opp.owner.name}>
+                                {opp.owner.name.charAt(0)}
+                            </div>
+                        )}
+                    </div>
+                    
+                    <div className="flex items-center gap-2" {...dragHandleProps}>
+                        <div className="p-1.5 text-gray-300 hover:text-indigo-400 cursor-grab active:cursor-grabbing transition-colors">
+                            <GripVertical className="w-4 h-4" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Quick Actions Footer - Context sensitive */}
+            {opp.stage === 'ClosedWon' && !opp.projectId && (
+                <button
+                    onClick={() => onConvert(opp._id)}
+                    className="mt-4 w-full bg-indigo-600 text-white py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-700 shadow-lg shadow-indigo-100 transition-all flex items-center justify-center gap-2"
+                >
+                    <CheckCircle className="w-3 h-3" /> Convert to Project
+                </button>
+            )}
+        </div>
+    );
+}
+
+const dropAnimation: DropAnimation = {
+    sideEffects: defaultDropAnimationSideEffects({
+        styles: {
+            active: {
+                opacity: '0.5',
+            },
+        },
+    }),
+};
+
+
+// Missing Edit2 icon
+const Edit2 = (props: any) => (
+    <svg 
+        {...props} 
+        xmlns="http://www.w3.org/2000/svg" 
+        width="24" height="24" 
+        viewBox="0 0 24 24" 
+        fill="none" 
+        stroke="currentColor" 
+        strokeWidth="2" 
+        strokeLinecap="round" 
+        strokeLinejoin="round"
+    >
+        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>
+        <path d="m15 5 4 4"/>
+    </svg>
+);

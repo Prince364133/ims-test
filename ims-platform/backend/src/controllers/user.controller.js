@@ -166,9 +166,15 @@ exports.updatePhoto = async (req, res, next) => {
 exports.getProfileStats = async (req, res, next) => {
     try {
         const { id } = req.params;
+        const mongoose = require('mongoose');
+        
+        // Defensive check: Ensure ID is a valid MongoDB ObjectId
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ error: 'Invalid User ID format' });
+        }
+
         const Task = req.tenantDb.model('Task');
         const Project = req.tenantDb.model('Project');
-        const mongoose = require('mongoose');
         const userId = new mongoose.Types.ObjectId(String(id));
 
         const [allTasks, projects] = await Promise.all([

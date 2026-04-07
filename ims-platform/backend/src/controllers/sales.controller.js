@@ -13,6 +13,9 @@ const { cacheGet, cacheSet } = require('../middleware/cache');
 const AIAutomationService = require('../services/ai-automation.service');
 const SalesRuleEngine = require('../services/sales-rule-engine.service');
 const { logAction } = require('../middleware/audit');
+const PDFDocument = require('pdfkit');
+const fs = require('fs');
+const path = require('path');
 
 // -------------------------------------------------------------
 // DASHBOARD & METRICS
@@ -779,7 +782,7 @@ exports.createQuote = async (req, res, next) => {
             createdBy: req.user._id
         });
 
-        const { logAction } = require('../utils/logger') || { logAction: async () => { } };
+
         if (typeof logAction === 'function') {
             await logAction(req.user._id, 'CREATE_QUOTE', 'quote', quote._id, { quoteNumber }, req).catch(() => { });
         }
@@ -845,6 +848,184 @@ exports.getRevenueStats = async (req, res, next) => {
                 revenue: t.revenue,
                 deals: t.deals
             }))
+        });
+
+    } catch (err) { next(err); }
+};
+
+// -------------------------------------------------------------
+// QUOTATION ACTIONS (EXPANDED)
+// -------------------------------------------------------------
+
+exports.updateQuote = async (req, res, next) => {
+    try {
+        const Quote = req.tenantDb.model('Quote');
+        const quote = await Quote.findByIdAndUpdate(req.params.id, req.body, { new: true });
+        if (!quote) return res.status(404).json({ error: 'Quote not found' });
+
+        if (typeof logAction === 'function') {
+            await logAction(req.user._id, 'UPDATE_QUOTE', 'quote', quote._id, { quoteNumber: quote.quoteNumber }, req).catch(() => { });
+        }
+
+        res.json({ quote });
+    } catch (err) { next(err); }
+};
+
+exports.deleteQuote = async (req, res, next) => {
+    try {
+        const Quote = req.tenantDb.model('Quote');
+        const quote = await Quote.findByIdAndDelete(req.params.id);
+        if (!quote) return res.status(404).json({ error: 'Quote not found' });
+
+        if (typeof logAction === 'function') {
+            await logAction(req.user._id, 'DELETE_QUOTE', 'quote', quote._id, { quoteNumber: quote.quoteNumber }, req).catch(() => { });
+        }
+
+        res.json({ message: 'Quote deleted successfully' });
+    } catch (err) { next(err); }
+};
+
+exports.generateQuotePDF = async (req, res, next) => {
+    try {
+        const Quote = req.tenantDb.model('Quote');
+        const quote = await Quote.findById(req.params.id).populate('clientId');
+        if (!quote) return res.status(404).json({ error: 'Quote not found' });
+
+        const doc = new PDFDocument({ margin: 50 });
+        const filename = `Quote_${quote.quoteNumber}.pdf`;
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+
+        doc.pipe(res);
+
+        // Header
+        doc.fontSize(20).text('QUOTATION', { align: 'right' });
+        doc.fontSize(10).text(`Date: ${new Date(quote.createdAt).toLocaleDateString()}`, { align: 'right' });
+        doc.text(`Quote #: ${quote.quoteNumber}`, { align: 'right' });
+        doc.moveDown();
+
+        // Company Info (Placeholder for actual tenant info)
+        doc.fontSize(12).font('Helvetica-Bold').text(req.company.name || 'Company Name');
+        doc.fontSize(10).font('Helvetica').text('Internal Management System');
+        doc.moveDown();
+
+        // Client Info
+        doc.fontSize(12).font('Helvetica-Bold').text('Bill To:');
+        const client = quote.clientId;
+        doc.fontSize(10).font('Helvetica').text(client?.company || client?.name || 'Valued Client');
+        doc.moveDown();
+
+        // Items Table Header
+        const tableTop = 250;
+        doc.font('Helvetica-Bold');
+        doc.text('Description', 50, tableTop);
+        doc.text('Qty', 300, tableTop, { width: 50, align: 'right' });
+        doc.text('Price', 350, tableTop, { width: 100, align: 'right' });
+        doc.text('Total', 450, tableTop, { width: 100, align: 'right' });
+
+        doc.moveTo(50, tableTop + 15).lineTo(550, tableTop + 15).stroke();
+
+        // Items
+        let y = tableTop + 25;
+        doc.font('Helvetica');
+        quote.items.forEach(item => {
+            doc.text(item.description, 50, y);
+            doc.text(item.quantity.toString(), 300, y, { width: 50, align: 'right' });
+            doc.text(`$${item.unitPrice.toFixed(2)}`, 350, y, { width: 100, align: 'right' });
+            doc.text(`$${(item.quantity * item.unitPrice).toFixed(2)}`, 450, y, { width: 100, align: 'right' });
+            y += 20;
+        });
+
+        doc.moveTo(50, y).lineTo(550, y).stroke();
+        y += 10;
+
+        // Totals
+        doc.font('Helvetica-Bold');
+        doc.text('Subtotal:', 350, y, { width: 100, align: 'right' });
+        doc.text(`$${(quote.grandTotal + (quote.discount || 0) - (quote.taxTotal || 0)).toFixed(2)}`, 450, y, { width: 100, align: 'right' });
+        y += 20;
+        doc.text('Tax:', 350, y, { width: 100, align: 'right' });
+        doc.text(`+$${(quote.taxTotal || 0).toFixed(2)}`, 450, y, { width: 100, align: 'right' });
+        y += 20;
+        doc.text('Discount:', 350, y, { width: 100, align: 'right' });
+        doc.text(`-$${(quote.discount || 0).toFixed(2)}`, 450, y, { width: 100, align: 'right' });
+        y += 20;
+        doc.fontSize(14).text('Grand Total:', 350, y, { width: 100, align: 'right' });
+        doc.text(`$${quote.grandTotal.toFixed(2)}`, 450, y, { width: 100, align: 'right' });
+
+        doc.end();
+    } catch (err) { next(err); }
+};
+
+exports.sendQuoteEmail = async (req, res, next) => {
+    try {
+        const { tenantDb, user } = req;
+        const Settings = tenantDb.model('Settings');
+        const Quote = tenantDb.model('Quote');
+
+        const settings = await Settings.findOne();
+        const hasSmtp = settings && settings.smtpHost && settings.smtpUser && settings.smtpPass;
+
+        if (!hasSmtp) {
+            const isAdmin = user.role === 'admin' || user.role === 'superadmin';
+            const message = isAdmin
+                ? 'Email configuration missing. Please go to Settings > Email and configure your SMTP settings to enable sending quotes.'
+                : 'Email configuration is not set up. Please contact your system administrator to configure SMTP settings.';
+            return res.status(400).json({ error: message, type: 'SMTP_MISSING' });
+        }
+
+        const quote = await Quote.findById(req.params.id).populate('clientId');
+        if (!quote) return res.status(404).json({ error: 'Quote not found' });
+
+        const emailService = require('../services/email.service');
+        const recipientEmail = req.body.email || quote.clientId?.email;
+
+        if (!recipientEmail) {
+            return res.status(400).json({ error: 'Recipient email is missing. Please provide an email address.' });
+        }
+
+        // Generate PDF in memory
+        const doc = new PDFDocument();
+        let chunks = [];
+        doc.on('data', chunk => chunks.push(chunk));
+        
+        // (Simplified PDF generation for attachment - should ideally be a shared utility)
+        doc.fontSize(20).text('QUOTATION', { align: 'center' });
+        doc.moveDown();
+        doc.fontSize(12).text(`Quote Number: ${quote.quoteNumber}`);
+        doc.text(`Amount: $${quote.grandTotal.toFixed(2)}`);
+        doc.end();
+
+        doc.on('end', async () => {
+            const pdfBuffer = Buffer.concat(chunks);
+
+            const result = await emailService.send({
+                to: recipientEmail,
+                subject: `Quotation: ${quote.quoteNumber}`,
+                html: `
+                    <h3>Quotation from ${req.company.name}</h3>
+                    <p>Hello,</p>
+                    <p>Please find the attached quotation <strong>${quote.quoteNumber}</strong> for your review.</p>
+                    <p>Total Amount: <strong>$${quote.grandTotal.toFixed(2)}</strong></p>
+                    <p>Regards,<br>${req.user.name}</p>
+                `,
+                attachments: [
+                    {
+                        filename: `Quote_${quote.quoteNumber}.pdf`,
+                        content: pdfBuffer
+                    }
+                ]
+            }, tenantDb);
+
+            if (result.success) {
+                if (typeof logAction === 'function') {
+                    await logAction(req.user._id, 'SEND_QUOTE_EMAIL', 'quote', quote._id, { quoteNumber: quote.quoteNumber, recipient: recipientEmail }, req).catch(() => { });
+                }
+                res.json({ message: 'Quotation sent successfully to ' + recipientEmail });
+            } else {
+                res.status(500).json({ error: 'Failed to send email: ' + result.error });
+            }
         });
 
     } catch (err) { next(err); }
