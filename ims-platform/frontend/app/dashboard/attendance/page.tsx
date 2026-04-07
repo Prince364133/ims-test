@@ -63,14 +63,14 @@ function LeaveRequestModal({ onClose, onSuccess }: { onClose: () => void; onSucc
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                     <h2 className="text-lg font-semibold text-gray-900">Request Leave</h2>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
+                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center" aria-label="Close modal" title="Close">
                         <X className="w-4 h-4 text-gray-500" />
                     </button>
                 </div>
                 <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
                     <div>
-                        <label className="label">Leave Type</label>
-                        <select value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value }))} className="select">
+                        <label className="label" htmlFor="leave-type">Leave Type</label>
+                        <select id="leave-type" value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value }))} className="select" title="Select leave type">
                             {['sick', 'casual', 'annual', 'maternity', 'paternity', 'unpaid', 'other'].map(t => (
                                 <option key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>
                             ))}
@@ -78,12 +78,12 @@ function LeaveRequestModal({ onClose, onSuccess }: { onClose: () => void; onSucc
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Start Date</label>
-                            <input type="date" value={form.startDate} onChange={e => setForm(p => ({ ...p, startDate: e.target.value }))} className="input" required />
+                            <label className="label" htmlFor="start-date">Start Date</label>
+                            <input id="start-date" type="date" value={form.startDate} onChange={e => setForm(p => ({ ...p, startDate: e.target.value }))} className="input" required title="Start Date" />
                         </div>
                         <div>
-                            <label className="label">End Date</label>
-                            <input type="date" value={form.endDate} onChange={e => setForm(p => ({ ...p, endDate: e.target.value }))} className="input" required />
+                            <label className="label" htmlFor="end-date">End Date</label>
+                            <input id="end-date" type="date" value={form.endDate} onChange={e => setForm(p => ({ ...p, endDate: e.target.value }))} className="input" required title="End Date" />
                         </div>
                     </div>
                     <div>
@@ -110,7 +110,7 @@ function ViewLeaveModal({ leave, onClose }: { leave: any; onClose: () => void })
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                     <h2 className="text-lg font-semibold text-gray-900">Leave Details</h2>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
+                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center" aria-label="Close modal" title="Close">
                         <X className="w-4 h-4 text-gray-500" />
                     </button>
                 </div>
@@ -205,7 +205,7 @@ function HolidayModal({
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                     <h2 className="text-lg font-semibold text-gray-900">{isEdit ? 'Edit Holiday' : 'Add Holiday'}</h2>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
+                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center" aria-label="Close modal" title="Close">
                         <X className="w-4 h-4 text-gray-500" />
                     </button>
                 </div>
@@ -216,12 +216,12 @@ function HolidayModal({
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Date</label>
-                            <input type="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} className="input" required />
+                            <label className="label" htmlFor="holiday-date">Date</label>
+                            <input id="holiday-date" type="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))} className="input" required title="Holiday Date" />
                         </div>
                         <div>
-                            <label className="label">Type</label>
-                            <select value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value }))} className="select">
+                            <label className="label" htmlFor="holiday-type">Type</label>
+                            <select id="holiday-type" value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value }))} className="select" title="Holiday Type">
                                 <option value="national">National</option>
                                 <option value="optional">Optional</option>
                                 <option value="company">Company</option>
@@ -518,7 +518,7 @@ function AttendancePageInner() {
                     </div>
 
                     <div className="flex gap-3 mb-5">
-                        <input type="month" value={month} onChange={e => setMonth(e.target.value)} className="input w-48" />
+                        <input type="month" value={month} onChange={e => setMonth(e.target.value)} className="input w-48" title="Filter by Month" aria-label="Select month and year" />
                     </div>
                     {loading ? (
                         <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-indigo-500" /></div>
@@ -589,7 +589,7 @@ function AttendancePageInner() {
             {tab === 'leaves' && (
                 <>
                     <div className="flex gap-3 mb-5">
-                        <input type="month" value={month} onChange={e => setMonth(e.target.value)} className="input w-48" />
+                        <input type="month" value={month} onChange={e => setMonth(e.target.value)} className="input w-48" title="Filter Leaves by Month" aria-label="Select month for leave requests" />
                     </div>
                     {leavesLoading ? (
                         <div className="flex items-center justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-indigo-500" /></div>
@@ -659,7 +659,7 @@ function AttendancePageInner() {
             {tab === 'holidays' && (
                 <>
                     <div className="flex gap-3 mb-5">
-                        <select value={year} onChange={e => setYear(Number(e.target.value))} className="select w-36">
+                        <select value={year} onChange={e => setYear(Number(e.target.value))} className="select w-36" title="Select Year" aria-label="Filter holidays by year">
                             {[thisYear() - 1, thisYear(), thisYear() + 1].map(y => (
                                 <option key={y} value={y}>{y}</option>
                             ))}
