@@ -119,7 +119,7 @@ export default function SuperAdminOverviewPage() {
                     </div>
 
                     {revenueData.length > 0 ? (
-                        <div className="h-[280px]">
+                        <div className="h-[280px]" role="img" aria-label="Revenue Trajectory Line Chart">
                             <ResponsiveContainer width="100%" height="100%">
                                 <LineChart data={revenueData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                                     <defs>
@@ -161,7 +161,7 @@ export default function SuperAdminOverviewPage() {
                     </div>
 
                     {companyData.length > 0 ? (
-                        <div className="h-[280px]">
+                        <div className="h-[280px]" role="img" aria-label="Workspace Acquisition Bar Chart">
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={companyData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} barSize={32}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
@@ -197,7 +197,7 @@ export default function SuperAdminOverviewPage() {
 
                     {pieData.length > 0 ? (
                         <div className="flex flex-col items-center">
-                            <div className="h-[200px] w-full relative">
+                            <div className="h-[200px] w-full relative" role="img" aria-label="Plan Vectors Pie Chart">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <PieChart>
                                         <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={60} outerRadius={85} paddingAngle={2} stroke="none">
@@ -215,7 +215,7 @@ export default function SuperAdminOverviewPage() {
                                 {pieData.map((d: any, i: number) => (
                                     <div key={i} className="flex items-center justify-between group">
                                         <div className="flex items-center gap-3">
-                                            <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
+                                            <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: COLORS[i % COLORS.length] } as React.CSSProperties}></div>
                                             <span className="text-sm font-medium text-slate-600 group-hover:text-slate-900 transition-colors capitalize">{d.name}</span>
                                         </div>
                                         <span className="text-sm font-bold text-slate-700 bg-white border border-slate-100 px-2 py-0.5 rounded-lg shadow-sm">{d.value}</span>

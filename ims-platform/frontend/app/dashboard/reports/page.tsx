@@ -37,10 +37,21 @@ function StatCard({ label, value, sub, icon: Icon, color }: { label: string; val
 }
 
 function AttendanceBar({ rate }: { rate: number }) {
+    const ariaProps = {
+        role: "progressbar",
+        "aria-valuenow": Math.round(rate),
+        "aria-valuemin": 0,
+        "aria-valuemax": 100,
+        "aria-label": `Attendance rate: ${rate}%`
+    };
+    const styleProps = {
+        style: { width: `${Math.min(rate, 100)}%` } as React.CSSProperties
+    };
+
     return (
         <div className="flex items-center gap-2">
-            <div className="flex-1 bg-gray-100 rounded-full h-1.5">
-                <div className={clsx('h-1.5 rounded-full', rate >= 80 ? 'bg-emerald-500' : rate >= 60 ? 'bg-amber-500' : 'bg-red-500')} style={{ width: `${Math.min(rate, 100)}%` }} />
+            <div className="flex-1 bg-gray-100 rounded-full h-1.5" {...ariaProps}>
+                <div className={clsx('h-1.5 rounded-full', rate >= 80 ? 'bg-emerald-500' : rate >= 60 ? 'bg-amber-500' : 'bg-red-500')} {...styleProps} />
             </div>
             <span className={clsx('text-xs font-bold w-10 text-right', rate >= 80 ? 'text-emerald-600' : rate >= 60 ? 'text-amber-600' : 'text-red-600')}>{rate}%</span>
         </div>
@@ -217,7 +228,14 @@ export default function ReportsPage() {
             {/* Month/Year filter */}
             {['attendance', 'payroll', 'expenses', 'leaves'].includes(tab) && (
                 <div className="flex gap-3 mb-5">
-                    <input type="month" value={month} onChange={e => setMonth(e.target.value)} className="input w-48" />
+                    <input
+                        {...{ type: 'month' }}
+                        value={month}
+                        onChange={e => setMonth(e.target.value)}
+                        className="input w-48"
+                        title="Filter by month"
+                        aria-label="Select report month"
+                    />
                 </div>
             )}
 
@@ -471,8 +489,17 @@ export default function ReportsPage() {
                                                         <td className="text-sm text-gray-500">{g.dueDate ? new Date(g.dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</td>
                                                         <td className="w-36">
                                                             <div className="flex items-center gap-2">
-                                                                <div className="flex-1 bg-gray-100 rounded-full h-1.5">
-                                                                    <div className="h-1.5 rounded-full bg-indigo-500" style={{ width: `${Math.min(g.progress || 0, 100)}%` }} />
+                                                                <div
+                                                                    className="flex-1 bg-gray-100 rounded-full h-1.5"
+                                                                    {...{
+                                                                        role: "progressbar",
+                                                                        "aria-valuenow": Math.min(g.progress || 0, 100),
+                                                                        "aria-valuemin": 0,
+                                                                        "aria-valuemax": 100,
+                                                                        "aria-label": `Goal progress: ${g.progress || 0}%`
+                                                                    }}
+                                                                >
+                                                                    <div className="h-1.5 rounded-full bg-indigo-500" {...{ style: { width: `${Math.min(g.progress || 0, 100)}%` } as React.CSSProperties }} />
                                                                 </div>
                                                                 <span className="text-xs text-gray-500 w-8 text-right">{g.progress || 0}%</span>
                                                             </div>

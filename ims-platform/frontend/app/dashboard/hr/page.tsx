@@ -618,14 +618,20 @@ export default function HRPage() {
                     `}</style>
 
                     <div className="flex gap-3 mb-5">
-                        <select title="Filter by Year" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className="input w-32">
-                            {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
-                        </select>
-                        <select title="Filter by Month" value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className="input w-32">
-                            {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => (
-                                <option key={m} value={i + 1}>{m}</option>
-                            ))}
-                        </select>
+                        <div className="flex flex-col gap-1">
+                            <label htmlFor="yearFilter" className="text-[10px] font-bold text-gray-400 uppercase tracking-wider ml-1">Year</label>
+                            <select id="yearFilter" value={selectedYear} onChange={(e) => setSelectedYear(Number(e.target.value))} className="input w-32 h-10">
+                                {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
+                            </select>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <label htmlFor="monthFilter" className="text-[10px] font-bold text-gray-400 uppercase tracking-wider ml-1">Month</label>
+                            <select id="monthFilter" value={selectedMonth} onChange={(e) => setSelectedMonth(Number(e.target.value))} className="input w-32 h-10">
+                                {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => (
+                                    <option key={m} value={i + 1}>{m}</option>
+                                ))}
+                            </select>
+                        </div>
                     </div>
 
                     {loading ? (
@@ -678,9 +684,9 @@ export default function HRPage() {
                                                                     <span className="text-red-500">{s.totalDays - s.presentDays - s.paidLeaves - (s.holidayCount || 0)}A</span>
                                                                 </div>
                                                                 <div className="w-24 h-1.5 bg-gray-100 rounded-full overflow-hidden flex">
-                                                                    <div title="Present" className={clsx("h-full bg-emerald-500", "w-pb")} style={{ '--pb-w': `${(s.presentDays / s.totalDays) * 100}%` } as any} />
-                                                                    <div title="Paid Leave" className={clsx("h-full bg-indigo-400", "w-lb")} style={{ '--lb-w': `${(s.paidLeaves / s.totalDays) * 100}%` } as any} />
-                                                                    <div title="Holidays" className={clsx("h-full bg-orange-400", "w-hb")} style={{ '--hb-w': `${((s.holidayCount || 0) / s.totalDays) * 100}%` } as any} />
+                                                                    <div title="Present" className={clsx("h-full bg-emerald-500", "w-pb")} style={{ '--pb-w': `${(s.presentDays / s.totalDays) * 100}%` } as React.CSSProperties} />
+                                                                    <div title="Paid Leave" className={clsx("h-full bg-indigo-400", "w-lb")} style={{ '--lb-w': `${(s.paidLeaves / s.totalDays) * 100}%` } as React.CSSProperties} />
+                                                                    <div title="Holidays" className={clsx("h-full bg-orange-400", "w-hb")} style={{ '--hb-w': `${((s.holidayCount || 0) / s.totalDays) * 100}%` } as React.CSSProperties} />
                                                                 </div>
                                                                 <span className="text-[9px] text-gray-400 font-medium">Cycle: {s.totalDays} days</span>
                                                             </div>
@@ -694,11 +700,11 @@ export default function HRPage() {
                                                     {(user?.role === 'admin' || user?.role === 'hr') && (
                                                         <td>
                                                             <div className="flex flex-wrap items-center gap-3">
-                                                                <button title="View Payslip" onClick={() => setPayslipSalary(s)} className="text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 transition-colors">
+                                                                <button title="View Payslip" aria-label={`View Payslip for ${s.employeeId?.name}`} onClick={() => setPayslipSalary(s)} className="text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 transition-colors">
                                                                     <FileText className="w-3.5 h-3.5" />Payslip
                                                                 </button>
                                                                 {s.status === 'pending' && (
-                                                                    <button title="Review Detail" onClick={() => setReviewSalary(s)} className="text-xs text-blue-600 hover:text-blue-800 font-bold transition-colors">Review</button>
+                                                                    <button title="Review Detail" aria-label={`Review Salary Detail for ${s.employeeId?.name}`} onClick={() => setReviewSalary(s)} className="text-xs text-blue-600 hover:text-blue-800 font-bold transition-colors">Review</button>
                                                                 )}
                                                                 {s.status === 'paid' && <span className="text-xs text-emerald-500 font-bold flex items-center gap-1"><CheckCircle className="w-3 h-3" />Paid</span>}
                                                             </div>

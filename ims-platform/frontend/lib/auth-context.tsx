@@ -23,6 +23,7 @@ interface Company {
     _id?: string;
     name: string;
     slug: string;
+    logoUrl?: string;   // Company branding logo, returned by /api/auth/me
     settings?: any;
     branding?: any;
 }

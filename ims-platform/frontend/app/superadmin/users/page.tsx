@@ -54,8 +54,13 @@ export default function UsersPage() {
             </div>
             <div className="relative group">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-sky-500 transition-colors" />
-                <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by name or email..."
-                    className="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all text-sm shadow-sm" />
+                <input 
+                    value={search} 
+                    onChange={e => setSearch(e.target.value)} 
+                    placeholder="Search by name or email..."
+                    aria-label="Search users"
+                    className="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-3 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all text-sm shadow-sm" 
+                />
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
                 <table className="w-full text-sm">
@@ -74,8 +79,8 @@ export default function UsersPage() {
                                 <td className="px-5 py-4"><span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700 uppercase tracking-wider border border-slate-200">{u.role}</span></td>
                                 <td className="px-5 py-4"><span className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${u.isActive !== false ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>{u.isActive !== false ? 'Active' : 'Suspended'}</span></td>
                                 <td className="px-5 py-4"><div className="flex gap-1 justify-end">
-                                    <button onClick={() => suspend(u._id, u.companyId)} className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-all"><UserX className="w-4 h-4" /></button>
-                                    <button onClick={() => del(u._id, u.companyId)} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all"><Trash2 className="w-4 h-4" /></button>
+                                    <button onClick={() => suspend(u._id, u.companyId)} className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-all" title="Suspend User" aria-label="Suspend User"><UserX className="w-4 h-4" /></button>
+                                    <button onClick={() => del(u._id, u.companyId)} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all" title="Delete User" aria-label="Delete User"><Trash2 className="w-4 h-4" /></button>
                                 </div></td>
                             </tr>
                         ))}

@@ -151,7 +151,7 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
             <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 z-10 overflow-hidden">
                 <div className="flex items-center justify-between mb-5">
                     <h2 className="text-lg font-bold text-gray-900">Manage Documents</h2>
-                    <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors">
+                    <button onClick={onClose} aria-label="Close modal" className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors">
                         <X className="w-4 h-4 text-gray-500" />
                     </button>
                 </div>
@@ -219,6 +219,7 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                                         ref={inputRef}
                                         type="file"
                                         multiple
+                                        title="Select files to upload"
                                         accept={ACCEPTED.join(',')}
                                         onChange={onInputChange}
                                         className="hidden"
@@ -241,8 +242,20 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                                                     <p className="text-xs font-medium text-gray-800 truncate">{item.file.name}</p>
                                                     <p className="text-[10px] text-gray-400">{formatBytes(item.file.size)}</p>
                                                     {item.status === 'uploading' && (
-                                                        <div className="h-1 bg-gray-200 rounded-full mt-1 overflow-hidden">
-                                                            <div className="h-full bg-indigo-500 rounded-full transition-all" style={{ width: `${item.progress}%` }} />
+                                                        <div 
+                                                            className="h-1 bg-gray-200 rounded-full mt-1 overflow-hidden" 
+                                                            {...{
+                                                                role: "progressbar",
+                                                                "aria-valuenow": Math.round(item.progress || 0),
+                                                                "aria-valuemin": 0,
+                                                                "aria-valuemax": 100,
+                                                                "aria-label": `Upload progress: ${Math.round(item.progress || 0)}%`
+                                                            }}
+                                                        >
+                                                            <div 
+                                                                className="h-full bg-indigo-500 rounded-full transition-all" 
+                                                                {...{ style: { width: `${item.progress}%` } as React.CSSProperties }} 
+                                                            />
                                                         </div>
                                                     )}
                                                     {item.status === 'error' && (
@@ -252,7 +265,7 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
 
                                                 <div className="flex-shrink-0">
                                                     {item.status === 'pending' && (
-                                                        <button onClick={() => removeItem(idx)} className="text-gray-300 hover:text-red-400 transition-colors">
+                                                        <button onClick={() => removeItem(idx)} aria-label="Remove file" className="text-gray-300 hover:text-red-400 transition-colors">
                                                             <X className="w-4 h-4" />
                                                         </button>
                                                     )}
@@ -289,8 +302,9 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                                     </p>
                                 </div>
                                 <div>
-                                    <label className="label">Display Name</label>
+                                    <label htmlFor="linkName" className="label">Display Name</label>
                                     <input
+                                        id="linkName"
                                         value={linkName}
                                         onChange={e => setLinkName(e.target.value)}
                                         placeholder="e.g. Project Proposal"
@@ -299,8 +313,9 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                                     />
                                 </div>
                                 <div>
-                                    <label className="label">File URL</label>
+                                    <label htmlFor="linkUrl" className="label">File URL</label>
                                     <input
+                                        id="linkUrl"
                                         value={linkUrl}
                                         onChange={e => setLinkUrl(e.target.value)}
                                         placeholder="https://drive.google.com/..."
@@ -311,8 +326,9 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="label">Category</label>
+                                        <label htmlFor="linkCategory" className="label">Category</label>
                                         <select 
+                                            id="linkCategory"
                                             value={linkCategory} 
                                             onChange={e => setLinkCategory(e.target.value)}
                                             className="input"
@@ -326,16 +342,17 @@ export default function FileUploadModal({ relatedId, relatedModel, onClose, onSu
                                         </select>
                                     </div>
                                     <div>
-                                        <label className="label">Confidential</label>
+                                        <label htmlFor="linkConfidential" className="label">Confidential</label>
                                         <div className="flex items-center h-[42px]">
-                                            <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                                            <input id="linkConfidential" type="checkbox" className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
                                             <span className="ml-2 text-xs text-gray-500">Admin Only</span>
                                         </div>
                                     </div>
                                 </div>
                                 <div>
-                                    <label className="label">Description</label>
+                                    <label htmlFor="linkDescription" className="label">Description</label>
                                     <textarea
+                                        id="linkDescription"
                                         value={linkDescription}
                                         onChange={e => setLinkDescription(e.target.value)}
                                         placeholder="Add some context about this link..."

@@ -196,11 +196,13 @@ export default function SettingsPage() {
                                         <div>
                                             <label htmlFor="trialDays" className="block text-[14px] text-slate-800 mb-2">Standard Trial Duration (Days)</label>
                                             <input id="trialDays" type="number" value={form.trialDays || 0} onChange={e => setForm({ ...form, trialDays: +e.target.value })}
+                                                title="Standard Trial Duration"
                                                 className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                         <div>
                                             <label htmlFor="currency" className="block text-[14px] text-slate-800 mb-2">Default Platform Currency</label>
                                             <select id="currency" value={form.currency || 'INR'} onChange={e => setForm({ ...form, currency: e.target.value })}
+                                                title="Default Platform Currency"
                                                 className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all placeholder:text-slate-300 cursor-pointer">
                                                 <option value="INR">INR (₹) - Indian Rupee</option>
                                                 <option value="USD">USD ($) - US Dollar</option>
@@ -213,11 +215,13 @@ export default function SettingsPage() {
                                         <div>
                                             <label htmlFor="maxAutopayRetries" className="block text-[14px] text-slate-800 mb-2">Max Pay Recovery Retries</label>
                                             <input id="maxAutopayRetries" type="number" value={form.maxAutopayRetries || 0} onChange={e => setForm({ ...form, maxAutopayRetries: +e.target.value })}
+                                                title="Max Pay Recovery Retries"
                                                 className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                         <div>
                                             <label htmlFor="retryWindow" className="block text-[14px] text-slate-800 mb-2">Recovery Retry Window (Days)</label>
                                             <input id="retryWindow" type="number" value={form.autopayRetryIntervalDays || 0} onChange={e => setForm({ ...form, autopayRetryIntervalDays: +e.target.value })}
+                                                title="Recovery Retry Window"
                                                 className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                     </div>
@@ -266,6 +270,7 @@ export default function SettingsPage() {
                                         <div>
                                             <label htmlFor="supportEmail" className="block text-[14px] text-slate-800 mb-2">Support Email</label>
                                             <input id="supportEmail" type="email" value={form.supportEmail || ''} onChange={e => setForm({ ...form, supportEmail: e.target.value })}
+                                                placeholder="e.g., support@ims.com" title="Support Email"
                                                 className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                         <div>
@@ -280,6 +285,7 @@ export default function SettingsPage() {
                                         <div>
                                             <label htmlFor="logoUrl" className="block text-[14px] text-slate-800 mb-2">Platform Logo URL</label>
                                             <input id="logoUrl" type="text" value={form.logoUrl || ''} onChange={e => setForm({ ...form, logoUrl: e.target.value })}
+                                                placeholder="https://example.com/logo.png" title="Platform Logo URL"
                                                 className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                     </div>
@@ -288,22 +294,25 @@ export default function SettingsPage() {
                                         <div>
                                             <label htmlFor="legalName" className="block text-[14px] text-slate-800 mb-2">Legal Entity Name</label>
                                             <input id="legalName" type="text" value={form.companyLegalName || ''} onChange={e => setForm({ ...form, companyLegalName: e.target.value })}
+                                                placeholder="Full Legal Company Name" title="Legal Entity Name"
                                                 className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                         <div>
                                             <label htmlFor="companyPhone" className="block text-[14px] text-slate-800 mb-2">Corporate Contact (Phone)</label>
                                             <input id="companyPhone" type="text" value={form.companyPhone || ''} onChange={e => setForm({ ...form, companyPhone: e.target.value })}
+                                                placeholder="+1 (555) 000-0000" title="Corporate Contact Phone"
                                                 className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                         <div>
                                             <label htmlFor="companyWebsite" className="block text-[14px] text-slate-800 mb-2">Digital Presence (Website)</label>
                                             <input id="companyWebsite" type="text" value={form.companyWebsite || ''} onChange={e => setForm({ ...form, companyWebsite: e.target.value })}
+                                                placeholder="https://www.company.com" title="Company Website"
                                                 className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                         <div>
                                             <label htmlFor="companyAddress" className="block text-[14px] text-slate-800 mb-2">Headquarters Address</label>
                                             <textarea id="companyAddress" value={form.companyAddress || ''} onChange={e => setForm({ ...form, companyAddress: e.target.value })}
-                                                rows={3}
+                                                rows={3} placeholder="Full Registered Address" title="Headquarters Address"
                                                 className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-orange-500 focus:border-orange-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                     </div>
@@ -364,40 +373,42 @@ export default function SettingsPage() {
 
                             <div className="space-y-6">
                                 <div>
-                                    <label className="block text-[14px] text-slate-800 mb-2">Database Connection URI (MongoDB Atlas)</label>
-                                    <input 
+                                    <label htmlFor="dbConnectionUri" className="block text-[14px] text-slate-800 mb-2">Database Connection URI (MongoDB Atlas)</label>
+                                    <input id="dbConnectionUri"
                                         type="text" 
                                         value={form.superAdminDbUri || ''} 
                                         onChange={e => setForm({ ...form, superAdminDbUri: e.target.value })}
-                                        placeholder="mongodb+srv://user:pass@cluster.mongodb.net/dbname"
+                                        placeholder="mongodb+srv://user:pass@cluster.mongodb.net/dbname" title="Database Connection URI"
                                         className="w-full px-4 py-3 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all font-mono placeholder:text-slate-300" 
                                     />
                                     <p className="mt-2 text-[11px] text-slate-500">Manual URI override takes precedence over individual host/port fields.</p>
                                 </div>
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-50">
-                                    <div className="space-y-4">
                                         <div>
-                                            <label className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">Host Node</label>
-                                            <input type="text" value={form.dbHost || ''} onChange={e => setForm({ ...form, dbHost: e.target.value })}
+                                            <label htmlFor="dbHostNode" className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">Host Node</label>
+                                            <input id="dbHostNode" type="text" value={form.dbHost || ''} onChange={e => setForm({ ...form, dbHost: e.target.value })}
+                                                placeholder="e.g., node1.mongodb.net" title="Database Host Node"
                                                 className="w-full px-4 py-2.5 bg-slate-50/50 border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 transition-all font-mono" />
                                         </div>
                                         <div>
-                                            <label className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">Database Name</label>
-                                            <input type="text" value={form.dbName || ''} onChange={e => setForm({ ...form, dbName: e.target.value })}
+                                            <label htmlFor="dbNamePlatform" className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">Database Name</label>
+                                            <input id="dbNamePlatform" type="text" value={form.dbName || ''} onChange={e => setForm({ ...form, dbName: e.target.value })}
+                                                placeholder="e.g., ims_platform" title="Database Name"
                                                 className="w-full px-4 py-2.5 bg-slate-50/50 border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 transition-all font-mono" />
                                         </div>
-                                    </div>
                                     <div className="space-y-4">
                                         <div>
-                                            <label className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">Username</label>
-                                            <input type="text" value={form.dbUser || ''} onChange={e => setForm({ ...form, dbUser: e.target.value })}
+                                            <label htmlFor="dbUserAdmin" className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">Username</label>
+                                            <input id="dbUserAdmin" type="text" value={form.dbUser || ''} onChange={e => setForm({ ...form, dbUser: e.target.value })}
+                                                placeholder="Database username" title="Database Username"
                                                 className="w-full px-4 py-2.5 bg-slate-50/50 border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 transition-all font-mono" />
                                         </div>
                                         <div className="flex gap-4">
                                             <div className="flex-1">
-                                                <label className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">Password</label>
-                                                <input type="password" value={form.dbPass || ''} onChange={e => setForm({ ...form, dbPass: e.target.value })}
+                                                <label htmlFor="dbPassAdmin" className="block text-[13px] text-slate-600 mb-1.5 uppercase font-bold tracking-wider">Password</label>
+                                                <input id="dbPassAdmin" type="password" value={form.dbPass || ''} onChange={e => setForm({ ...form, dbPass: e.target.value })}
+                                                    placeholder="••••••••" title="Database Password"
                                                     className="w-full px-4 py-2.5 bg-slate-50/50 border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 transition-all" />
                                             </div>
                                             <div className="w-24">
@@ -486,14 +497,14 @@ export default function SettingsPage() {
                                                 <Server className="h-4 w-4 text-slate-400" />
                                             </div>
                                             <input id="smtpHost" type="text" value={form.smtpHost || ''} onChange={e => setForm({ ...form, smtpHost: e.target.value })}
-                                                placeholder="smtp.gmail.com"
+                                                placeholder="smtp.gmail.com" title="SMTP Host"
                                                 className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-300" />
                                         </div>
                                     </div>
                                     <div className="sm:col-span-1">
                                         <label htmlFor="smtpPort" className="block text-[14px] text-slate-800 mb-2">Port</label>
                                         <input id="smtpPort" type="number" value={form.smtpPort || ''} onChange={e => setForm({ ...form, smtpPort: +e.target.value })}
-                                            placeholder="587"
+                                            placeholder="587" title="SMTP Port"
                                             className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-300" />
                                     </div>
                                 </div>
@@ -501,7 +512,7 @@ export default function SettingsPage() {
                                 <div>
                                     <label htmlFor="smtpUser" className="block text-[14px] text-slate-800 mb-2">SMTP Username (Email Address)</label>
                                     <input id="smtpUser" type="email" value={form.smtpUser || ''} onChange={e => setForm({ ...form, smtpUser: e.target.value })}
-                                        placeholder="your-email@gmail.com"
+                                        placeholder="your-email@gmail.com" title="SMTP Username"
                                         className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-300" />
                                 </div>
 
@@ -509,9 +520,9 @@ export default function SettingsPage() {
                                     <label htmlFor="smtpPass" className="block text-[14px] text-slate-800 mb-2">SMTP Password / App Password</label>
                                     <div className="relative">
                                         <input id="smtpPass" type={showPassword ? 'text' : 'password'} value={form.smtpPass || ''} onChange={e => setForm({ ...form, smtpPass: e.target.value })}
-                                            placeholder="•••••••••••"
+                                            placeholder="•••••••••••" title="SMTP Password"
                                             className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-300" />
-                                        <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute flex h-full items-center right-0 top-0 px-3 cursor-pointer p-0 m-0 bg-transparent border-none">
+                                        <button type="button" onClick={() => setShowPassword(!showPassword)} title={showPassword ? "Hide Password" : "Show Password"} aria-label={showPassword ? "Hide Password" : "Show Password"} className="absolute flex h-full items-center right-0 top-0 px-3 cursor-pointer p-0 m-0 bg-transparent border-none">
                                             {showPassword ? <EyeOff className="h-4 w-4 text-slate-400 hover:text-slate-600" /> : <Eye className="h-4 w-4 text-slate-400 hover:text-slate-600" />}
                                         </button>
                                     </div>
@@ -521,7 +532,7 @@ export default function SettingsPage() {
                                     <label htmlFor="smtpFrom" className="block text-[14px] text-slate-800 mb-2">"From" Name / Display Name</label>
                                     <div className="flex flex-col gap-4">
                                         <input id="smtpFrom" type="text" value={form.smtpFrom || ''} onChange={e => setForm({ ...form, smtpFrom: e.target.value })}
-                                            placeholder="noreply@internal.system"
+                                            placeholder="noreply@internal.system" title="SMTP From Name"
                                             className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-300" />
                                         
                                         <div className="flex items-center justify-between p-4 bg-slate-50/50 rounded-xl border border-slate-100/50">
@@ -573,13 +584,15 @@ export default function SettingsPage() {
 
                         <div className="p-8 space-y-6">
                             <div>
-                                <label className="block text-[14px] text-slate-800 mb-2">Full Name</label>
-                                <input type="text" value={profileName} onChange={e => setProfileName(e.target.value)} required
+                                <label htmlFor="profileNameAdmin" className="block text-[14px] text-slate-800 mb-2">Full Name</label>
+                                <input id="profileNameAdmin" type="text" value={profileName} onChange={e => setProfileName(e.target.value)} required
+                                    placeholder="Enter full name" title="Full Name"
                                     className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all placeholder:text-slate-300" />
                             </div>
                             <div>
-                                <label className="block text-[14px] text-slate-800 mb-2">Email Address</label>
-                                <input type="email" value={profileEmail} onChange={e => setProfileEmail(e.target.value)} required
+                                <label htmlFor="profileEmailAdmin" className="block text-[14px] text-slate-800 mb-2">Email Address</label>
+                                <input id="profileEmailAdmin" type="email" value={profileEmail} onChange={e => setProfileEmail(e.target.value)} required
+                                    placeholder="Enter email address" title="Email Address"
                                     className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all placeholder:text-slate-300" />
                             </div>
                         </div>

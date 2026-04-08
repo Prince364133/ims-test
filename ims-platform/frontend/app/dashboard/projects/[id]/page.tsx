@@ -359,7 +359,7 @@ export default function ProjectDetailPage() {
                     <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden">
                         <div
                             className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-500"
-                            style={{ width: `${progressCalc}%` }}
+                            style={{ width: `${progressCalc}%` } as React.CSSProperties}
                         />
                     </div>
                 </div>
@@ -775,12 +775,16 @@ export default function ProjectDetailPage() {
                                                     <button
                                                         onClick={() => { setEditingNoteId(note._id); setEditNoteContent(note.content); }}
                                                         className="text-gray-400 hover:text-indigo-600 transition-colors p-1"
+                                                        title="Edit Note"
+                                                        aria-label="Edit Note"
                                                     >
                                                         <Edit2 className="w-3.5 h-3.5" />
                                                     </button>
                                                     <button
                                                         onClick={() => handleDeleteNoteClick(note._id)}
                                                         className="text-gray-400 hover:text-red-600 transition-colors p-1"
+                                                        title="Delete Note"
+                                                        aria-label="Delete Note"
                                                     >
                                                         <Trash2 className="w-3.5 h-3.5" />
                                                     </button>
@@ -795,6 +799,7 @@ export default function ProjectDetailPage() {
                                                 rows={3}
                                                 value={editNoteContent}
                                                 onChange={(e) => setEditNoteContent(e.target.value)}
+                                                title="Edit note content"
                                             />
                                             <div className="flex justify-end gap-2">
                                                 <button onClick={() => setEditingNoteId(null)} className="btn-secondary text-xs px-3 py-1.5" disabled={savingNoteId === note._id}>Cancel</button>
@@ -1212,8 +1217,8 @@ function MilestoneModal({ projectId, milestone, onClose, onSuccess }: any) {
                         <textarea value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} className="input resize-none" rows={3} placeholder="What needs to be achieved?" />
                     </div>
                     <div>
-                        <label className="label">Target Date *</label>
-                        <input type="date" required value={form.dueDate} onChange={e => setForm(p => ({ ...p, dueDate: e.target.value }))} className="input" />
+                        <label htmlFor="milestone-due-date" className="label">Target Date *</label>
+                        <input id="milestone-due-date" type="date" required value={form.dueDate} onChange={e => setForm(p => ({ ...p, dueDate: e.target.value }))} className="input" />
                     </div>
 
                     <div className="pt-2 border-t border-gray-50 mt-4">

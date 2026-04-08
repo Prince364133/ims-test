@@ -200,6 +200,7 @@ export default function OpportunitiesKanbanPage() {
                         <input
                             type="text"
                             placeholder="Search deals..."
+                            aria-label="Search deals"
                             className="input pl-10 w-full"
                             value={searchTerm}
                             onChange={e => setSearchTerm(e.target.value)}
@@ -358,14 +359,14 @@ function SortableDealCard({ opp, onEdit, onDelete, onConvert }: any) {
 
     if (isDragging) {
         return (
-            <div ref={setNodeRef} style={style} className="opacity-30">
+            <div ref={setNodeRef} style={style as React.CSSProperties} className="opacity-30">
                 <DealCard opp={opp} />
             </div>
         );
     }
 
     return (
-        <div ref={setNodeRef} style={style}>
+        <div ref={setNodeRef} style={style as React.CSSProperties}>
             <DealCard 
                 opp={opp} 
                 dragHandleProps={{ ...attributes, ...listeners }} 
@@ -438,7 +439,10 @@ function DealCard({ opp, dragHandleProps, isDragging, onEdit, onDelete, onConver
                     </div>
                     
                     <div className="flex items-center gap-2" {...dragHandleProps}>
-                        <div className="p-1.5 text-gray-300 hover:text-indigo-400 cursor-grab active:cursor-grabbing transition-colors">
+                        <div 
+                            aria-label="Drag to reorder"
+                            className="p-1.5 text-gray-300 hover:text-indigo-400 cursor-grab active:cursor-grabbing transition-colors"
+                        >
                             <GripVertical className="w-4 h-4" />
                         </div>
                     </div>
@@ -449,6 +453,7 @@ function DealCard({ opp, dragHandleProps, isDragging, onEdit, onDelete, onConver
             {opp.stage === 'ClosedWon' && !opp.projectId && (
                 <button
                     onClick={() => onConvert(opp._id)}
+                    aria-label={`Convert ${opp.title} to Project`}
                     className="mt-4 w-full bg-indigo-600 text-white py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-700 shadow-lg shadow-indigo-100 transition-all flex items-center justify-center gap-2"
                 >
                     <CheckCircle className="w-3 h-3" /> Convert to Project

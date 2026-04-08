@@ -79,7 +79,7 @@ function GoalCard({ goal, onEdit, onProgressUpdate, canEdit }: { goal: any; onEd
     const doneCount = keyResults.filter(k => k.done).length;
 
     return (
-        <div className="card p-6 border-l-[4px]" style={{ borderLeftColor: goal.color || '#6366f1' }}>
+        <div className="card p-6 border-l-[4px]" style={{ borderLeftColor: goal.color || '#6366f1' } as React.CSSProperties}>
             <div className="flex items-start justify-between mb-4">
                 <div className="flex gap-4 min-w-0">
                     <div className="relative flex-shrink-0">
@@ -143,7 +143,7 @@ function GoalCard({ goal, onEdit, onProgressUpdate, canEdit }: { goal: any; onEd
                 <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
                     <div
                         className="h-full rounded-full transition-all duration-500"
-                        style={{ width: `${goal.progress || 0}%`, backgroundColor: goal.color || '#6366f1' }}
+                        style={{ width: `${goal.progress || 0}%`, backgroundColor: goal.color || '#6366f1' } as React.CSSProperties}
                     />
                 </div>
             </div>

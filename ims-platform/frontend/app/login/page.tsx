@@ -393,7 +393,7 @@ function LoginForm() {
                             exit={{ scale: 0.9, opacity: 0, y: 20 }}
                             className="relative z-10 bg-white rounded-[2rem] shadow-2xl w-full max-w-md p-8 border border-gray-100 overflow-hidden"
                         >
-                            <button onClick={closeForgotModal} className="absolute top-5 right-5 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-full hover:bg-gray-100">
+                            <button onClick={closeForgotModal} title="Close" aria-label="Close" className="absolute top-5 right-5 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-full hover:bg-gray-100">
                                 <X className="w-5 h-5" />
                             </button>
 

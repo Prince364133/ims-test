@@ -59,7 +59,7 @@ function NewTicketModal({ onClose, onSuccess }: any) {
                         <h2 className="text-2xl font-extrabold text-slate-900 tracking-tighter">Raise Support Ticket</h2>
                         <p className="text-xs text-slate-500 font-medium">Describe your issue and we'll get back to you shortly.</p>
                     </div>
-                    <button type="button" onClick={onClose} className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-colors">
+                    <button type="button" onClick={onClose} title="Close Modal" aria-label="Close" className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-colors">
                         <X className="w-6 h-6" />
                     </button>
                 </div>
@@ -199,6 +199,7 @@ export default function SupportPage() {
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search for documentation, guides, or help articles..."
+                        aria-label="Search documentation"
                         className="w-full h-16 pl-14 pr-6 bg-white border-none rounded-[2rem] shadow-xl shadow-slate-200/50 text-lg font-medium focus:ring-4 focus:ring-indigo-50 transition-all placeholder-slate-300"
                     />
                     {search && (

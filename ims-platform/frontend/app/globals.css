@@ -158,6 +158,7 @@
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: #e5e7eb transparent;
+    -ms-overflow-style: auto;
   }
 
   .glass {

@@ -87,6 +87,7 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
                     <button 
                         onClick={onClose} 
                         type="button" 
+                        aria-label="Close modal"
                         className="p-2 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors"
                     >
                         <X className="w-5 h-5" />
@@ -120,8 +121,9 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
                     {activeTab === 'basics' ? (
                         <div className="space-y-5">
                             <div>
-                                <label className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Goal Title *</label>
+                                <label htmlFor="goalTitle" className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Goal Title *</label>
                                 <input 
+                                    id="goalTitle"
                                     value={form.title} 
                                     onChange={set('title')} 
                                     placeholder="Enter objective title..." 
@@ -132,28 +134,28 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Owner</label>
-                                    <select value={form.ownerId} onChange={set('ownerId')} className="select text-sm font-medium h-11">
+                                    <label htmlFor="goalOwner" className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Owner</label>
+                                    <select id="goalOwner" value={form.ownerId} onChange={set('ownerId')} className="select text-sm font-medium h-11">
                                         <option value="">Select Owner</option>
                                         {employees.map(u => <option key={u._id} value={u._id}>{u.name}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Due Date</label>
-                                    <input value={form.dueDate} onChange={set('dueDate')} type="date" className="input text-sm font-medium h-11" />
+                                    <label htmlFor="goalDueDate" className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Due Date</label>
+                                    <input id="goalDueDate" value={form.dueDate} onChange={set('dueDate')} type="date" className="input text-sm font-medium h-11" />
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Goal Type</label>
-                                    <select value={form.type} onChange={set('type')} className="select text-sm font-medium h-11 capitalize">
+                                    <label htmlFor="goalType" className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Goal Type</label>
+                                    <select id="goalType" value={form.type} onChange={set('type')} className="select text-sm font-medium h-11 capitalize">
                                         {GOAL_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Status</label>
-                                    <select value={form.status} onChange={set('status')} className="select text-sm font-medium h-11 capitalize">
+                                    <label htmlFor="goalStatus" className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Status</label>
+                                    <select id="goalStatus" value={form.status} onChange={set('status')} className="select text-sm font-medium h-11 capitalize">
                                         {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
                                     </select>
                                 </div>
@@ -166,12 +168,13 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
                                         <button 
                                             key={c}
                                             type="button"
+                                            aria-label={`Select theme color ${c}`}
                                             onClick={() => setForm(f => ({ ...f, color: c }))}
                                             className={clsx(
                                                 "w-8 h-8 rounded-full border-2 transition-all", 
                                                 form.color === c ? "border-gray-900 scale-110 shadow-sm" : "border-transparent hover:scale-105"
                                             )}
-                                            style={{ backgroundColor: c }}
+                                            style={{ backgroundColor: c } as React.CSSProperties}
                                         />
                                     ))}
                                 </div>
@@ -180,8 +183,9 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
                     ) : (
                         <div className="space-y-5">
                             <div>
-                                <label className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Motivation / Notes</label>
+                                <label htmlFor="goalMotivation" className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Motivation / Notes</label>
                                 <textarea 
+                                    id="goalMotivation"
                                     value={form.motivation} 
                                     onChange={set('motivation')} 
                                     placeholder="Briefly describe the importance or motivation behind this goal." 
@@ -191,8 +195,9 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
                             </div>
 
                             <div>
-                                <label className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Milestone / Reward</label>
+                                <label htmlFor="goalCelebration" className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Milestone / Reward</label>
                                 <textarea 
+                                    id="goalCelebration"
                                     value={form.celebration} 
                                     onChange={set('celebration')} 
                                     placeholder="Define a milestone or reward for achieving this goal." 
@@ -225,10 +230,11 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
                             {isEdit && (
                                 <div>
                                     <div className="flex justify-between items-end mb-2">
-                                        <label className="label text-xs font-bold text-gray-500 uppercase tracking-wider">Progress Override</label>
+                                        <label htmlFor="goalProgress" className="label text-xs font-bold text-gray-500 uppercase tracking-wider">Progress Override</label>
                                         <span className="text-sm font-bold text-gray-900">{form.progress}%</span>
                                     </div>
                                     <input
+                                        id="goalProgress"
                                         type="range" min={0} max={100} value={form.progress}
                                         onChange={e => setForm(prev => ({ ...prev, progress: Number(e.target.value) }))}
                                         className="w-full accent-indigo-600 h-1.5 bg-gray-100 rounded-lg appearance-none cursor-pointer"

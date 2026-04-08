@@ -61,7 +61,7 @@ export default function CouponsPage() {
             <Toaster position="top-center" />
             <div className="flex items-center justify-between mb-8">
                 <div><h1 className="text-2xl font-black text-slate-900 tracking-tight">Coupons & Discounts</h1><p className="text-slate-500 text-sm font-medium mt-1 uppercase tracking-wider text-[10px]">Manage platform-wide promotional campaigns</p></div>
-                <button onClick={() => setShowCreate(true)} className="group flex items-center gap-3 px-6 py-3.5 bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-black uppercase tracking-[0.15em] rounded-2xl transition-all shadow-lg shadow-sky-500/25 active:scale-95">
+                <button onClick={() => setShowCreate(true)} aria-label="Create New Coupon" className="group flex items-center gap-3 px-6 py-3.5 bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-black uppercase tracking-[0.15em] rounded-2xl transition-all shadow-lg shadow-sky-500/25 active:scale-95">
                     <Plus className="w-4 h-4 group-hover:rotate-90 transition-transform duration-300" />
                     Generate Coupon
                 </button>
@@ -151,7 +151,15 @@ export default function CouponsPage() {
                                     <div className="flex flex-col gap-0.5">
                                         <span className="text-slate-900 font-black text-sm">{c.usedCount} <span className="text-slate-400 text-[10px] font-bold">/ {c.maxUses ?? '∞'}</span></span>
                                         <div className="w-20 h-1 bg-slate-100 rounded-full overflow-hidden">
-                                            <div className="h-full bg-sky-500" style={{ width: `${c.maxUses ? Math.min((c.usedCount / c.maxUses) * 100, 100) : 0}%` }} />
+                                            <div 
+                                                role="progressbar"
+                                                aria-valuenow={c.maxUses ? Math.round((c.usedCount / c.maxUses) * 100) : 0}
+                                                aria-valuemin={0}
+                                                aria-valuemax={100}
+                                                aria-label={`Coupon usage: ${c.usedCount} of ${c.maxUses ?? 'unlimited'}`}
+                                                className="h-full bg-sky-500 transition-all duration-500" 
+                                                style={{ width: `${c.maxUses ? Math.min((c.usedCount / c.maxUses) * 100, 100) : 0}%` } as any} 
+                                            />
                                         </div>
                                     </div>
                                 </td>

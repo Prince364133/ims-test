@@ -148,11 +148,20 @@ export default function RecentProjects({ projects, loading }: RecentProjectsProp
                                                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Progress</span>
                                                 <span className="text-[10px] font-bold text-indigo-600">{completionRate}%</span>
                                             </div>
-                                            <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
-                                                <div 
-                                                    className="h-full bg-indigo-500 rounded-full transition-all duration-1000"
-                                                    style={{ width: `${completionRate}%` }}
-                                                />
+                                            <div 
+                                                className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden"
+                                                {...{
+                                                    role: "progressbar",
+                                                    "aria-valuenow": Math.round(completionRate),
+                                                    "aria-valuemin": 0,
+                                                    "aria-valuemax": 100,
+                                                    "aria-label": `${project.name} completion: ${Math.round(completionRate)}%`
+                                                }}
+                                            >
+                                                    <div 
+                                                        className="h-full bg-indigo-500 rounded-full transition-all duration-1000"
+                                                        {...{ style: { width: `${completionRate}%` } as React.CSSProperties }}
+                                                    />
                                             </div>
                                             <div className="flex items-center gap-1 mt-1">
                                                 <CheckCircle2 className="w-2.5 h-2.5 text-indigo-400" />

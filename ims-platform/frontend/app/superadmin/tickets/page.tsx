@@ -38,8 +38,12 @@ export default function TicketsPage() {
         <div className="space-y-5">
             <div className="flex items-center justify-between mb-8">
                 <div><h1 className="text-2xl font-black text-slate-900 tracking-tight">Support Tickets</h1><p className="text-slate-500 text-sm font-medium mt-1 uppercase tracking-wider text-[10px]">{total} active support threads identified</p></div>
-                <select value={filter} onChange={e => setFilter(e.target.value)}
-                    className="bg-white border border-slate-200 rounded-2xl px-5 py-3 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all shadow-sm min-w-[180px] appearance-none cursor-pointer">
+                <select 
+                    value={filter} 
+                    onChange={e => setFilter(e.target.value)}
+                    aria-label="Filter tickets by status"
+                    className="bg-white border border-slate-200 rounded-2xl px-5 py-3 text-slate-900 text-sm font-bold focus:outline-none focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 transition-all shadow-sm min-w-[180px] appearance-none cursor-pointer"
+                >
                     <option value="">Status Filter: All</option>
                     {['open', 'in_progress', 'waiting_on_customer', 'resolved', 'closed'].map(s => <option key={s} value={s}>{s.replace('_', ' ').toUpperCase()}</option>)}
                 </select>

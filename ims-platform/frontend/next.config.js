@@ -3,10 +3,8 @@ const nextConfig = {
     output: 'standalone',
     typescript: { ignoreBuildErrors: true }, // Optimization: Resolve hangs
     eslint: { ignoreDuringBuilds: true },      // Optimization: Resolve hangs
-    transpilePackages: ['lucide-react'],
-    experimental: {
-        optimizePackageImports: ['react', 'react-dom', 'lucide-react', 'framer-motion', '@dnd-kit/core', 'recharts'],
-    },
+
+
     images: {
         remotePatterns: [
             { protocol: 'https', hostname: 'res.cloudinary.com' },

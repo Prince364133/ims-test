@@ -358,10 +358,11 @@ export default function DatabaseTab() {
                                 type="text"
                                 value={dbHost}
                                 onChange={(e) => setDbHost(e.target.value)}
+                                aria-describedby="dbUri-help"
                                 placeholder="mongodb+srv://username:<password>@cluster0.abcde.mongodb.net/my_database"
                                 className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-mono placeholder:text-slate-300"
                             />
-                            <p className="text-[11px] text-slate-500 mt-2">
+                            <p id="dbUri-help" className="text-[11px] text-slate-500 mt-2">
                                 Paste your full connection string from Atlas. If navigating from the Shared DB, ensure it contains the target database name.
                             </p>
                         </div>
@@ -375,6 +376,7 @@ export default function DatabaseTab() {
                                     type={showPw ? 'text' : 'password'}
                                     value={dbPass}
                                     onChange={(e) => setDbPass(e.target.value)}
+                                    aria-describedby="dbPass-help"
                                     placeholder="Enter to auto-replace <password> in the URI"
                                     className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-mono placeholder:text-slate-300"
                                 />
@@ -387,7 +389,7 @@ export default function DatabaseTab() {
                                     {showPw ? <EyeOff className="h-4 w-4 text-slate-400 hover:text-slate-600" /> : <Eye className="h-4 w-4 text-slate-400 hover:text-slate-600" />}
                                 </button>
                             </div>
-                            <p className="text-[11px] text-slate-500 mt-2">
+                            <p id="dbPass-help" className="text-[11px] text-slate-500 mt-2">
                                 We will automatically replace elements like <code>{"<password>"}</code> or <code>{"<db_password>"}</code> in your connection URI.
                             </p>
                         </div>
@@ -525,8 +527,9 @@ export default function DatabaseTab() {
                         {!clearAll && (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in slide-in-from-top-2">
                                 <div>
-                                    <label className="block text-[14px] text-slate-800 mb-2">Start Date</label>
+                                    <label htmlFor="clearStartDate" className="block text-[14px] text-slate-800 mb-2">Start Date</label>
                                     <input
+                                        id="clearStartDate"
                                         type="date"
                                         value={startDate}
                                         onChange={e => setStartDate(e.target.value)}
@@ -534,8 +537,9 @@ export default function DatabaseTab() {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-[14px] text-slate-800 mb-2">End Date</label>
+                                    <label htmlFor="clearEndDate" className="block text-[14px] text-slate-800 mb-2">End Date</label>
                                     <input
+                                        id="clearEndDate"
                                         type="date"
                                         value={endDate}
                                         onChange={e => setEndDate(e.target.value)}

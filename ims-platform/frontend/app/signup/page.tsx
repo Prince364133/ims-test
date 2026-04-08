@@ -531,7 +531,7 @@ function SignupForm() {
                             <h3 className="text-xl font-extrabold text-gray-900 flex items-center gap-3">
                                 <Database className="w-6 h-6 text-emerald-600" /> Atlas Setup Guide
                             </h3>
-                            <button onClick={() => setShowGuide(false)} className="text-gray-400 hover:text-gray-900 transition-colors p-2 bg-white rounded-full shadow-sm border border-gray-200">
+                            <button onClick={() => setShowGuide(false)} title="Close Guide" aria-label="Close" className="text-gray-400 hover:text-gray-900 transition-colors p-2 bg-white rounded-full shadow-sm border border-gray-200">
                                 <X className="w-5 h-5" />
                             </button>
                         </div>

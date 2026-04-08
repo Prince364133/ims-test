@@ -490,6 +490,8 @@ export default function QuotesPage() {
                                             <button
                                                 onClick={() => removeItem(index)}
                                                 className="mt-2 text-red-500 opacity-0 group-hover:opacity-100 transition-opacity p-1.5 rounded-lg hover:bg-red-50"
+                                                title="Remove Item"
+                                                aria-label="Remove Item"
                                             >
                                                 <Trash2 className="w-4 h-4" />
                                             </button>

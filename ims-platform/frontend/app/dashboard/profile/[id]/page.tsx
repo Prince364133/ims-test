@@ -357,11 +357,14 @@ export default function UnifiedProfilePage() {
                                     onChange={handlePhotoFileChange}
                                     accept="image/*"
                                     className="hidden"
+                                    title="Upload profile photo"
                                 />
                                 <button
                                     onClick={() => photoInputRef.current?.click()}
                                     disabled={photoUploading}
                                     className="absolute -bottom-2 -right-2 p-2 bg-white rounded-xl shadow-lg hover:scale-110 transition-transform text-indigo-600 border border-gray-100 disabled:opacity-50 disabled:cursor-not-allowed group-hover:ring-4 ring-indigo-500/10"
+                                    title="Edit profile photo"
+                                    aria-label="Edit profile photo"
                                 >
                                     <Pencil className="w-4 h-4" />
                                 </button>
@@ -646,7 +649,7 @@ export default function UnifiedProfilePage() {
                                                         <Star className="w-5 h-5 text-amber-400 fill-amber-400" />
                                                     </div>
                                                     <div className="w-full h-1.5 bg-white rounded-full overflow-hidden">
-                                                        <div className="h-full bg-amber-400" style={{ width: '85%' }} />
+                                                        <div className="h-full bg-amber-400" style={{ width: '85%' } as React.CSSProperties} />
                                                     </div>
                                                 </div>
                                             </>
@@ -687,8 +690,9 @@ export default function UnifiedProfilePage() {
                                                                     <svg className="w-16 h-16 -rotate-90" viewBox="0 0 72 72">
                                                                         <circle cx="36" cy="36" r="28" stroke="#e2e8f0" strokeWidth="6" fill="none" />
                                                                         <circle cx="36" cy="36" r="28" stroke={tier.color} strokeWidth="6" fill="none" strokeLinecap="round"
-                                                                            strokeDasharray={circumference} strokeDashoffset={dashOffset}
-                                                                            style={{ transition: 'stroke-dashoffset 1s ease' }} />
+                                                                            strokeDasharray="175.93"
+                                                                            strokeDashoffset={175.93 - (175.93 * progressInTier) / 100}
+                                                                            style={{ transition: 'stroke-dashoffset 1s ease' } as React.CSSProperties} />
                                                                     </svg>
                                                                     <div className="absolute inset-0 flex items-center justify-center">
                                                                         <span className="text-xl">{tier.emoji}</span>
@@ -710,7 +714,7 @@ export default function UnifiedProfilePage() {
                                                                         <span>{progressInTier}%</span>
                                                                     </div>
                                                                     <div className="w-full h-1.5 bg-white/70 rounded-full overflow-hidden">
-                                                                        <div className="h-full rounded-full transition-all duration-700" style={{ width: `${progressInTier}%`, backgroundColor: tier.color }} />
+                                                                        <div className="h-full rounded-full transition-all duration-700" style={{ width: `${progressInTier}%`, backgroundColor: tier.color } as React.CSSProperties} />
                                                                     </div>
                                                                     <p className="text-[10px] text-gray-400">{nextTier.min - score} pts needed</p>
                                                                 </div>
@@ -834,7 +838,7 @@ export default function UnifiedProfilePage() {
                                                 <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
                                                     <div
                                                         className="h-full bg-indigo-600 rounded-full transition-all duration-1000"
-                                                        style={{ width: `${project.progress || 0}%` }}
+                                                        style={{ width: `${project.progress || 0}%` } as React.CSSProperties}
                                                     />
                                                 </div>
                                                 <div className="flex items-center justify-between pt-2">
@@ -1047,7 +1051,7 @@ export default function UnifiedProfilePage() {
                                                         <td className="px-6 py-4">
                                                             <div className="flex items-center gap-2 max-w-[100px]">
                                                                 <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                                                                    <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${p.progress}%` }} />
+                                                                    <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${p.progress}%` } as React.CSSProperties} />
                                                                 </div>
                                                                 <span className="text-[10px] font-bold text-gray-500">{p.progress}%</span>
                                                             </div>
@@ -1359,7 +1363,11 @@ export default function UnifiedProfilePage() {
                                                     <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">{format(new Date(doc.createdAt), 'MMM dd, yyyy')}</span>
                                                 </div>
                                             </div>
-                                            <button className="p-2 hover:bg-gray-50 text-gray-400 hover:text-indigo-600 rounded-xl transition-colors">
+                                            <button 
+                                                className="p-2 hover:bg-gray-50 text-gray-400 hover:text-indigo-600 rounded-xl transition-colors"
+                                                title="Download Document"
+                                                aria-label="Download Document"
+                                            >
                                                 <Download className="w-5 h-5" />
                                             </button>
                                         </div>

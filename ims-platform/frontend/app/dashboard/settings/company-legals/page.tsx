@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
     Building2, Save, Loader2, Mail, Phone, MapPin, Landmark,
-    PenTool, Hash, Globe, Image as ImageIcon, ArrowLeft, Upload
+    PenTool, Hash, Globe, Image as ImageIcon, ArrowLeft, Upload, Clock
 } from 'lucide-react';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -147,6 +147,8 @@ export default function CompanyLegalsPage() {
                 <div className="flex items-center gap-4">
                     <button
                         onClick={() => router.push('/dashboard/settings/system-configs')}
+                        title="Back to System Config"
+                        aria-label="Back to System Config"
                         className="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 transition-all border border-gray-100"
                     >
                         <ArrowLeft className="w-5 h-5" />
@@ -190,7 +192,15 @@ export default function CompanyLegalsPage() {
                     </Field>
                     <Field label="Brand Color">
                         <div className="flex gap-2">
-                            <input type="color" name="brandColor" value={formData.brandColor} onChange={handleChange} className="w-11 h-11 p-1 rounded-xl border border-gray-200 cursor-pointer bg-white" />
+                            <input 
+                                type="color" 
+                                name="brandColor" 
+                                value={formData.brandColor} 
+                                onChange={handleChange} 
+                                title="Pick brand color"
+                                aria-label="Brand color picker"
+                                className="w-11 h-11 p-1 rounded-xl border border-gray-200 cursor-pointer bg-white" 
+                            />
                             <input name="brandColor" value={formData.brandColor} onChange={handleChange} className={inputCls + ' flex-1 font-mono'} placeholder="#6366f1" />
                         </div>
                     </Field>
