@@ -1,8 +1,12 @@
 const nextConfig = {
     reactStrictMode: true,
     output: 'standalone',
-    typescript: { ignoreBuildErrors: true }, // Optimization: Resolve hangs
-    eslint: { ignoreDuringBuilds: true },      // Optimization: Resolve hangs
+    poweredByHeader: false,
+    outputFileTracingRoot: require('path').join(__dirname, '../../'), // Root of IMS-SYSTEM
+    experimental: {
+        optimizePackageImports: ['lucide-react', 'framer-motion', 'axios'],
+    },
+
 
 
     images: {

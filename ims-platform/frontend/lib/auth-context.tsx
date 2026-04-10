@@ -59,11 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
 
         const storedToken = getAuthToken();
+        const isProd = typeof window !== 'undefined' && window.location.protocol === 'https:';
+        const cookieFlags = `; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Strict${isProd ? '; Secure' : ''}`;
+
         if (storedToken) {
             setToken(storedToken);
             // Sync to cookie for middleware persistence
             if (!document.cookie.includes('platform_auth_token=')) {
-                document.cookie = `platform_auth_token=${storedToken}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
+                document.cookie = `platform_auth_token=${storedToken}${cookieFlags}`;
             }
             api.defaults.headers.common['Authorization'] = `Bearer ${storedToken}`;
             updateSocketAuth(storedToken);
@@ -100,7 +103,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             localStorage.setItem('platform_refresh_token', data.refreshToken);
 
             // Set cookie so Next.js middleware can read it
-            document.cookie = `platform_auth_token=${data.token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
+            const isProd = typeof window !== 'undefined' && window.location.protocol === 'https:';
+            const cookieFlags = `; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Strict${isProd ? '; Secure' : ''}`;
+            document.cookie = `platform_auth_token=${data.token}${cookieFlags}`;
 
             setToken(data.token);
             setUser(data.user);
@@ -128,8 +133,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem('platform_auth_token');
         localStorage.removeItem('platform_refresh_token');
 
-        // Clear cookie
-        document.cookie = `platform_auth_token=; path=/; max-age=0`;
+        // Clear cookie comprehensively
+        const domains = [window.location.hostname, `.${window.location.hostname}`];
+        const mainDomain = process.env.NEXT_PUBLIC_MAIN_DOMAIN;
+        if (mainDomain) {
+            domains.push(mainDomain);
+            domains.push(`.${mainDomain}`);
+        }
+
+        domains.forEach(domain => {
+            document.cookie = `platform_auth_token=; path=/; domain=${domain}; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict`;
+        });
+        document.cookie = `platform_auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict`;
 
         setToken(null);
         setUser(null);
@@ -145,7 +160,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             localStorage.setItem('platform_auth_token', data.token);
             localStorage.setItem('platform_refresh_token', data.refreshToken);
             
-            document.cookie = `platform_auth_token=${data.token}; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Lax`;
+            const isProd = typeof window !== 'undefined' && window.location.protocol === 'https:';
+            const cookieFlags = `; path=/; max-age=${60 * 60 * 24 * 7}; SameSite=Strict${isProd ? '; Secure' : ''}`;
+            document.cookie = `platform_auth_token=${data.token}${cookieFlags}`;
             
             setToken(data.token);
             setUser(data.user);

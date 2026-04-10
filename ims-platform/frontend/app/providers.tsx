@@ -1,3 +1,5 @@
+'use client';
+
 import { AuthProvider } from '../lib/auth-context';
 import { SettingsProvider } from '../lib/settings-context';
 import { ModalProvider } from '../lib/modal-context';

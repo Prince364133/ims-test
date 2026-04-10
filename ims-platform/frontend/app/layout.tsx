@@ -1,22 +1,28 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
 import './globals.css';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
 import { Toaster } from 'react-hot-toast';
 import { Providers } from './providers';
 
-export const dynamic = 'force-dynamic';
-
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-
 export const metadata: Metadata = {
-    title: 'Management System',
-    description: 'Scalable, cloud-hosted company management system.',
-    keywords: 'HRMS, project management, attendance, ERP, management system',
+    title: {
+        default: 'IMS Platform | Intelligent Management System',
+        template: '%s | IMS Platform',
+    },
+    description: 'Enterprise-grade Intelligent Management System for seamless HR, operations, and scalable business growth.',
+    keywords: ['HRMS', 'ERP', 'Project Management', 'Business Intelligence', 'Operations Management'],
+    authors: [{ name: 'IMS Core Team' }],
+    viewport: 'width=device-width, initial-scale=1, maximum-scale=1',
+    robots: 'index, follow',
 };
+
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
     return (
-        <html lang="en" className={inter.variable}>
+        <html lang="en">
             <body className="font-sans">
                 <Providers>
                     {children}
@@ -34,3 +40,4 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </html>
     );
 }
+

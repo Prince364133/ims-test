@@ -6,8 +6,9 @@ import { contentCalendarService, ContentCalendar, ContentPiece } from '../../../
 import { 
     CalendarDays, ArrowLeft, Loader2, Calendar, Target, Hash, Info, 
     CheckCircle2, Circle, Edit3, Image as ImageIcon, MessageSquare,
-    Download, Bookmark 
+    Download, Bookmark, Sparkles
 } from 'lucide-react';
+
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
 import ContextActions from '../../../../components/dashboard/ContextActions';

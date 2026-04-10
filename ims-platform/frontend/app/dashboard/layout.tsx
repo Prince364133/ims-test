@@ -1,8 +1,6 @@
 'use client';
 
-export const dynamic = 'force-dynamic';
-
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -165,6 +163,10 @@ function Sidebar({ isCollapsed, setIsCollapsed, isHovered, setIsHovered }: Sideb
 
     const fetchPreferences = async () => {
         if (!user) return;
+        // Debounce protection: don't fetch if already loading favs within a short window
+        // (Simple implementation: skip if isLoadingFavs is true and already has data)
+        if (isLoadingFavs && favorites.length > 0) return;
+        
         try {
             const res = await api.get('/api/user-preferences');
             setFavorites(res.data.favorites || []);
@@ -199,37 +201,39 @@ function Sidebar({ isCollapsed, setIsCollapsed, isHovered, setIsHovered }: Sideb
 
     const userRoles = user?.roles || [user?.role];
 
-    const filteredNav = navigation.map(item => {
-        if ('group' in item) {
-            // 1. App Level Toggling
-            const isAppEnabled = item.appId ? company?.enabledApps?.includes(item.appId) : true;
-            
-            // 2. Filter individual modules within the group
-            const filteredItems = item.items.filter(subItem => {
-                // Role check
-                const roleMatch = userRoles.some(r => subItem.roles.includes(r as string));
-                if (!roleMatch) return false;
+    const filteredNav = useMemo(() => {
+        return navigation.map(item => {
+            if ('group' in item) {
+                // 1. App Level Toggling
+                const isAppEnabled = item.appId ? company?.enabledApps?.includes(item.appId) : true;
+                
+                // 2. Filter individual modules within the group
+                const filteredItems = item.items.filter(subItem => {
+                    // Role check
+                    const roleMatch = userRoles.some(r => subItem.roles.includes(r as string));
+                    if (!roleMatch) return false;
 
-                // Module check (only if app is enabled)
-                if (isAppEnabled && subItem.id && company?.enabledModules) {
-                    return company.enabledModules.includes(subItem.id);
+                    // Module check (only if app is enabled)
+                    if (isAppEnabled && subItem.id && company?.enabledModules) {
+                        return company.enabledModules.includes(subItem.id);
+                    }
+
+                    // If app is disabled, we hide all children from the sidebar
+                    // (Dependency-based background activation is handled at the route level)
+                    return isAppEnabled;
+                });
+
+                if (filteredItems.length === 0) return null;
+                return { ...item, items: filteredItems };
+            } else {
+                // Handle single items (Dashboard, CEO Insights)
+                if (userRoles.some(r => item.roles.includes(r as string))) {
+                    return item;
                 }
-
-                // If app is disabled, we hide all children from the sidebar
-                // (Dependency-based background activation is handled at the route level)
-                return isAppEnabled;
-            });
-
-            if (filteredItems.length === 0) return null;
-            return { ...item, items: filteredItems };
-        } else {
-            // Handle single items (Dashboard, CEO Insights)
-            if (userRoles.some(r => item.roles.includes(r as string))) {
-                return item;
+                return null;
             }
-            return null;
-        }
-    }).filter(Boolean) as any[];
+        }).filter(Boolean) as any[];
+    }, [userRoles, company?.enabledApps, company?.enabledModules]);
 
     useEffect(() => {
         const activeGroup = filteredNav.find(n =>

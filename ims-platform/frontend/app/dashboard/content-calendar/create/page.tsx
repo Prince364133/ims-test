@@ -18,6 +18,7 @@ const STEPS = [
 ];
 
 export default function CreateCalendarPage() {
+    const router = useRouter();
     const searchParams = useSearchParams();
     const extendFrom = searchParams.get('extendFrom');
     

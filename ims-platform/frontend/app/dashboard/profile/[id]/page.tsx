@@ -49,6 +49,13 @@ export default function UnifiedProfilePage() {
     const [apiKeyData, setApiKeyData] = useState<any>(null);
     const [generatedKey, setGeneratedKey] = useState<string | null>(null);
     const [showGuide, setShowGuide] = useState(false);
+    const [origin, setOrigin] = useState('');
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            setOrigin(window.location.origin);
+        }
+    }, []);
     const [invoices, setInvoices] = useState<any[]>([]);
     const [documents, setDocuments] = useState<any[]>([]);
     const [notes, setNotes] = useState('');
@@ -1184,14 +1191,14 @@ export default function UnifiedProfilePage() {
                                                     <div className="space-y-2">
                                                         <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Base Endpoint</p>
                                                         <code className="block bg-black/40 p-3 rounded-xl border border-white/10 text-[10px] text-indigo-300 break-all">
-                                                            {window.location.origin}/api/apikey/public/profile?key=YOUR_API_KEY
+                                                            {origin || 'https://your-domain.com'}/api/apikey/public/profile?key=YOUR_API_KEY
                                                         </code>
                                                     </div>
 
                                                     <div className="space-y-2">
                                                         <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">cURL Example</p>
                                                         <pre className="bg-black/40 p-4 rounded-xl border border-white/10 text-[10px] text-emerald-300 overflow-x-auto no-scrollbar font-mono">
-                                                            {`curl -X GET "${window.location.origin}/api/apikey/public/profile?key=YOUR_API_KEY"`}
+                                                            {`curl -X GET "${origin || 'https://your-domain.com'}/api/apikey/public/profile?key=YOUR_API_KEY"`}
                                                         </pre>
                                                     </div>
 
@@ -1199,7 +1206,7 @@ export default function UnifiedProfilePage() {
                                                         <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">JavaScript Example</p>
                                                         <pre className="bg-black/40 p-4 rounded-xl border border-white/10 text-[10px] text-indigo-300 overflow-x-auto no-scrollbar font-mono leading-relaxed">
                                                             {`const fetchProfile = async () => {
-  const url = "${window.location.origin}/api/apikey/public/profile?key=YOUR_KEY";
+  const url = "${origin || 'https://your-domain.com'}/api/apikey/public/profile?key=YOUR_KEY";
   const response = await fetch(url);
   const data = await response.json();
   console.log("My Performance Stats:", data.taskStats);

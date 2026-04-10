@@ -19,6 +19,8 @@ const STAGE_COLORS: Record<string, string> = {
     offer: 'badge-purple', hired: 'badge-green', rejected: 'badge-red',
 };
 
+const getOrigin = () => typeof window !== 'undefined' ? window.location.origin : '';
+
 function ApplicationDetailModal({ app, onClose }: { app: any; onClose: () => void }) {
     if (!app) return null;
 
@@ -246,6 +248,13 @@ export default function RecruitmentPage() {
     const [showApiSettings, setShowApiSettings] = useState(false);
     const [showInstructions, setShowInstructions] = useState(false);
     const { user } = useAuth();
+    const [origin, setOrigin] = useState('');
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            setOrigin(window.location.origin);
+        }
+    }, []);
 
     function loadJobs() {
         setLoading(true);
@@ -333,7 +342,7 @@ export default function RecruitmentPage() {
                                 <div className="flex items-start gap-2">
                                     <div className="w-5 h-5 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0 text-[10px] font-bold text-indigo-600">1</div>
                                     <p className="text-xs text-indigo-800">
-                                        <strong>Endpoint:</strong> <code>GET {window.location.origin}/api/public/jobs</code>
+                                        <strong>Endpoint:</strong> <code>GET {getOrigin()}/api/public/jobs</code>
                                     </p>
                                 </div>
                                 <div className="flex items-start gap-2">
@@ -347,7 +356,7 @@ export default function RecruitmentPage() {
                             <div className="mt-2">
                                 <p className="text-[10px] font-semibold text-indigo-400 mb-1 uppercase">Sample Fetch Request</p>
                                 <div className="bg-gray-900 rounded-lg p-3 font-mono text-[11px] text-gray-300 overflow-x-auto whitespace-pre">
-                                    {`fetch('${window.location.origin}/api/public/jobs', {
+                                    {`fetch('${origin || 'https://your-domain.com'}/api/public/jobs', {
   headers: {
     'x-api-key': '${apiKey || 'YOUR_KEY_HERE'}'
   }
@@ -437,7 +446,7 @@ export default function RecruitmentPage() {
                                     <Users className="w-3.5 h-3.5" /> Pipeline
                                 </button>
                                 <button
-                                    onClick={() => copyToClipboard(`${window.location.origin}/jobs/apply/${job._id}`, 'Application link')}
+                                    onClick={() => copyToClipboard(`${origin || 'https://your-domain.com'}/jobs/apply/${job._id}`, 'Application link')}
                                     className="btn-secondary text-xs px-3"
                                     title="Copy Application Link"
                                 >

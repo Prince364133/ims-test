@@ -109,6 +109,7 @@ export interface PlatformBranding {
     legalName: string;
     address: string;
     website: string;
+    supportEmail?: string;
     isTenant: boolean;
 }
 
