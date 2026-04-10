@@ -175,7 +175,7 @@ export default function HelpSupportPage() {
                     </div>
                     <div>
                         <h3 className="font-bold text-gray-900">Release Notes</h3>
-                        <p className="text-sm text-gray-500">View what's new</p>
+                        <p className="text-sm text-gray-500">View what&apos;s new</p>
                     </div>
                 </Link>
                 <Link href="/dashboard/help-support/community" className="flex items-center gap-4 p-6 rounded-2xl border border-gray-100 bg-white hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-500/5 transition-all group">
@@ -241,7 +241,7 @@ export default function HelpSupportPage() {
                 <div className="text-center max-w-2xl mx-auto mb-12">
                     <h2 className="text-3xl font-black text-gray-900 mb-4">Frequently Asked Questions</h2>
                     <p className="text-gray-500 font-medium leading-relaxed">
-                        Can't find what you're looking for? Most common questions are answered here.
+                        Can&apos;t find what you&apos;re looking for? Most common questions are answered here.
                     </p>
                 </div>
 

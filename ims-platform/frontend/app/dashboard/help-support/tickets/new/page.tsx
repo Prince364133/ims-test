@@ -77,7 +77,7 @@ export default function NewTicketPage() {
                 </div>
                 <div>
                     <h1 className="text-3xl font-black text-gray-900 leading-tight">Open a Support Ticket</h1>
-                    <p className="text-gray-500 font-medium">Describe your issue and we'll help you solve it</p>
+                    <p className="text-gray-500 font-medium">Describe your issue and we&apos;ll help you solve it</p>
                 </div>
             </div>
 

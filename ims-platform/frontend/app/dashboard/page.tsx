@@ -73,11 +73,7 @@ export default function DashboardPage() {
     const [fetchingProjects, setFetchingProjects] = useState(true);
     const [error, setError] = useState('');
 
-    // Non-admins see their own personal dashboard
     const isAdmin = user?.role === 'admin' || user?.roles?.includes('admin');
-    if (!isAdmin) {
-        return <EmployeeDashboard userName={user?.name} />;
-    }
 
     const unconfiguredServices = [
         { label: 'Email Automation', key: 'email', isConfigured: settings?.lastEmailTestStatus === 'success' },
@@ -90,6 +86,9 @@ export default function DashboardPage() {
     ].filter(s => !s.isConfigured);
 
     useEffect(() => {
+        // Only fetch if admin to avoid unnecessary calls for employees
+        if (!isAdmin) return;
+
         Promise.all([
             api.get('/api/hrms/dashboard'),
             api.get('/api/hrms/weekly-trends'),
@@ -105,7 +104,11 @@ export default function DashboardPage() {
                 setLoading(false);
                 setFetchingProjects(false);
             });
-    }, []);
+    }, [isAdmin]);
+
+    if (!isAdmin) {
+        return <EmployeeDashboard userName={user?.name} />;
+    }
 
     const getStatValue = (key: string) => {
         if (!stats) return '—';
@@ -133,7 +136,7 @@ export default function DashboardPage() {
         <div>
             <div className="page-header">
                 <h1 className="page-title">Dashboard</h1>
-                <p className="page-subtitle">Welcome back, {user?.name?.split(' ')[0]}! Here's what's happening.</p>
+                <p className="page-subtitle">Welcome back, {user?.name?.split(' ')[0]}! Here&apos;s what&apos;s happening.</p>
             </div>
 
             {error && (

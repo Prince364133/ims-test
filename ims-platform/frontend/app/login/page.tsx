@@ -356,7 +356,7 @@ function LoginForm() {
                             </button>
 
                             <p className="text-center text-sm text-gray-500 font-medium pt-4">
-                                Don't have an account?{' '}
+                                Don&apos;t have an account?{' '}
                                 <button type="button" onClick={() => router.push('/signup')} className="text-primary hover:text-primary-dark font-bold hover:underline transition-colors">
                                     Register Workspace
                                 </button>
@@ -428,7 +428,7 @@ function LoginForm() {
                                             <Key className="w-6 h-6 text-amber-500" />
                                         </div>
                                         <h3 className="text-xl font-bold text-gray-900">Forgot Password?</h3>
-                                        <p className="text-sm text-gray-500 mt-2">Enter your admin email and we'll send you a new temporary password.</p>
+                                        <p className="text-sm text-gray-500 mt-2">Enter your admin email and we&apos;ll send you a new temporary password.</p>
                                     </div>
                                     <form onSubmit={handleForgotPassword} className="space-y-5">
                                         <div className="relative group/input">

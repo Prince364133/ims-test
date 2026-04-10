@@ -165,7 +165,7 @@ export default function LiveChatPage() {
                             <div className="bg-orange-50 border border-orange-100 rounded-2xl p-4 max-w-md text-center">
                                 <AlertCircle className="w-6 h-6 text-orange-600 mx-auto mb-2" />
                                 <h4 className="text-sm font-bold text-gray-900 mb-1">Still need help?</h4>
-                                <p className="text-xs text-gray-600 mb-3">If our AI couldn't resolve your issue, our human support team can help.</p>
+                                <p className="text-xs text-gray-600 mb-3">If our AI couldn&apos;t resolve your issue, our human support team can help.</p>
                                 <Link 
                                     href="/dashboard/help-support/tickets/new"
                                     className="inline-flex items-center gap-2 px-4 py-2 bg-orange-600 text-white rounded-xl text-xs font-bold hover:bg-orange-700 transition-all"

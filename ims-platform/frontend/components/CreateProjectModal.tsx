@@ -106,15 +106,15 @@ export default function CreateProjectModal({ onClose, onSuccess }: Props) {
                 <div className="flex items-center justify-between p-6 border-b border-gray-100">
                     <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center">
-                            <FolderKanban className="w-5 h-5 text-white" />
+                            <FolderKanban className="w-5 h-5 text-white" aria-hidden="true" />
                         </div>
                         <div>
                             <h2 className="font-bold text-gray-900">Create Project</h2>
                             <p className="text-xs text-gray-400">Step {step} of 2 — {step === 1 ? 'Details' : 'Add Members'}</p>
                         </div>
                     </div>
-                    <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors">
-                        <X className="w-4 h-4 text-gray-500" />
+                    <button onClick={onClose} aria-label="Close modal" className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors">
+                        <X className="w-4 h-4 text-gray-500" aria-hidden="true" />
                     </button>
                 </div>
 
@@ -131,8 +131,9 @@ export default function CreateProjectModal({ onClose, onSuccess }: Props) {
                         <div className="p-6 space-y-4">
                             {/* Name */}
                             <div>
-                                <label className="form-label">Project Name <span className="text-red-400">*</span></label>
+                                <label htmlFor="projectName" className="form-label">Project Name <span className="text-red-400">*</span></label>
                                 <input
+                                    id="projectName"
                                     value={name}
                                     onChange={e => setName(e.target.value)}
                                     placeholder="e.g. Acme Website Redesign"
@@ -143,8 +144,9 @@ export default function CreateProjectModal({ onClose, onSuccess }: Props) {
 
                             {/* Description */}
                             <div>
-                                <label className="form-label flex items-center gap-1.5"><AlignLeft className="w-3.5 h-3.5" />Description</label>
+                                <label htmlFor="projectDesc" className="form-label flex items-center gap-1.5"><AlignLeft className="w-3.5 h-3.5" aria-hidden="true" />Description</label>
                                 <textarea
+                                    id="projectDesc"
                                     value={description}
                                     onChange={e => setDescription(e.target.value)}
                                     placeholder="What's this project about?"
@@ -156,21 +158,23 @@ export default function CreateProjectModal({ onClose, onSuccess }: Props) {
                             {/* Status + Priority */}
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="form-label">Status</label>
-                                    <select value={status} onChange={e => setStatus(e.target.value)} className="select">
+                                    <label htmlFor="projectStatus" className="form-label">Status</label>
+                                    <select id="projectStatus" value={status} onChange={e => setStatus(e.target.value)} className="select">
                                         {STATUS_OPTS.map(s => (
                                             <option key={s} value={s}>{s.replace('_', ' ')}</option>
                                         ))}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="form-label flex items-center gap-1.5"><Flag className="w-3.5 h-3.5" />Priority</label>
-                                    <div className="flex gap-1 flex-wrap mt-1">
+                                    <span className="form-label flex items-center gap-1.5"><Flag className="w-3.5 h-3.5" aria-hidden="true" />Priority</span>
+                                    <div className="flex gap-1 flex-wrap mt-1" role="radiogroup" aria-label="Project Priority">
                                         {PRIORITY_OPTS.map(p => (
                                             <button
                                                 key={p.value}
                                                 type="button"
                                                 onClick={() => setPriority(p.value)}
+                                                aria-checked={priority === p.value}
+                                                role="radio"
                                                 className={clsx(
                                                     'flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all',
                                                     priority === p.value
@@ -178,7 +182,7 @@ export default function CreateProjectModal({ onClose, onSuccess }: Props) {
                                                         : 'border-gray-200 text-gray-500 hover:border-gray-300'
                                                 )}
                                             >
-                                                <span className={clsx('w-1.5 h-1.5 rounded-full', p.dot)} />
+                                                <span className={clsx('w-1.5 h-1.5 rounded-full', p.dot)} aria-hidden="true" />
                                                 {p.label}
                                             </button>
                                         ))}
@@ -189,28 +193,29 @@ export default function CreateProjectModal({ onClose, onSuccess }: Props) {
                             {/* Dates */}
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="form-label flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" />Start Date</label>
-                                    <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="input" />
+                                    <label htmlFor="startDate" className="form-label flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" aria-hidden="true" />Start Date</label>
+                                    <input id="startDate" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="input" />
                                 </div>
                                 <div>
-                                    <label className="form-label flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" />Deadline</label>
-                                    <input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} className="input" />
+                                    <label htmlFor="projectDeadline" className="form-label flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" aria-hidden="true" />Deadline</label>
+                                    <input id="projectDeadline" type="date" value={deadline} onChange={e => setDeadline(e.target.value)} className="input" />
                                 </div>
                             </div>
 
                             {/* Tags */}
                             <div>
-                                <label className="form-label flex items-center gap-1.5"><Tag className="w-3.5 h-3.5" />Tags</label>
+                                <label htmlFor="projectTags" className="form-label flex items-center gap-1.5"><Tag className="w-3.5 h-3.5" aria-hidden="true" />Tags</label>
                                 <div className="flex gap-2">
                                     <input
+                                        id="projectTags"
                                         value={tagInput}
                                         onChange={e => setTagInput(e.target.value)}
                                         onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addTag())}
                                         placeholder="Press Enter to add tag"
                                         className="input flex-1"
                                     />
-                                    <button type="button" onClick={addTag} className="btn-secondary px-3">
-                                        <Plus className="w-4 h-4" />
+                                    <button type="button" onClick={addTag} aria-label="Add tag" className="btn-secondary px-3">
+                                        <Plus className="w-4 h-4" aria-hidden="true" />
                                     </button>
                                 </div>
                                 {tags.length > 0 && (
@@ -236,9 +241,11 @@ export default function CreateProjectModal({ onClose, onSuccess }: Props) {
                                 )}
                             </p>
                             <input
+                                id="memberSearch"
                                 value={userSearch}
                                 onChange={e => setUserSearch(e.target.value)}
                                 placeholder="Search employees..."
+                                aria-label="Search employees to add"
                                 className="input mb-3"
                             />
                             <div className="space-y-1.5 max-h-72 overflow-y-auto scrollbar-thin">
@@ -300,7 +307,7 @@ export default function CreateProjectModal({ onClose, onSuccess }: Props) {
                             disabled={submitting}
                             className="btn-primary"
                         >
-                            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderKanban className="w-4 h-4" />}
+                            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderKanban className="w-4 h-4" aria-hidden="true" />}
                             {submitting ? 'Creating...' : 'Create Project'}
                         </button>
                     )}

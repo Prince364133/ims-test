@@ -529,7 +529,7 @@ export default function SettingsPage() {
                                 </div>
 
                                 <div>
-                                    <label htmlFor="smtpFrom" className="block text-[14px] text-slate-800 mb-2">"From" Name / Display Name</label>
+                                    <label htmlFor="smtpFrom" className="block text-[14px] text-slate-800 mb-2">&quot;From&quot; Name / Display Name</label>
                                     <div className="flex flex-col gap-4">
                                         <input id="smtpFrom" type="text" value={form.smtpFrom || ''} onChange={e => setForm({ ...form, smtpFrom: e.target.value })}
                                             placeholder="noreply@internal.system" title="SMTP From Name"

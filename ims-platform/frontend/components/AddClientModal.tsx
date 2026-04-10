@@ -59,51 +59,51 @@ export default function AddClientModal({ onClose, onSuccess, editClient }: Props
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                     <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center">
-                            <Building2 className="w-4 h-4 text-blue-600" />
+                            <Building2 className="w-4 h-4 text-blue-600" aria-hidden="true" />
                         </div>
                         <h2 className="text-lg font-semibold text-gray-900">{isEdit ? 'Edit Client' : 'Add Client'}</h2>
                     </div>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
-                        <X className="w-4 h-4 text-gray-500" />
+                    <button onClick={onClose} aria-label="Close modal" className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
+                        <X className="w-4 h-4 text-gray-500" aria-hidden="true" />
                     </button>
                 </div>
 
                 <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Contact Name *</label>
-                            <input value={form.name} onChange={set('name')} placeholder="Jane Smith" className="input" required />
+                            <label htmlFor="clientName" className="label">Contact Name *</label>
+                            <input id="clientName" value={form.name} onChange={set('name')} placeholder="Jane Smith" className="input" required />
                         </div>
                         <div>
-                            <label className="label">Company / Org</label>
+                            <label htmlFor="clientCompany" className="label">Company / Org</label>
                             <div className="relative">
-                                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <input value={form.company} onChange={set('company')} placeholder="Acme Corp" className="input pl-9" />
+                                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                <input id="clientCompany" value={form.company} onChange={set('company')} placeholder="Acme Corp" className="input pl-9" />
                             </div>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Email Address</label>
+                            <label htmlFor="clientEmail" className="label">Email Address</label>
                             <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <input value={form.email} onChange={set('email')} type="email" placeholder="jane@acme.com" className="input pl-9" />
+                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                <input id="clientEmail" value={form.email} onChange={set('email')} type="email" placeholder="jane@acme.com" className="input pl-9" />
                             </div>
                         </div>
                         <div>
-                            <label className="label">Phone Number</label>
+                            <label htmlFor="clientPhone" className="label">Phone Number</label>
                             <div className="relative">
-                                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <input value={form.phone} onChange={set('phone')} placeholder="+91 9876543210" className="input pl-9" />
+                                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                <input id="clientPhone" value={form.phone} onChange={set('phone')} placeholder="+91 9876543210" className="input pl-9" />
                             </div>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-3 gap-3 border-t border-gray-100 pt-4 mt-2">
                         <div>
-                            <label className="label">Client Type</label>
-                            <select value={form.clientType} onChange={(e: any) => set('clientType')(e)} className="input">
+                            <label htmlFor="clientType" className="label">Client Type</label>
+                            <select id="clientType" value={form.clientType} onChange={(e: any) => set('clientType')(e)} className="input">
                                 <option value="">Select Type</option>
                                 <option value="Enterprise">Enterprise</option>
                                 <option value="Startup">Startup</option>
@@ -112,12 +112,12 @@ export default function AddClientModal({ onClose, onSuccess, editClient }: Props
                             </select>
                         </div>
                         <div>
-                            <label className="label">Industry</label>
-                            <input value={form.industry} onChange={set('industry')} placeholder="e.g. Technology" className="input" />
+                            <label htmlFor="clientIndustry" className="label">Industry</label>
+                            <input id="clientIndustry" value={form.industry} onChange={set('industry')} placeholder="e.g. Technology" className="input" />
                         </div>
                         <div>
-                            <label className="label">Status</label>
-                            <select value={form.status} onChange={(e: any) => set('status')(e)} className="input">
+                            <label htmlFor="clientStatus" className="label">Status</label>
+                            <select id="clientStatus" value={form.status} onChange={(e: any) => set('status')(e)} className="input">
                                 <option value="active">Active</option>
                                 <option value="inactive">Inactive</option>
                                 <option value="lead">Lead / Prospect</option>
@@ -127,28 +127,28 @@ export default function AddClientModal({ onClose, onSuccess, editClient }: Props
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Website</label>
+                            <label htmlFor="clientWebsite" className="label">Website</label>
                             <div className="relative">
-                                <Globe className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <input value={form.website} onChange={set('website')} placeholder="https://acme.com" className="input pl-9" />
+                                <Globe className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                <input id="clientWebsite" value={form.website} onChange={set('website')} placeholder="https://acme.com" className="input pl-9" />
                             </div>
                         </div>
                         <div>
-                            <label className="label">Tax ID / VAT No.</label>
-                            <input value={form.taxId} onChange={set('taxId')} placeholder="Optional" className="input" />
+                            <label htmlFor="clientTaxId" className="label">Tax ID / VAT No.</label>
+                            <input id="clientTaxId" value={form.taxId} onChange={set('taxId')} placeholder="Optional" className="input" />
                         </div>
                     </div>
 
                     <div>
-                        <label className="label">Billing Address</label>
-                        <input value={form.billingAddress} onChange={set('billingAddress')} placeholder="Full billing address..." className="input" />
+                        <label htmlFor="clientAddress" className="label">Billing Address</label>
+                        <input id="clientAddress" value={form.billingAddress} onChange={set('billingAddress')} placeholder="Full billing address..." className="input" />
                     </div>
 
                     <div className="border-t border-gray-100 pt-4 mt-2">
-                        <label className="label">Internal Notes</label>
+                        <label htmlFor="clientNotes" className="label">Internal Notes</label>
                         <div className="relative">
-                            <AlignLeft className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
-                            <textarea value={form.notes} onChange={set('notes')} placeholder="Any relevant notes..." rows={3} className="input pl-9 resize-none" />
+                            <AlignLeft className="absolute left-3 top-3 w-4 h-4 text-gray-400" aria-hidden="true" />
+                            <textarea id="clientNotes" value={form.notes} onChange={set('notes')} placeholder="Any relevant notes..." rows={3} className="input pl-9 resize-none" />
                         </div>
                     </div>
                 </form>

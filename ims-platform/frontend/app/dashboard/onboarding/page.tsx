@@ -143,7 +143,7 @@ export default function OnboardingPage() {
         return (
             <div className="text-center py-20 max-w-lg mx-auto">
                 <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
-                <h2 className="text-2xl font-bold text-gray-900 mb-2">You're all set!</h2>
+                <h2 className="text-2xl font-bold text-gray-900 mb-2">You&apos;re all set!</h2>
                 <p className="text-gray-500">No active onboarding tasks require your attention. Welcome to the team!</p>
             </div>
         );
@@ -155,7 +155,7 @@ export default function OnboardingPage() {
         <div className="max-w-4xl mx-auto py-6">
             <div className="text-center mb-10">
                 <h1 className="text-3xl font-black text-gray-900 mb-2">Welcome to {companyName}, {user?.name?.split(' ')[0]}! 🎉</h1>
-                <p className="text-lg text-gray-500">Let's get your profile set up in just a few steps.</p>
+                <p className="text-lg text-gray-500">Let&apos;s get your profile set up in just a few steps.</p>
             </div>
 
             {/* Stepper */}
@@ -211,7 +211,7 @@ export default function OnboardingPage() {
                     <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
                         <CheckCircle className="w-10 h-10 text-green-600" />
                     </div>
-                    <h2 className="text-2xl font-bold text-gray-900 mb-4">You're almost done!</h2>
+                    <h2 className="text-2xl font-bold text-gray-900 mb-4">You&apos;re almost done!</h2>
                     <p className="text-gray-600 mb-8 max-w-md mx-auto">Thank you for submitting your details. HR will review your documents shortly. By clicking complete below, you acknowledge receipt of the Employee Handbook and Welcome Kit.</p>
                     <div className="flex justify-center gap-4">
                         <button onClick={() => setOb((p: any) => ({ ...p, step: 2 }))} className="btn-secondary">Go Back</button>

@@ -63,9 +63,9 @@ export default function MongoSetupGuide({ show, onClose, platformName = 'Platfor
                             <p>2. Click <span className="inline-block bg-emerald-500 text-white px-2 py-0.5 rounded text-xs">Add IP Address</span>.</p>
                             <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl my-2">
                                 <p className="font-semibold text-amber-900">Important: Platform Connectivity</p>
-                                <p className="mt-1">To allow connections from our platform, you must allow access from anywhere. Click the <strong>"Allow Access from Anywhere"</strong> button. This will automatically fill the IP field with: <code className="bg-white border text-rose-600 border-amber-300 px-1.5 py-0.5 rounded">0.0.0.0/0</code></p>
+                                <p className="mt-1">To allow connections from our platform, you must allow access from anywhere. Click the <strong>&quot;Allow Access from Anywhere&quot;</strong> button. This will automatically fill the IP field with: <code className="bg-white border text-rose-600 border-amber-300 px-1.5 py-0.5 rounded">0.0.0.0/0</code></p>
                             </div>
-                            <p>3. Click <strong>Confirm</strong>. <span className="text-slate-500 italic">Wait about 30-60 seconds for the status to change from "Pending" to "Active".</span></p>
+                            <p>3. Click <strong>Confirm</strong>. <span className="text-slate-500 italic">Wait about 30-60 seconds for the status to change from &quot;Pending&quot; to &quot;Active&quot;.</span></p>
                         </div>
                     </div>
 

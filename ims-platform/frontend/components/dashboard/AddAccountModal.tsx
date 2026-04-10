@@ -117,7 +117,7 @@ export default function AddAccountModal({ isOpen, onClose, onSuccess, account }:
                         </div>
                         <h2 className="text-xl font-bold text-gray-900">{account ? 'Edit Account' : 'Add New Account'}</h2>
                     </div>
-                    <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
+                    <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Close modal">
                         <X className="w-5 h-5 text-gray-400" />
                     </button>
                 </div>
@@ -125,8 +125,9 @@ export default function AddAccountModal({ isOpen, onClose, onSuccess, account }:
                 <form onSubmit={handleSubmit}>
                     <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1.5 md:col-span-2">
-                            <label className="text-sm font-bold text-indigo-900/60 font-mono uppercase tracking-tighter">Company Name *</label>
+                            <label htmlFor="companyName" className="text-sm font-bold text-indigo-900/60 font-mono uppercase tracking-tighter">Company Name *</label>
                             <input
+                                id="companyName"
                                 required
                                 type="text"
                                 className="input w-full"
@@ -137,8 +138,10 @@ export default function AddAccountModal({ isOpen, onClose, onSuccess, account }:
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-bold text-indigo-900/60 font-mono uppercase tracking-tighter">Industry</label>
+                            <label htmlFor="industry" className="text-sm font-bold text-indigo-900/60 font-mono uppercase tracking-tighter">Industry</label>
                             <select
+                                id="industry"
+                                required
                                 className="input w-full"
                                 value={formData.industry}
                                 onChange={e => {
@@ -153,8 +156,9 @@ export default function AddAccountModal({ isOpen, onClose, onSuccess, account }:
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-bold text-indigo-900/60 font-mono uppercase tracking-tighter">Employee Count</label>
+                            <label htmlFor="employeeCount" className="text-sm font-bold text-indigo-900/60 font-mono uppercase tracking-tighter">Employee Count</label>
                             <select
+                                id="employeeCount"
                                 className="input w-full"
                                 value={formData.employeeCount}
                                 onChange={e => setFormData({ ...formData, employeeCount: e.target.value })}
@@ -166,8 +170,9 @@ export default function AddAccountModal({ isOpen, onClose, onSuccess, account }:
 
                         {showCustomIndustry && (
                             <div className="space-y-1.5 md:col-span-2 animate-in slide-in-from-top-2 duration-200">
-                                <label className="text-sm font-bold text-indigo-900/60 font-mono uppercase tracking-tighter">Specify Other Industry</label>
+                                <label htmlFor="customIndustry" className="text-sm font-bold text-indigo-900/60 font-mono uppercase tracking-tighter">Specify Other Industry</label>
                                 <input
+                                    id="customIndustry"
                                     type="text"
                                     className="input w-full border-dashed border-indigo-200"
                                     placeholder="e.g. Space Exploration"
@@ -178,8 +183,9 @@ export default function AddAccountModal({ isOpen, onClose, onSuccess, account }:
                         )}
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-bold text-indigo-900/60 font-mono uppercase tracking-tighter">Website</label>
+                            <label htmlFor="website" className="text-sm font-bold text-indigo-900/60 font-mono uppercase tracking-tighter">Website</label>
                             <input
+                                id="website"
                                 type="url"
                                 className="input w-full"
                                 placeholder="https://example.com"
@@ -189,9 +195,10 @@ export default function AddAccountModal({ isOpen, onClose, onSuccess, account }:
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-bold text-indigo-900/60 font-mono uppercase tracking-tighter">Lifetime Value ($)</label>
+                            <label htmlFor="clv" className="text-sm font-bold text-indigo-900/60 font-mono uppercase tracking-tighter">Lifetime Value ($)</label>
                             <div className="relative">
                                 <input
+                                    id="clv"
                                     type="number"
                                     className="input w-full pl-8 bg-indigo-50/30 font-bold text-indigo-700"
                                     placeholder="0.00"

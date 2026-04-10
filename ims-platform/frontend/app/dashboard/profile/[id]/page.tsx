@@ -1144,7 +1144,7 @@ export default function UnifiedProfilePage() {
                                                     <AlertCircle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
                                                     <div className="flex-1">
                                                         <p className="text-xs font-bold text-amber-200 uppercase tracking-widest">Important: Copy your secret key</p>
-                                                        <p className="text-[10px] text-amber-200/70 mt-0.5">We only show this key once. If you lose it, you'll need to generate a new one.</p>
+                                                        <p className="text-[10px] text-amber-200/70 mt-0.5">We only show this key once. If you lose it, you&apos;ll need to generate a new one.</p>
                                                         <div className="mt-3 flex items-center gap-2 bg-black/40 p-3 rounded-xl border border-white/10 font-mono text-sm group">
                                                             <span className="flex-1 truncate text-indigo-300">{generatedKey}</span>
                                                             <button

@@ -31,6 +31,7 @@ export default function ContextActions({ actions, className }: ContextActionsPro
                         action.onClick(e);
                     }}
                     title={action.label}
+                    aria-label={action.label}
                     className={clsx(
                         "flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors shadow-sm border",
                         action.variant === 'primary' && "bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-700",
@@ -38,7 +39,7 @@ export default function ContextActions({ actions, className }: ContextActionsPro
                         (!action.variant || action.variant === 'secondary') && "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
                     )}
                 >
-                    <action.icon className="w-3.5 h-3.5" />
+                    <action.icon className="w-3.5 h-3.5" aria-hidden="true" />
                     {action.showLabel && <span>{action.label}</span>}
                 </button>
             ))}

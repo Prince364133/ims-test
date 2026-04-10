@@ -81,7 +81,7 @@ function CreateInvoiceModal({ onClose, onSuccess, clients }: { onClose: () => vo
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 sticky top-0 bg-white z-10">
                     <h2 className="text-lg font-semibold text-gray-900">Create Invoice</h2>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center">
+                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center" aria-label="Close modal">
                         <X className="w-4 h-4" />
                     </button>
                 </div>
@@ -89,28 +89,28 @@ function CreateInvoiceModal({ onClose, onSuccess, clients }: { onClose: () => vo
                     {/* Client & Dates */}
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Client *</label>
-                            <select value={form.clientId} onChange={e => setForm(p => ({ ...p, clientId: e.target.value }))} className="select">
+                            <label htmlFor="clientId" className="label">Client *</label>
+                            <select id="clientId" value={form.clientId} onChange={e => setForm(p => ({ ...p, clientId: e.target.value }))} className="select">
                                 <option value="">Select client</option>
                                 {clients.map(c => <option key={c._id} value={c._id}>{c.name || c.company}</option>)}
                             </select>
                             {!form.clientId && (
-                                <input value={form.clientName} onChange={e => setForm(p => ({ ...p, clientName: e.target.value }))} className="input mt-2" placeholder="Or enter client name manually" />
+                                <input id="manualClientName" aria-label="Manual client name" value={form.clientName} onChange={e => setForm(p => ({ ...p, clientName: e.target.value }))} className="input mt-2" placeholder="Or enter client name manually" />
                             )}
                         </div>
                         <div>
-                            <label className="label">Status</label>
-                            <select value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value }))} className="select">
+                            <label htmlFor="invoiceStatus" className="label">Status</label>
+                            <select id="invoiceStatus" value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value }))} className="select">
                                 {Object.keys(STATUS_STYLES).map(s => <option key={s} value={s}>{STATUS_STYLES[s].label}</option>)}
                             </select>
                         </div>
                         <div>
-                            <label className="label">Issue Date</label>
-                            <input type="date" value={form.issueDate} onChange={e => setForm(p => ({ ...p, issueDate: e.target.value }))} className="input" />
+                            <label htmlFor="issueDate" className="label">Issue Date</label>
+                            <input id="issueDate" type="date" value={form.issueDate} onChange={e => setForm(p => ({ ...p, issueDate: e.target.value }))} className="input" />
                         </div>
                         <div>
-                            <label className="label">Due Date</label>
-                            <input type="date" value={form.dueDate} onChange={e => setForm(p => ({ ...p, dueDate: e.target.value }))} className="input" />
+                            <label htmlFor="dueDate" className="label">Due Date</label>
+                            <input id="dueDate" type="date" value={form.dueDate} onChange={e => setForm(p => ({ ...p, dueDate: e.target.value }))} className="input" />
                         </div>
                     </div>
 
@@ -135,20 +135,20 @@ function CreateInvoiceModal({ onClose, onSuccess, clients }: { onClose: () => vo
                                     {lineItems.map((line, i) => (
                                         <tr key={i} className="border-t border-gray-50">
                                             <td className="px-3 py-2">
-                                                <input value={line.description} onChange={e => updateLine(i, 'description', e.target.value)} className="w-full input py-1 text-sm" placeholder="Description" />
+                                                <input aria-label="Line item description" value={line.description} onChange={e => updateLine(i, 'description', e.target.value)} className="w-full input py-1 text-sm" placeholder="Description" />
                                             </td>
                                             <td className="px-3 py-2">
-                                                <input type="number" value={line.quantity} onChange={e => updateLine(i, 'quantity', e.target.value)} className="w-full input py-1 text-sm text-right" min="1" />
+                                                <input aria-label="Line item quantity" type="number" value={line.quantity} onChange={e => updateLine(i, 'quantity', e.target.value)} className="w-full input py-1 text-sm text-right" min="1" />
                                             </td>
                                             <td className="px-3 py-2">
-                                                <input type="number" value={line.unitPrice} onChange={e => updateLine(i, 'unitPrice', e.target.value)} className="w-full input py-1 text-sm text-right" min="0" step="0.01" />
+                                                <input aria-label="Line item unit price" type="number" value={line.unitPrice} onChange={e => updateLine(i, 'unitPrice', e.target.value)} className="w-full input py-1 text-sm text-right" min="0" step="0.01" />
                                             </td>
                                             <td className="px-3 py-2 text-right font-semibold text-gray-800">
                                                 ₹{(line.quantity * line.unitPrice).toLocaleString('en-IN')}
                                             </td>
                                             <td className="px-2">
                                                 {lineItems.length > 1 && (
-                                                    <button type="button" onClick={() => removeLine(i)} className="text-gray-300 hover:text-red-400">
+                                                    <button type="button" onClick={() => removeLine(i)} className="text-gray-300 hover:text-red-400" aria-label="Remove line">
                                                         <X className="w-4 h-4" />
                                                     </button>
                                                 )}
@@ -166,13 +166,13 @@ function CreateInvoiceModal({ onClose, onSuccess, clients }: { onClose: () => vo
                             </div>
                             <div className="flex items-center justify-between text-gray-500">
                                 <span className="flex items-center gap-2">Tax
-                                    <input type="number" value={form.taxPercent} onChange={e => setForm(p => ({ ...p, taxPercent: Number(e.target.value) }))} className="w-16 input py-0.5 text-xs text-center" min="0" max="100" />%
+                                    <input aria-label="Tax percentage" type="number" value={form.taxPercent} onChange={e => setForm(p => ({ ...p, taxPercent: Number(e.target.value) }))} className="w-16 input py-0.5 text-xs text-center" min="0" max="100" />%
                                 </span>
                                 <span className="font-medium text-gray-800">₹{tax.toLocaleString('en-IN')}</span>
                             </div>
                             <div className="flex items-center justify-between text-gray-500">
                                 <span className="flex items-center gap-2">Discount
-                                    <input type="number" value={form.discount} onChange={e => setForm(p => ({ ...p, discount: Number(e.target.value) }))} className="w-20 input py-0.5 text-xs text-center" min="0" />
+                                    <input aria-label="Discount amount" type="number" value={form.discount} onChange={e => setForm(p => ({ ...p, discount: Number(e.target.value) }))} className="w-20 input py-0.5 text-xs text-center" min="0" />
                                 </span>
                                 <span className="font-medium text-red-500">-₹{form.discount.toLocaleString('en-IN')}</span>
                             </div>
@@ -183,8 +183,8 @@ function CreateInvoiceModal({ onClose, onSuccess, clients }: { onClose: () => vo
                     </div>
 
                     <div>
-                        <label className="label">Notes</label>
-                        <textarea value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className="input resize-none" rows={2} placeholder="Payment terms, bank details, etc." />
+                        <label htmlFor="invoiceNotes" className="label">Notes</label>
+                        <textarea id="invoiceNotes" value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className="input resize-none" rows={2} placeholder="Payment terms, bank details, etc." />
                     </div>
 
                     <div className="flex justify-end gap-3 pt-2">
@@ -261,7 +261,7 @@ function InvoiceViewModal({ invoice, onClose }: { invoice: any; onClose: () => v
                         )}
                         <button onClick={handlePrint} className="btn-secondary text-xs py-1.5 hover:bg-gray-100"><Printer className="w-3.5 h-3.5" />Print</button>
                         <button onClick={handleDownloadPDF} className="btn-secondary text-xs py-1.5 bg-gray-50 hover:bg-gray-100 border-gray-200"><Download className="w-3.5 h-3.5" />PDF</button>
-                        <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center"><X className="w-4 h-4 text-gray-500" /></button>
+                        <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center" aria-label="Close view"><X className="w-4 h-4 text-gray-500" /></button>
                     </div>
                 </div>
 

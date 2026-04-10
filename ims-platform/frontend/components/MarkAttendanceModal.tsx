@@ -72,42 +72,43 @@ export default function MarkAttendanceModal({ onClose, onSuccess }: Props) {
                         </div>
                         <h2 className="text-lg font-semibold text-gray-900">Mark Attendance</h2>
                     </div>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
-                        <X className="w-4 h-4 text-gray-500" />
+                    <button onClick={onClose} aria-label="Close modal" className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
+                        <X className="w-4 h-4 text-gray-500" aria-hidden="true" />
                     </button>
                 </div>
 
                 <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
                     <div>
-                        <label className="label">Employee *</label>
-                        <select value={form.employeeId} onChange={set('employeeId')} className="select" required>
+                        <label htmlFor="employeeId" className="label">Employee *</label>
+                        <select id="employeeId" value={form.employeeId} onChange={set('employeeId')} className="select" required>
                             <option value="">Select employee</option>
                             {employees.map(u => <option key={u._id} value={u._id}>{u.name} ({u.employeeId || u.department || 'Employee'})</option>)}
                         </select>
                     </div>
 
                     <div>
-                        <label className="label">Date</label>
+                        <label htmlFor="attendanceDate" className="label">Date</label>
                         <div className="relative">
-                            <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                            <input value={form.date} onChange={set('date')} type="date" className="input pl-9" />
+                            <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                            <input id="attendanceDate" value={form.date} onChange={set('date')} type="date" className="input pl-9" />
                         </div>
                     </div>
 
                     <div>
                         <label className="label">Status</label>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Attendance status">
                             {STATUSES.map(({ value, label, icon: Icon, color }) => (
                                 <button
                                     key={value}
                                     type="button"
                                     onClick={() => setForm(prev => ({ ...prev, status: value }))}
+                                    aria-pressed={form.status === value}
                                     className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 text-xs font-medium transition-all ${form.status === value
                                             ? `border-indigo-500 ${color}`
                                             : 'border-gray-100 text-gray-500 hover:border-gray-200'
                                         }`}
                                 >
-                                    <Icon className="w-4 h-4" />
+                                    <Icon className="w-4 h-4" aria-hidden="true" />
                                     {label}
                                 </button>
                             ))}
@@ -117,25 +118,25 @@ export default function MarkAttendanceModal({ onClose, onSuccess }: Props) {
                     {(form.status === 'present' || form.status === 'late' || form.status === 'half_day') && (
                         <div className="grid grid-cols-2 gap-3">
                             <div>
-                                <label className="label">Check In</label>
+                                <label htmlFor="checkIn" className="label">Check In</label>
                                 <div className="relative">
-                                    <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                    <input value={form.checkIn} onChange={set('checkIn')} type="time" className="input pl-9" />
+                                    <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                    <input id="checkIn" value={form.checkIn} onChange={set('checkIn')} type="time" className="input pl-9" />
                                 </div>
                             </div>
                             <div>
-                                <label className="label">Check Out</label>
+                                <label htmlFor="checkOut" className="label">Check Out</label>
                                 <div className="relative">
-                                    <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                    <input value={form.checkOut} onChange={set('checkOut')} type="time" className="input pl-9" />
+                                    <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                    <input id="checkOut" value={form.checkOut} onChange={set('checkOut')} type="time" className="input pl-9" />
                                 </div>
                             </div>
                         </div>
                     )}
 
                     <div>
-                        <label className="label">Notes</label>
-                        <textarea value={form.notes} onChange={set('notes')} placeholder="Optional note..." rows={2} className="input resize-none" />
+                        <label htmlFor="notes" className="label">Notes</label>
+                        <textarea id="notes" value={form.notes} onChange={set('notes')} placeholder="Optional note..." rows={2} className="input resize-none" />
                     </div>
                 </form>
 

@@ -251,7 +251,7 @@ export default function UserManagementPage() {
                         </div>
                         <h4 className="text-2xl font-black text-gray-900 text-center mb-3">Remove this member?</h4>
                         <p className="text-gray-500 text-center mb-8 font-medium px-4">
-                            You're about to permanently remove <b className="text-gray-900"> {users.find(u => (u as any)._id === confirmDelete)?.name} </b> from the company workspace. This action cannot be undone.
+                            You&apos;re about to permanently remove <b className="text-gray-900"> {users.find(u => (u as any)._id === confirmDelete)?.name} </b> from the company workspace. This action cannot be undone.
                         </p>
                         <div className="flex gap-4">
                             <button

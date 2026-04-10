@@ -84,7 +84,7 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess, lead }: Props
                         </div>
                         <h2 className="text-xl font-bold text-gray-900">{lead ? 'Edit Lead' : 'Add New Lead'}</h2>
                     </div>
-                    <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
+                    <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors" aria-label="Close modal">
                         <X className="w-5 h-5 text-gray-400" />
                     </button>
                 </div>
@@ -92,8 +92,9 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess, lead }: Props
                 <form onSubmit={handleSubmit}>
                     <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1.5 md:col-span-2">
-                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Full Name *</label>
+                            <label htmlFor="leadName" className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Full Name *</label>
                             <input
+                                id="leadName"
                                 required
                                 type="text"
                                 className="input w-full"
@@ -104,8 +105,9 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess, lead }: Props
                         </div>
 
                         <div className="space-y-1.5 md:col-span-2">
-                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Company Name *</label>
+                            <label htmlFor="leadCompany" className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Company Name *</label>
                             <input
+                                id="leadCompany"
                                 required
                                 type="text"
                                 className="input w-full"
@@ -116,8 +118,9 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess, lead }: Props
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Email Address</label>
+                            <label htmlFor="leadEmail" className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Email Address</label>
                             <input
+                                id="leadEmail"
                                 type="email"
                                 className="input w-full"
                                 placeholder="john@example.com"
@@ -127,8 +130,9 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess, lead }: Props
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Phone Number</label>
+                            <label htmlFor="leadPhone" className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Phone Number</label>
                             <input
+                                id="leadPhone"
                                 type="text"
                                 className="input w-full"
                                 placeholder="+1 (555) 000-0000"
@@ -138,8 +142,9 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess, lead }: Props
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Source</label>
+                            <label htmlFor="leadSource" className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Source</label>
                             <select
+                                id="leadSource"
                                 className="input w-full"
                                 value={formData.source}
                                 onChange={e => setFormData({ ...formData, source: e.target.value })}
@@ -153,8 +158,9 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess, lead }: Props
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Industry</label>
+                            <label htmlFor="leadIndustry" className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Industry</label>
                             <input
+                                id="leadIndustry"
                                 type="text"
                                 className="input w-full"
                                 placeholder="e.g. Technology"
@@ -164,8 +170,9 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess, lead }: Props
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Status</label>
+                            <label htmlFor="leadStatus" className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Status</label>
                             <select
+                                id="leadStatus"
                                 className="input w-full"
                                 value={formData.status}
                                 onChange={e => setFormData({ ...formData, status: e.target.value })}
@@ -179,8 +186,9 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess, lead }: Props
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Estimated Value ($)</label>
+                            <label htmlFor="leadValue" className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Estimated Value ($)</label>
                             <input
+                                id="leadValue"
                                 type="number"
                                 className="input w-full"
                                 placeholder="0.00"

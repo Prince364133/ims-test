@@ -284,7 +284,7 @@ export default function ForecastingPage() {
                 <AlertCircle className="w-4 h-4 mr-3 mt-0.5 flex-shrink-0 text-gray-400" />
                 <p className="leading-relaxed">
                     <strong>Calculations Explained:</strong> Expected Pipeline is the combined raw value of all active deals closing within the specified period. 
-                    Weighted Forecast multiplies each deal's value by its probabilistic Win Likelihood. AI Predictions take into account your historical win/loss ratios against the current pipeline structure to create realistic growth trajectories.
+                    Weighted Forecast multiplies each deal&apos;s value by its probabilistic Win Likelihood. AI Predictions take into account your historical win/loss ratios against the current pipeline structure to create realistic growth trajectories.
                 </p>
             </div>
         </div>

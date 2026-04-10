@@ -195,7 +195,7 @@ function NewChatModal({ onClose, onChatCreated, currentUser }: { onClose: () => 
                 {/* Header */}
                 <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between flex-shrink-0">
                     <h2 className="font-bold text-gray-900">New Conversation</h2>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center"><X className="w-4 h-4" /></button>
+                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center" aria-label="Close modal"><X className="w-4 h-4" /></button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-5 space-y-4">
@@ -219,19 +219,20 @@ function NewChatModal({ onClose, onChatCreated, currentUser }: { onClose: () => 
                                 <div className="flex flex-wrap gap-2">
                                     {GROUP_ICONS.map(e => (
                                         <button key={e.id} type="button" onClick={() => setGroupIconStr(e.id)}
+                                            aria-label={`Select ${e.id} icon`}
                                             className={clsx('w-9 h-9 text-indigo-600 rounded-xl text-xl flex items-center justify-center border-2 transition-all', groupIconStr === e.id ? 'border-indigo-400 bg-indigo-50' : 'border-gray-200 hover:border-gray-300')}>
                                             <e.icon className="w-4 h-4" />
                                         </button>
                                     ))}
                                 </div>
                             </div>
-                            <div>
-                                <label className="label">Group Name *</label>
-                                <input className="input" placeholder="e.g. Design Team, Sprint 12..." value={groupName} onChange={e => setGroupName(e.target.value)} />
+                             <div>
+                                <label htmlFor="groupName" className="label">Group Name *</label>
+                                <input id="groupName" className="input" placeholder="e.g. Design Team, Sprint 12..." value={groupName} onChange={e => setGroupName(e.target.value)} />
                             </div>
                             <div>
-                                <label className="label">Description</label>
-                                <input className="input" placeholder="What's this group about?" value={groupDesc} onChange={e => setGroupDesc(e.target.value)} />
+                                <label htmlFor="groupDesc" className="label">Description</label>
+                                <input id="groupDesc" className="input" placeholder="What's this group about?" value={groupDesc} onChange={e => setGroupDesc(e.target.value)} />
                             </div>
                         </div>
                     )}
@@ -239,7 +240,7 @@ function NewChatModal({ onClose, onChatCreated, currentUser }: { onClose: () => 
                     {/* Search */}
                     <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
-                        <input className="input pl-8 text-sm" placeholder="Search by name, email, or role..." value={search} onChange={e => setSearch(e.target.value)} />
+                        <input aria-label="Search users" className="input pl-8 text-sm" placeholder="Search by name, email, or role..." value={search} onChange={e => setSearch(e.target.value)} />
                     </div>
 
                     {mode === 'group' && selected.length > 0 && (
@@ -337,7 +338,7 @@ function GroupInfoPanel({ chat, currentUser, onClose, onUpdated }: { chat: Chat;
         <div className="w-72 border-l border-gray-100 flex flex-col bg-white">
             <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
                 <h3 className="font-semibold text-sm text-gray-900">Group Info</h3>
-                <button onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100"><X className="w-3.5 h-3.5" /></button>
+                <button onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-gray-100" aria-label="Close group info"><X className="w-3.5 h-3.5" /></button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
                 <div className="flex flex-col items-center justify-center p-6 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl mb-6 shadow-lg shadow-indigo-200">
@@ -364,7 +365,7 @@ function GroupInfoPanel({ chat, currentUser, onClose, onUpdated }: { chat: Chat;
                                     <span className="text-[9px] bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded-full font-bold">Admin</span>
                                 )}
                                 {isAdmin && m._id !== currentUser._id && (
-                                    <button onClick={() => setMemberToRemove(m._id)} className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 rounded text-red-400 hover:text-red-600">
+                                    <button onClick={() => setMemberToRemove(m._id)} className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-50 rounded text-red-400 hover:text-red-600" aria-label={`Remove ${m.name}`}>
                                         <X className="w-3 h-3" />
                                     </button>
                                 )}
@@ -382,7 +383,7 @@ function GroupInfoPanel({ chat, currentUser, onClose, onUpdated }: { chat: Chat;
                             </button>
                         ) : (
                             <div className="space-y-2">
-                                <input className="input text-xs py-1.5" placeholder="Search users..." value={search} onChange={e => setSearch(e.target.value)} />
+                                <input aria-label="Search users to add" className="input text-xs py-1.5" placeholder="Search users..." value={search} onChange={e => setSearch(e.target.value)} />
                                 <div className="max-h-32 overflow-y-auto space-y-1">
                                     {users.filter(u => u.name.toLowerCase().includes(search.toLowerCase())).map(u => (
                                         <button key={u._id} onClick={() => setSelectedToAdd(p => p.includes(u._id) ? p.filter(x => x !== u._id) : [...p, u._id])}
@@ -857,19 +858,19 @@ function ChatPageContent({ platform }: { platform: any }) {
                 <div className="p-4 border-b border-gray-100 space-y-3">
                     <div className={clsx("flex items-center", sidebarMinimized ? "justify-center flex-col gap-2" : "justify-between")}>
                         <div className="flex gap-2 items-center">
-                            <button onClick={() => setSidebarMinimized(!sidebarMinimized)} className="p-1.5 text-gray-500 hover:bg-gray-100 rounded-lg transition-colors">
+                            <button onClick={() => setSidebarMinimized(!sidebarMinimized)} className="p-1.5 text-gray-500 hover:bg-gray-100 rounded-lg transition-colors" aria-label={sidebarMinimized ? "Expand sidebar" : "Minimize sidebar"}>
                                 <Menu className="w-5 h-5" />
                             </button>
                             {!sidebarMinimized && <h2 className="font-bold text-gray-900">Messages</h2>}
                         </div>
                         <div className={clsx("flex gap-1", sidebarMinimized && "flex-col")}>
                             {isAdmin && (
-                                <button onClick={toggleClientChat} title={clientChatAllowed ? 'Disable client-employee chat' : 'Enable client-employee chat'}
+                                <button onClick={toggleClientChat} title={clientChatAllowed ? 'Disable client-employee chat' : 'Enable client-employee chat'} aria-label={clientChatAllowed ? 'Disable client-employee chat' : 'Enable client-employee chat'}
                                     className={clsx('w-8 h-8 rounded-lg flex items-center justify-center transition-colors', clientChatAllowed ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100' : 'bg-rose-50 text-rose-500 hover:bg-rose-100')}>
                                     <Shield className="w-3.5 h-3.5" />
                                 </button>
                             )}
-                            <button onClick={() => setShowNewChat(true)} className="w-8 h-8 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 flex items-center justify-center transition-colors" title="New conversation">
+                            <button onClick={() => setShowNewChat(true)} className="w-8 h-8 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 flex items-center justify-center transition-colors" title="New conversation" aria-label="New conversation">
                                 <Plus className="w-4 h-4" />
                             </button>
                         </div>
@@ -877,7 +878,7 @@ function ChatPageContent({ platform }: { platform: any }) {
                     {!sidebarMinimized && (
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
-                            <input placeholder="Search chats..." className="input pl-8 text-xs py-1.5" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+                            <input aria-label="Search chats" placeholder="Search chats..." className="input pl-8 text-xs py-1.5" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
                         </div>
                     )}
                     {isAdmin && !sidebarMinimized && (
@@ -949,19 +950,19 @@ function ChatPageContent({ platform }: { platform: any }) {
                         <div className="flex items-center gap-1">
                             {!activeChat.isGroup && (
                                 <>
-                                    <button onClick={() => initiateCall('audio')} className="p-2 rounded-xl text-gray-500 hover:bg-gray-100 transition-colors" title="Audio Call">
+                                    <button onClick={() => initiateCall('audio')} className="p-2 rounded-xl text-gray-500 hover:bg-gray-100 transition-colors" title="Audio Call" aria-label="Audio Call">
                                         <Phone className="w-4 h-4" />
                                     </button>
-                                    <button onClick={() => initiateCall('video')} className="p-2 rounded-xl text-gray-500 hover:bg-gray-100 transition-colors" title="Video Call">
+                                    <button onClick={() => initiateCall('video')} className="p-2 rounded-xl text-gray-500 hover:bg-gray-100 transition-colors" title="Video Call" aria-label="Video Call">
                                         <Video className="w-4 h-4" />
                                     </button>
                                 </>
                             )}
-                            <button onClick={startAdHocMeeting} className="p-2 rounded-xl text-indigo-600 hover:bg-indigo-50 transition-colors" title="Start Meeting">
+                            <button onClick={startAdHocMeeting} className="p-2 rounded-xl text-indigo-600 hover:bg-indigo-50 transition-colors" title="Start Meeting" aria-label="Start Meeting">
                                 <Plus className="w-4 h-4" />
                             </button>
                             {activeChat.isGroup && (
-                                <button onClick={() => setShowGroupInfo(p => !p)} className={clsx('p-2 rounded-xl hover:bg-gray-100 transition-colors', showGroupInfo && 'bg-indigo-50 text-indigo-600')}>
+                                <button onClick={() => setShowGroupInfo(p => !p)} className={clsx('p-2 rounded-xl hover:bg-gray-100 transition-colors', showGroupInfo && 'bg-indigo-50 text-indigo-600')} aria-label="Toggle group info">
                                     <Users className="w-4 h-4" />
                                 </button>
                             )}
@@ -1002,7 +1003,7 @@ function ChatPageContent({ platform }: { platform: any }) {
                                             <p className="text-xs text-gray-500 truncate">{replyTo.content}</p>
                                             <p className="text-[10px] text-gray-400 mt-1">This room is for general discussions across {platform?.platformName || 'the system'}.</p>
                                         </div>
-                                        <button onClick={() => setReplyTo(null)} className="p-1 hover:bg-white rounded text-gray-400"><X className="w-3 h-3" /></button>
+                                        <button onClick={() => setReplyTo(null)} className="p-1 hover:bg-white rounded text-gray-400" aria-label="Cancel reply"><X className="w-3 h-3" /></button>
                                     </div>
                                 )}
 
@@ -1021,20 +1022,22 @@ function ChatPageContent({ platform }: { platform: any }) {
 
                                 <form onSubmit={sendMessage} className="p-4">
                                     <div className="flex items-center gap-2">
-                                        <button type="button" onClick={() => { setText(t => t + '@'); inputRef.current?.focus(); handleTyping(text + '@'); }} className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-gray-100 text-gray-400 hover:text-indigo-600 transition-colors" title="Mention someone">
+                                        <button type="button" onClick={() => { setText(t => t + '@'); inputRef.current?.focus(); handleTyping(text + '@'); }} className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-gray-100 text-gray-400 hover:text-indigo-600 transition-colors" title="Mention someone" aria-label="Mention someone">
                                             <AtSign className="w-4 h-4" />
                                         </button>
                                         <div className="flex-1 relative">
                                             <input
+                                                id="messageInput"
                                                 ref={inputRef}
                                                 value={text}
                                                 onChange={handleTyping}
                                                 placeholder="Type a message... Use @ to mention"
+                                                aria-label="Message content"
                                                 className="input py-2.5 text-sm w-full pr-2 rounded-full border-gray-200 bg-gray-50 focus:bg-white"
                                                 onKeyDown={e => e.key === 'Enter' && !e.shiftKey && sendMessage(e as any)}
                                             />
                                         </div>
-                                        <button type="submit" disabled={!text.trim()} className={clsx(
+                                        <button type="submit" disabled={!text.trim()} aria-label="Send message" className={clsx(
                                             "w-9 h-9 flex items-center justify-center rounded-xl transition-all active:scale-95",
                                             text.trim() ? "bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-200 hover:from-indigo-600 hover:to-purple-700" : "bg-gray-100 text-gray-400"
                                         )}>

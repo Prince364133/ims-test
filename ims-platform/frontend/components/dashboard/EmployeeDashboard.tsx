@@ -59,11 +59,11 @@ function ScoreRing({ score }: { score: number }) {
                     strokeLinecap="round"
                     strokeDasharray={circumference}
                     strokeDashoffset={strokeDashoffset}
-                    style={{ transition: 'stroke-dashoffset 1s ease' }}
+                    className="transition-[stroke-dashoffset] duration-1000 ease-in-out"
                 />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-xl font-black" style={{ color }}>{score}</span>
+                <span className={clsx("text-xl font-black")} style={{ color }}>{score}</span>
                 <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Score</span>
             </div>
         </div>
@@ -538,7 +538,7 @@ export default function EmployeeDashboard({ userName }: { userName?: string }) {
                                                 </span>
                                             </div>
                                             <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                                                <div className="h-full bg-gradient-to-r from-indigo-400 to-purple-400 rounded-full" style={{ width: `${progress}%` }} />
+                                                <div className="h-full bg-gradient-to-r from-indigo-400 to-purple-400 rounded-full transition-all duration-1000" style={{ width: `${progress}%` }} />
                                             </div>
                                             <p className="text-[10px] text-gray-400 font-medium">{progress}% complete</p>
                                         </Link>
@@ -580,7 +580,7 @@ export default function EmployeeDashboard({ userName }: { userName?: string }) {
                                             <circle cx="44" cy="44" r="36" stroke="#e2e8f0" strokeWidth="7" fill="none" />
                                             <circle cx="44" cy="44" r="36" stroke={tier.color} strokeWidth="7" fill="none" strokeLinecap="round"
                                                 strokeDasharray={circumference} strokeDashoffset={dashOffset}
-                                                style={{ transition: 'stroke-dashoffset 1s ease' }} />
+                                                className="transition-[stroke-dashoffset] duration-1000 ease-in-out" />
                                         </svg>
                                         <div className="absolute inset-0 flex flex-col items-center justify-center">
                                             <span className="text-2xl">{tier.emoji}</span>

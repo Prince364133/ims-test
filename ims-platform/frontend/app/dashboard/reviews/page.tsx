@@ -455,7 +455,7 @@ export default function ReviewsPage() {
                             <button onClick={() => setSelectedReview(null)} className="text-indigo-200 hover:text-white text-sm font-semibold mb-2 flex items-center gap-1">
                                 ← Back to List
                             </button>
-                            <h2 className="text-2xl font-black">{selectedReview.employeeId?.name}'s Review</h2>
+                            <h2 className="text-2xl font-black">{selectedReview.employeeId?.name}&apos;s Review</h2>
                             <p className="text-indigo-200">{selectedReview.period} • Evaluated by {selectedReview.managerId?.name}</p>
                         </div>
                         <div className="text-right">

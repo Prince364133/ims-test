@@ -77,7 +77,7 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center">
-                            <Target className="w-5 h-5 text-indigo-600" />
+                            <Target className="w-5 h-5 text-indigo-600" aria-hidden="true" />
                         </div>
                         <div>
                             <h2 className="text-xl font-bold text-gray-900">{isEdit ? 'Edit Goal' : 'New Goal'}</h2>
@@ -90,14 +90,18 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
                         aria-label="Close modal"
                         className="p-2 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors"
                     >
-                        <X className="w-5 h-5" />
+                        <X className="w-5 h-5" aria-hidden="true" />
                     </button>
                 </div>
 
-                <div className="flex border-b border-gray-100 px-6">
+                <div className="flex border-b border-gray-100 px-6" role="tablist" aria-label="Goal details tabs">
                     <button 
                         onClick={() => setActiveTab('basics')}
                         type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'basics'}
+                        aria-controls="basics-panel"
+                        id="basics-tab"
                         className={clsx(
                             "px-4 py-3 text-sm font-semibold transition-all border-b-2", 
                             activeTab === 'basics' ? "border-indigo-600 text-indigo-600" : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-200"
@@ -108,6 +112,10 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
                     <button 
                         onClick={() => setActiveTab('vision')}
                         type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'vision'}
+                        aria-controls="vision-panel"
+                        id="vision-tab"
                         className={clsx(
                             "px-4 py-3 text-sm font-semibold transition-all border-b-2", 
                             activeTab === 'vision' ? "border-indigo-600 text-indigo-600" : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-200"
@@ -119,7 +127,7 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
 
                 <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
                     {activeTab === 'basics' ? (
-                        <div className="space-y-5">
+                        <div id="basics-panel" role="tabpanel" aria-labelledby="basics-tab" className="space-y-5">
                             <div>
                                 <label htmlFor="goalTitle" className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Goal Title *</label>
                                 <input 
@@ -181,7 +189,7 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
                             </div>
                         </div>
                     ) : (
-                        <div className="space-y-5">
+                        <div id="vision-panel" role="tabpanel" aria-labelledby="vision-tab" className="space-y-5">
                             <div>
                                 <label htmlFor="goalMotivation" className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Motivation / Notes</label>
                                 <textarea 
@@ -207,13 +215,15 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
                             </div>
 
                             <div>
-                                <label className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 block">Priority Level</label>
-                                <div className="grid grid-cols-4 gap-2">
+                                <span className="label text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 block">Priority Level</span>
+                                <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Goal Priority Level">
                                     {DIFFICULTIES.map(d => (
                                         <button
                                             key={d.value}
                                             type="button"
                                             onClick={() => setForm(f => ({ ...f, difficulty: d.value }))}
+                                            role="radio"
+                                            aria-checked={form.difficulty === d.value}
                                             className={clsx(
                                                 "flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border transition-all",
                                                 form.difficulty === d.value 
@@ -247,7 +257,7 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
 
                 <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between bg-gray-50">
                     <div className="text-[10px] font-semibold text-gray-400 flex items-center gap-2">
-                        <TrendingUp className="w-3.5 h-3.5" />
+                        <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
                         IMS Goal Tracking System
                     </div>
                     <div className="flex gap-3">
@@ -265,7 +275,7 @@ export default function CreateGoalModal({ onClose, onSuccess, editGoal }: Props)
                         >
                             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
                                 <>
-                                    <Check className="w-4 h-4" />
+                                    <Check className="w-4 h-4" aria-hidden="true" />
                                     <span>{isEdit ? 'Save Changes' : 'Create Goal'}</span>
                                 </>
                             )}

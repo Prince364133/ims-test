@@ -314,7 +314,7 @@ export default function HomePage() {
                             <span className="text-lg font-black tracking-tight">{brandingName}</span>
                         </div>
                         <p className="text-sm text-gray-400 font-medium leading-relaxed">
-                            Empowering modern enterprises with the world's most intuitive management ecosystem.
+                            Empowering modern enterprises with the world&apos;s most intuitive management ecosystem.
                         </p>
                     </div>
 

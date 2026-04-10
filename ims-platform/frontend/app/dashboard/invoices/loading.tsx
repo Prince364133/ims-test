@@ -7,7 +7,7 @@ export default function Loading() {
                     <div key={i} className="h-24 bg-gray-100 rounded-2xl" />
                 ))}
             </div>
-            <div className="h-64 bg-gray-100 rounded-2xl" />
+            <div className="h-[400px] w-full bg-gray-100 rounded-3xl" />
         </div>
     );
 }

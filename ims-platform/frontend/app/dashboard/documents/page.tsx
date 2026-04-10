@@ -589,7 +589,7 @@ function ConfirmDeleteModal({ doc, onCancel, onConfirm }: { doc: any; onCancel: 
                 </div>
                 <h3 className="text-base font-bold text-gray-900 text-center mb-1">Delete Document?</h3>
                 <p className="text-sm text-gray-500 text-center mb-6">
-                    "<span className="font-semibold">{doc.title}</span>" will be permanently deleted. This action cannot be undone.
+                    &quot;<span className="font-semibold">{doc.title}</span>&quot; will be permanently deleted. This action cannot be undone.
                 </p>
                 <div className="flex gap-3">
                     <button onClick={onCancel} className="btn-secondary flex-1">Cancel</button>

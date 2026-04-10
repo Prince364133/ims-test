@@ -198,7 +198,7 @@ export default function PaymentsPage() {
                     <h2 className="font-bold text-sm uppercase tracking-wider">Universal Webhook Endpoint</h2>
                 </div>
                 <p className="text-sm text-indigo-700 leading-relaxed font-medium">
-                    Automate subscriptions securely by copying the active gateway endpoint below into your provider's dashboard webhook settings.
+                    Automate subscriptions securely by copying the active gateway endpoint below into your provider&apos;s dashboard webhook settings.
                 </p>
                 <div className="bg-white border border-indigo-200 rounded-2xl p-4 flex items-center justify-between group overflow-hidden">
                     <code className="text-xs font-mono text-slate-600 select-all truncate mr-4">

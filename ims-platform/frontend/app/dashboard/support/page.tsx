@@ -57,7 +57,7 @@ function NewTicketModal({ onClose, onSuccess }: any) {
                 <div className="flex items-center justify-between pb-2">
                     <div>
                         <h2 className="text-2xl font-extrabold text-slate-900 tracking-tighter">Raise Support Ticket</h2>
-                        <p className="text-xs text-slate-500 font-medium">Describe your issue and we'll get back to you shortly.</p>
+                        <p className="text-xs text-slate-500 font-medium">Describe your issue and we&apos;ll get back to you shortly.</p>
                     </div>
                     <button type="button" onClick={onClose} title="Close Modal" aria-label="Close" className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-colors">
                         <X className="w-6 h-6" />
@@ -334,7 +334,7 @@ export default function SupportPage() {
                                             <span className="text-[10px] text-slate-400 font-bold">{new Date(t.createdAt).toLocaleDateString()}</span>
                                         </div>
                                         <h3 className="text-xl font-bold text-slate-900 tracking-tight line-clamp-1">{t.subject}</h3>
-                                        <p className="text-sm text-slate-500 mt-2 line-clamp-1 font-medium italic">"{t.description}"</p>
+                                        <p className="text-sm text-slate-500 mt-2 line-clamp-1 font-medium italic">&quot;{t.description}&quot;</p>
                                     </div>
                                     <div className="mt-6">
                                         {expandedTicket === t._id ? <ChevronDown className="w-6 h-6 text-indigo-600" /> : <ChevronRight className="w-6 h-6 text-slate-300" />}

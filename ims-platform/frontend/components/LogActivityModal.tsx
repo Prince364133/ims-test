@@ -113,7 +113,7 @@ export default function LogActivityModal({ onClose, onSuccess }: Props) {
                             <p className="text-xs text-gray-500 font-medium">Record an interaction with a client</p>
                         </div>
                     </div>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
+                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors" aria-label="Close modal">
                         <X className="w-4 h-4 text-gray-500" />
                     </button>
                 </div>
@@ -128,6 +128,7 @@ export default function LogActivityModal({ onClose, onSuccess }: Props) {
                                     key={item.id}
                                     type="button"
                                     onClick={() => setType(item.id)}
+                                    aria-label={`Select ${item.label} activity type`}
                                     className={clsx(
                                         "flex flex-col items-center gap-2 p-3 rounded-xl border transition-all",
                                         type === item.id 
@@ -135,7 +136,7 @@ export default function LogActivityModal({ onClose, onSuccess }: Props) {
                                             : "border-gray-100 hover:bg-gray-50 text-gray-500"
                                     )}
                                 >
-                                    <item.icon className="w-5 h-5" />
+                                    <item.icon className="w-5 h-5" aria-hidden="true" />
                                     <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
                                 </button>
                             ))}
@@ -145,7 +146,7 @@ export default function LogActivityModal({ onClose, onSuccess }: Props) {
                     {/* Relation Selection */}
                     <div className="space-y-3">
                         <div className="flex items-center justify-between">
-                            <label className="label">Relate To</label>
+                            <label htmlFor="relationSearch" className="label">Relate To</label>
                             <div className="flex bg-gray-100 p-1 rounded-lg">
                                 {['lead', 'deal'].map(r => (
                                     <button
@@ -156,6 +157,7 @@ export default function LogActivityModal({ onClose, onSuccess }: Props) {
                                             setSelectedRelationId('');
                                             setSearchTerm('');
                                         }}
+                                        aria-label={`Relate to ${r}`}
                                         className={clsx(
                                             "px-3 py-1 text-[10px] font-bold uppercase rounded-md transition-all",
                                             relationType === r ? "bg-white text-indigo-600 shadow-sm" : "text-gray-500"
@@ -168,8 +170,9 @@ export default function LogActivityModal({ onClose, onSuccess }: Props) {
                         </div>
 
                         <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
                             <input
+                                id="relationSearch"
                                 type="text"
                                 placeholder={`Search for a ${relationType}...`}
                                 className="input pl-10 w-full"
@@ -179,7 +182,7 @@ export default function LogActivityModal({ onClose, onSuccess }: Props) {
                                     if (selectedRelationId) setSelectedRelationId('');
                                 }}
                             />
-                            {fetchingData && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-indigo-500 animate-spin" />}
+                            {fetchingData && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-indigo-500 animate-spin" aria-label="Searching..." />}
                             
                             {/* Suggestions List */}
                             {suggestions.length > 0 && !selectedRelationId && (
@@ -211,8 +214,9 @@ export default function LogActivityModal({ onClose, onSuccess }: Props) {
 
                     {/* Notes */}
                     <div>
-                        <label className="label">Activity Details</label>
+                        <label htmlFor="activityNotes" className="label">Activity Details</label>
                         <textarea
+                            id="activityNotes"
                             value={notes}
                             onChange={e => setNotes(e.target.value)}
                             placeholder="What happened during this interaction? Any follow-up items?"

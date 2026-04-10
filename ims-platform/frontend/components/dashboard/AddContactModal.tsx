@@ -89,7 +89,7 @@ export default function AddContactModal({ isOpen, onClose, onSuccess, contact }:
                         </h2>
                         <p className="text-gray-500 text-sm font-medium">Link people to corporate accounts and track details.</p>
                     </div>
-                    <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-2xl transition-all">
+                    <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-2xl transition-all" aria-label="Close modal">
                         <X className="w-5 h-5 text-gray-400" />
                     </button>
                 </div>
@@ -97,10 +97,11 @@ export default function AddContactModal({ isOpen, onClose, onSuccess, contact }:
                 <form onSubmit={handleSubmit} className="p-8 pt-4 space-y-6">
                     <div className="space-y-4">
                         <div className="relative group">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4 mb-1 block">Full Name</label>
+                            <label htmlFor="contactName" className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4 mb-1 block">Full Name</label>
                             <div className="relative">
                                 <User className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-600 transition-colors" />
                                 <input
+                                    id="contactName"
                                     required
                                     type="text"
                                     className="input w-full pl-11 bg-gray-50/50 border-gray-100 focus:bg-white transition-all"
@@ -113,8 +114,9 @@ export default function AddContactModal({ isOpen, onClose, onSuccess, contact }:
 
                         <div className="grid grid-cols-2 gap-4">
                             <div className="relative group">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4 mb-1 block">Role / Title</label>
+                                <label htmlFor="contactRole" className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4 mb-1 block">Role / Title</label>
                                 <input
+                                    id="contactRole"
                                     type="text"
                                     className="input w-full bg-gray-50/50 border-gray-100 focus:bg-white transition-all"
                                     placeholder="e.g. CTO"
@@ -123,10 +125,11 @@ export default function AddContactModal({ isOpen, onClose, onSuccess, contact }:
                                 />
                             </div>
                             <div className="relative group">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4 mb-1 block">Account</label>
+                                <label htmlFor="contactAccount" className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4 mb-1 block">Account</label>
                                 <div className="relative">
                                     <Building2 className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
                                     <select
+                                        id="contactAccount"
                                         required
                                         className="input w-full pl-11 bg-gray-50/50 border-gray-100 focus:bg-white appearance-none transition-all"
                                         value={formData.accountId}
@@ -142,10 +145,11 @@ export default function AddContactModal({ isOpen, onClose, onSuccess, contact }:
                         </div>
 
                         <div className="relative group">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4 mb-1 block">Email Address</label>
+                            <label htmlFor="contactEmail" className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4 mb-1 block">Email Address</label>
                             <div className="relative">
                                 <Mail className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-600 transition-colors" />
                                 <input
+                                    id="contactEmail"
                                     required
                                     type="email"
                                     className="input w-full pl-11 bg-gray-50/50 border-gray-100 focus:bg-white transition-all"
@@ -157,10 +161,11 @@ export default function AddContactModal({ isOpen, onClose, onSuccess, contact }:
                         </div>
 
                         <div className="relative group">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4 mb-1 block">Phone Number</label>
+                            <label htmlFor="contactPhone" className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-4 mb-1 block">Phone Number</label>
                             <div className="relative">
                                 <Phone className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-indigo-600 transition-colors" />
                                 <input
+                                    id="contactPhone"
                                     type="tel"
                                     className="input w-full pl-11 bg-gray-50/50 border-gray-100 focus:bg-white transition-all"
                                     placeholder="+1 (555) 000-0000"

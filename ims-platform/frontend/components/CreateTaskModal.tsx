@@ -90,41 +90,41 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
                         </div>
                         <h2 className="text-lg font-semibold text-gray-900">Create Task</h2>
                     </div>
-                    <button onClick={onClose} title="Close modal" className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
-                        <X className="w-4 h-4 text-gray-500" />
+                    <button onClick={onClose} aria-label="Close modal" title="Close modal" className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
+                        <X className="w-4 h-4 text-gray-500" aria-hidden="true" />
                     </button>
                 </div>
 
                 <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
                     <div>
-                        <label className="label">Task Title *</label>
+                        <label htmlFor="taskTitle" className="label">Task Title *</label>
                         <div className="relative">
-                            <CheckSquare className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                            <input value={form.title} onChange={set('title')} placeholder="What needs to be done?" className="input pl-9" required />
+                            <CheckSquare className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                            <input id="taskTitle" value={form.title} onChange={set('title')} placeholder="What needs to be done?" className="input pl-9" required />
                         </div>
                     </div>
 
                     <div>
-                        <label className="label">Description</label>
+                        <label htmlFor="taskDescription" className="label">Description</label>
                         <div className="relative">
-                            <AlignLeft className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
-                            <textarea value={form.description} onChange={set('description')} placeholder="Add more details..." rows={3} className="input pl-9 resize-none" />
+                            <AlignLeft className="absolute left-3 top-3 w-4 h-4 text-gray-400" aria-hidden="true" />
+                            <textarea id="taskDescription" value={form.description} onChange={set('description')} placeholder="Add more details..." rows={3} className="input pl-9 resize-none" />
                         </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
                         {!projectId && (
                             <div>
-                                <label className="label">Project</label>
-                                <select value={form.projectId} onChange={set('projectId')} className="select" title="Select project">
+                                <label htmlFor="taskProject" className="label">Project</label>
+                                <select id="taskProject" value={form.projectId} onChange={set('projectId')} className="select" title="Select project">
                                     <option value="">No project</option>
                                     {projects.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
                                 </select>
                             </div>
                         )}
                         <div className={clsx(!projectId ? "col-span-1" : "col-span-2")}>
-                            <label className="label">Assignee</label>
-                            <select value={form.assigneeId} onChange={set('assigneeId')} className="select" title="Select assignee">
+                            <label htmlFor="taskAssignee" className="label">Assignee</label>
+                            <select id="taskAssignee" value={form.assigneeId} onChange={set('assigneeId')} className="select" title="Select assignee">
                                 <option value="">Unassigned</option>
                                 {availableAssignees.map((u: any) => <option key={u._id} value={u._id}>{u.name}</option>)}
                             </select>
@@ -167,14 +167,14 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Priority</label>
-                            <select value={form.priority} onChange={set('priority')} className="select" title="Select priority">
+                            <label htmlFor="taskPriority" className="label">Priority</label>
+                            <select id="taskPriority" value={form.priority} onChange={set('priority')} className="select" title="Select priority">
                                 {PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
                             </select>
                         </div>
                         <div>
-                            <label className="label">Status</label>
-                            <select value={form.status} onChange={set('status')} className="select" title="Select status">
+                            <label htmlFor="taskStatus" className="label">Status</label>
+                            <select id="taskStatus" value={form.status} onChange={set('status')} className="select" title="Select status">
                                 {STATUSES.map(s => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
                             </select>
                         </div>
@@ -182,15 +182,16 @@ export default function CreateTaskModal({ onClose, onSuccess, projectId }: Props
 
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Due Date</label>
+                            <label htmlFor="taskDueDate" className="label">Due Date</label>
                             <div className="relative">
-                                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <input value={form.dueDate} onChange={set('dueDate')} type="date" className="input pl-9" title="Due date" />
+                                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                <input id="taskDueDate" value={form.dueDate} onChange={set('dueDate')} type="date" className="input pl-9" title="Due date" />
                             </div>
                         </div>
                         <div>
-                            <label className="label">Est. Hours</label>
+                            <label htmlFor="taskEstHours" className="label">Est. Hours</label>
                             <input 
+                                id="taskEstHours"
                                 value={form.estimatedHours || ''} 
                                 onChange={set('estimatedHours')} 
                                 type="number" 

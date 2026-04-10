@@ -186,13 +186,14 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                 onChange={(e) => setTitle(e.target.value)}
                                 className="flex-1 text-lg font-bold text-gray-900 bg-transparent border-0 outline-none placeholder-gray-300 focus:ring-0 p-0"
                                 placeholder="Task title"
+                                aria-label="Task title"
                             />
                         ) : (
                             <h2 className="flex-1 text-lg font-bold text-gray-900">{title}</h2>
                         )}
                     </div>
-                    <button onClick={onClose} title="Close modal" className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors flex-shrink-0">
-                        <X className="w-4 h-4 text-gray-500" />
+                    <button onClick={onClose} aria-label="Close modal" title="Close modal" className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 transition-colors flex-shrink-0">
+                        <X className="w-4 h-4 text-gray-500" aria-hidden="true" />
                     </button>
                 </div>
 
@@ -205,17 +206,17 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                         <div className="flex flex-col lg:flex-row gap-0">
                             {/* Main: Description */}
                             <div className="flex-1 p-6 lg:border-r border-gray-100">
-                                <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
-                                    <AlignLeft className="w-3.5 h-3.5" />Description
+                                <label htmlFor="taskDescription" className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+                                    <AlignLeft className="w-3.5 h-3.5" aria-hidden="true" />Description
                                 </label>
                                 {canEdit ? (
                                     <textarea
+                                        id="taskDescription"
                                         value={description}
                                         onChange={(e) => setDescription(e.target.value)}
                                         placeholder="Add a description..."
                                         rows={6}
                                         className="w-full text-sm text-gray-700 bg-gray-50 rounded-xl p-3 border border-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-300 resize-none transition-all placeholder-gray-300"
-                                        title="Task description"
                                     />
                                 ) : (
                                     <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{description || 'No description provided.'}</p>
@@ -334,11 +335,12 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
 
                                 {/* Assignee */}
                                 <div>
-                                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
-                                        <User className="w-3 h-3" />Assignee
+                                    <label htmlFor="taskAssignee" className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+                                        <User className="w-3 h-3" aria-hidden="true" />Assignee
                                     </label>
                                     {canEdit ? (
                                         <select
+                                            id="taskAssignee"
                                             value={assigneeId}
                                             onChange={(e) => setAssigneeId(e.target.value)}
                                             className="select w-full text-sm"
@@ -381,11 +383,12 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
 
                                 {/* Due Date */}
                                 <div>
-                                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
-                                        <Calendar className="w-3 h-3" />Due Date
+                                    <label htmlFor="taskDueDate" className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+                                        <Calendar className="w-3 h-3" aria-hidden="true" />Due Date
                                     </label>
                                     {canEdit ? (
                                         <input
+                                            id="taskDueDate"
                                             type="date"
                                             value={dueDate}
                                             onChange={(e) => setDueDate(e.target.value)}
@@ -399,11 +402,12 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
 
                                 {/* Estimated Hours */}
                                 <div>
-                                    <label className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
-                                        <Clock className="w-3 h-3" />Est. Hours
+                                    <label htmlFor="taskEstHours" className="text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+                                        <Clock className="w-3 h-3" aria-hidden="true" />Est. Hours
                                     </label>
                                     {canEdit ? (
                                         <input
+                                            id="taskEstHours"
                                             type="number"
                                             min="0"
                                             value={estimatedHours}
@@ -447,6 +451,7 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                         <div className="flex gap-2">
                                             <div className="flex-1">
                                                 <input
+                                                    id="logHours"
                                                     type="number"
                                                     value={logHours}
                                                     onChange={(e) => setLogHours(e.target.value)}
@@ -458,18 +463,21 @@ export default function TaskDetailModal({ taskId, onClose, onUpdated, onDeleted 
                                             <button
                                                 onClick={handleLogTime}
                                                 disabled={isLogging}
+                                                aria-label="Log time"
                                                 title="Log time"
                                                 className="bg-indigo-600 text-white p-2 rounded-lg hover:bg-indigo-700 transition-all disabled:opacity-50 shadow-sm"
                                             >
-                                                {isLogging ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                                {isLogging ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" aria-hidden="true" />}
                                             </button>
                                         </div>
                                         <input
+                                            id="logDescription"
                                             type="text"
                                             value={logDescription}
                                             onChange={(e) => setLogDescription(e.target.value)}
                                             placeholder="What did you do?"
                                             title="Log description"
+                                            aria-label="Log description"
                                             className="w-full text-xs bg-white border border-gray-200 rounded-lg py-2 px-3 outline-none focus:ring-2 focus:ring-indigo-500/20"
                                         />
                                         

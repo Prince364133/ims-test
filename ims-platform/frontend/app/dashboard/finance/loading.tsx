@@ -7,7 +7,10 @@ export default function Loading() {
                     <div key={i} className="h-24 bg-gray-100 rounded-2xl" />
                 ))}
             </div>
-            <div className="h-64 bg-gray-100 rounded-2xl" />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="h-[300px] bg-gray-100 rounded-3xl" />
+                <div className="h-[300px] bg-gray-100 rounded-3xl" />
+            </div>
         </div>
     );
 }

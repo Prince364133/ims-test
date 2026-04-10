@@ -81,8 +81,8 @@ export default function AddEmployeeModal({ onClose, onSuccess, editUser }: Props
                         </div>
                         <h2 className="text-lg font-semibold text-gray-900">{isEdit ? 'Edit Employee' : 'Add Employee'}</h2>
                     </div>
-                    <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
-                        <X className="w-4 h-4 text-gray-500" />
+                    <button onClick={onClose} aria-label="Close modal" className="w-8 h-8 rounded-lg hover:bg-gray-100 flex items-center justify-center transition-colors">
+                        <X className="w-4 h-4 text-gray-500" aria-hidden="true" />
                     </button>
                 </div>
 
@@ -91,37 +91,37 @@ export default function AddEmployeeModal({ onClose, onSuccess, editUser }: Props
                     {/* Name + Email */}
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Full Name *</label>
+                            <label htmlFor="employeeName" className="label">Full Name *</label>
                             <div className="relative">
-                                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <input value={form.name} onChange={set('name')} placeholder="John Doe" className="input pl-9" required />
+                                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                <input id="employeeName" value={form.name} onChange={set('name')} placeholder="John Doe" className="input pl-9" required />
                             </div>
                         </div>
                         <div>
-                            <label className="label">Email *</label>
+                            <label htmlFor="employeeEmail" className="label">Email *</label>
                             <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <input value={form.email} onChange={set('email')} type="email" placeholder="john@company.com" className="input pl-9" required disabled={isEdit} />
+                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                <input id="employeeEmail" value={form.email} onChange={set('email')} type="email" placeholder="john@company.com" className="input pl-9" required disabled={isEdit} />
                             </div>
                         </div>
                     </div>
 
                     {/* Employee ID */}
                     <div>
-                        <label className="label">Employee ID (Optional)</label>
+                        <label htmlFor="employeeId" className="label">Employee ID (Optional)</label>
                         <div className="relative">
-                            <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                            <input value={form.employeeId} onChange={set('employeeId')} placeholder="EMP-0001" className="input pl-9" />
+                            <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                            <input id="employeeId" value={form.employeeId} onChange={set('employeeId')} placeholder="EMP-0001" className="input pl-9" />
                         </div>
                     </div>
 
                     {/* Password */}
                     {!isEdit && (
                         <div>
-                            <label className="label">Password *</label>
+                            <label htmlFor="employeePassword" className="label">Password *</label>
                             <div className="relative">
-                                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <input value={form.password} onChange={set('password')} type="password" placeholder="Minimum 8 characters" className="input pl-9" />
+                                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                <input id="employeePassword" value={form.password} onChange={set('password')} type="password" placeholder="Minimum 8 characters" className="input pl-9" />
                             </div>
                         </div>
                     )}
@@ -130,7 +130,7 @@ export default function AddEmployeeModal({ onClose, onSuccess, editUser }: Props
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className="label">Roles *</label>
-                            <div className="flex flex-wrap gap-2 pt-1">
+                            <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label="Employee roles">
                                 {['admin', 'manager', 'hr', 'employee', 'client'].map(r => (
                                     <label key={r} className={clsx(
                                         'flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-all uppercase',
@@ -142,7 +142,7 @@ export default function AddEmployeeModal({ onClose, onSuccess, editUser }: Props
                                             type="checkbox"
                                             checked={form.roles.includes(r as any)}
                                             onChange={() => toggleRole(r)}
-                                            className="hidden"
+                                            className="sr-only"
                                         />
                                         {r}
                                     </label>
@@ -150,8 +150,8 @@ export default function AddEmployeeModal({ onClose, onSuccess, editUser }: Props
                             </div>
                         </div>
                         <div>
-                            <label className="label">Department</label>
-                            <select value={form.department} onChange={set('department')} className="select">
+                            <label htmlFor="employeeDept" className="label">Department</label>
+                            <select id="employeeDept" value={form.department} onChange={set('department')} className="select">
                                 <option value="">Select department</option>
                                 {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
                             </select>
@@ -161,44 +161,44 @@ export default function AddEmployeeModal({ onClose, onSuccess, editUser }: Props
                     {/* Position + Phone */}
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Position / Title</label>
+                            <label htmlFor="employeePosition" className="label">Position / Title</label>
                             <div className="relative">
-                                <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <input value={form.position} onChange={set('position')} placeholder="Software Engineer" className="input pl-9" />
+                                <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                <input id="employeePosition" value={form.position} onChange={set('position')} placeholder="Software Engineer" className="input pl-9" />
                             </div>
                         </div>
                         <div>
-                            <label className="label">Phone</label>
-                            <input value={form.phone} onChange={set('phone')} placeholder="+91 9876543210" className="input" />
+                            <label htmlFor="employeePhone" className="label">Phone</label>
+                            <input id="employeePhone" value={form.phone} onChange={set('phone')} placeholder="+91 9876543210" className="input" />
                         </div>
                     </div>
 
                     {/* Emergency Contact + Leave Balance */}
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Emergency Contact</label>
-                            <input value={form.emergencyContact} onChange={set('emergencyContact')} placeholder="Name - Phone" className="input" />
+                            <label htmlFor="employeeEmergency" className="label">Emergency Contact</label>
+                            <input id="employeeEmergency" value={form.emergencyContact} onChange={set('emergencyContact')} placeholder="Name - Phone" className="input" />
                         </div>
                         <div>
-                            <label className="label">Leave Balance (Days)</label>
-                            <input value={form.leaveBalance} onChange={set('leaveBalance')} type="number" className="input" />
+                            <label htmlFor="employeeLeave" className="label">Leave Balance (Days)</label>
+                            <input id="employeeLeave" value={form.leaveBalance} onChange={set('leaveBalance')} type="number" className="input" />
                         </div>
                     </div>
 
                     {/* Salary + Joining */}
                     <div className="grid grid-cols-2 gap-3">
                         <div>
-                            <label className="label">Monthly Salary (₹)</label>
+                            <label htmlFor="employeeSalary" className="label">Monthly Salary (₹)</label>
                             <div className="relative">
-                                <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <input value={form.salary} onChange={set('salary')} type="number" placeholder="50000" className="input pl-9" />
+                                <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                <input id="employeeSalary" value={form.salary} onChange={set('salary')} type="number" placeholder="50000" className="input pl-9" />
                             </div>
                         </div>
                         <div>
-                            <label className="label">Joining Date</label>
+                            <label htmlFor="employeeJoining" className="label">Joining Date</label>
                             <div className="relative">
-                                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                                <input value={form.joiningDate} onChange={set('joiningDate')} type="date" className="input pl-9" />
+                                <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
+                                <input id="employeeJoining" value={form.joiningDate} onChange={set('joiningDate')} type="date" className="input pl-9" />
                             </div>
                         </div>
                     </div>

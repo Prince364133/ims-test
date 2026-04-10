@@ -141,7 +141,7 @@ export default function TicketsPage() {
                 <div className="text-center py-20 bg-white rounded-3xl border border-gray-100 shadow-sm">
                     <Ticket className="w-12 h-12 text-gray-300 mx-auto mb-4" />
                     <h3 className="text-xl font-bold text-gray-900 mb-2">No tickets found</h3>
-                    <p className="text-gray-500">You haven't raised any support tickets yet.</p>
+                    <p className="text-gray-500">You haven&apos;t raised any support tickets yet.</p>
                 </div>
             ) : (
                 <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
