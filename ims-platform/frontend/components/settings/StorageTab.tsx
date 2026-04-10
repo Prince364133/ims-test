@@ -249,7 +249,7 @@ export default function StorageTab() {
                                         <h4 className="text-sm font-black text-indigo-900 uppercase tracking-tight">Setup Instructions</h4>
                                         <ol className="text-xs text-indigo-800 space-y-2 list-decimal list-inside opacity-90 font-medium leading-relaxed">
                                             <li>Login to your <a href="https://console.cloudinary.com/" target="_blank" rel="noopener noreferrer" className="underline font-black hover:text-indigo-600 inline-flex items-center gap-1 transition-colors">Cloudinary Console <ExternalLink className="w-3 h-3" /></a></li>
-                                            <li>On the <b>Dashboard</b>, find "Account Details" section.</li>
+                                            <li>On the <b>Dashboard</b>, find &quot;Account Details&quot; section.</li>
                                             <li>Copy and paste the <b>Cloud Name</b>, <b>API Key</b>, and <b>API Secret</b> above.</li>
                                         </ol>
                                     </div>

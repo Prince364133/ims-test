@@ -115,7 +115,7 @@ export default function WebsiteAnalyticsPage() {
                         <Globe className="w-6 h-6 text-indigo-600" />
                         Website Analytics
                     </h1>
-                    <p className="page-subtitle">Track your platform's traffic and user behavior via Plausible</p>
+                    <p className="page-subtitle">Track your platform&apos;s traffic and user behavior via Plausible</p>
                 </div>
 
                 <div className="flex items-center gap-3">

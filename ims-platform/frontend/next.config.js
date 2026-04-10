@@ -2,7 +2,7 @@ const nextConfig = {
     reactStrictMode: true,
     output: 'standalone',
     poweredByHeader: false,
-    outputFileTracingRoot: require('path').join(__dirname, '../../'), // Root of IMS-SYSTEM
+    outputFileTracingRoot: __dirname,
     experimental: {
         optimizePackageImports: ['lucide-react', 'framer-motion', 'axios'],
     },

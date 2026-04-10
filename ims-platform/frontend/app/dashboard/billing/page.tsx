@@ -28,7 +28,7 @@ function PlanDetailsModal({ plan, isOpen, onClose, onSelect }: any) {
                 </div>
                 <div className="p-8 space-y-6">
                     <div>
-                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">What's Included</p>
+                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">What&apos;s Included</p>
                         <div className="grid grid-cols-1 gap-3">
                             <div className="flex items-center gap-3 text-slate-700">
                                 <div className="w-6 h-6 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
@@ -281,7 +281,7 @@ export default function BillingPage() {
             )}
 
             {/* Available Plans */}
-            {(isExpired || status === 'mandate_pending' || true) && (
+            {(isExpired || status === 'mandate_pending') && (
                 <div>
                     <h2 className="text-lg font-bold text-gray-900 mb-4">Available Plans</h2>
                     {plans.length === 0 ? (

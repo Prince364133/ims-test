@@ -243,7 +243,7 @@ function WorkspaceSetup() {
                         Welcome to {company?.companyName || 'your modern workspace'}
                     </h2>
                     <p className="mt-3 text-lg text-gray-500 max-w-xl mx-auto">
-                        Let's personalize your experience. We'll set up the tools and modules that best fit your business.
+                        Let&apos;s personalize your experience. We&apos;ll set up the tools and modules that best fit your business.
                     </p>
                 </div>
 
@@ -303,7 +303,7 @@ function WorkspaceSetup() {
                                 className="p-8 sm:p-12 h-full flex flex-col"
                             >
                                 <button onClick={handleBack} className="text-sm font-medium text-gray-400 hover:text-gray-600 mb-6 w-max">&larr; Back</button>
-                                <h3 className="text-xl font-bold text-gray-900 mb-6">What's your team size?</h3>
+                                <h3 className="text-xl font-bold text-gray-900 mb-6">What&apos;s your team size?</h3>
                                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-8">
                                     {TEAM_SIZES.map(size => (
                                         <button
@@ -474,7 +474,7 @@ function WorkspaceSetup() {
                                     <div className="absolute inset-0 bg-green-400 rounded-full animate-ping opacity-20" />
                                     <CheckCircle2 className="w-12 h-12 text-green-600 relative z-10" />
                                 </div>
-                                <h3 className="text-3xl font-black text-gray-900 mb-4">You're all set!</h3>
+                                <h3 className="text-3xl font-black text-gray-900 mb-4">You&apos;re all set!</h3>
                                 <p className="text-lg text-gray-500 max-w-md mx-auto mb-10 leading-relaxed">
                                     Your {platform?.platformName || 'system'} workspace has been configured and optimized for your team. You can invite members and adjust settings anytime from the dashboard.
                                 </p>

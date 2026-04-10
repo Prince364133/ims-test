@@ -94,7 +94,7 @@ export default function DocumentAIChatModal({ document: doc, onClose }: Document
                             <div className="w-16 h-16 rounded-3xl bg-white shadow-xl flex items-center justify-center mb-2 animate-bounce cursor-default">
                                 <Sparkles className="w-8 h-8 text-indigo-500" />
                             </div>
-                            <h3 className="text-xl font-bold text-gray-800">Hello! I've read this document.</h3>
+                            <h3 className="text-xl font-bold text-gray-800">Hello! I&apos;ve read this document.</h3>
                             <p className="text-sm text-gray-500 leading-relaxed">
                                 I can help you understand the contents, extract key dates, summarize sections, or help you draft a reply. What would you like to know?
                             </p>

@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState } from 'react';
 import api from '../../lib/api';
@@ -148,7 +148,7 @@ export default function EmployeeDashboard({ userName }: { userName?: string }) {
             {/* Greeting Header */}
             <div className="page-header">
                 <h1 className="page-title">My Workspace</h1>
-                <p className="page-subtitle">Welcome back, {userName?.split(' ')[0] || 'there'}! Here's your personal overview.</p>
+                <p className="page-subtitle">Welcome back, {userName?.split(' ')[0] || 'there'}! Here&apos;s your personal overview.</p>
             </div>
 
             {/* Overdue Tasks Alert */}
@@ -616,7 +616,7 @@ export default function EmployeeDashboard({ userName }: { userName?: string }) {
                         <div className="flex items-center justify-between mb-4">
                             <h3 className="font-bold text-gray-900 flex items-center gap-2">
                                 <Clock className="w-4 h-4 text-emerald-500" />
-                                Today's Attendance
+                                Today&apos;s Attendance
                             </h3>
                             {data.attendance?.today?.shiftStatus && (
                                 <span className={clsx(

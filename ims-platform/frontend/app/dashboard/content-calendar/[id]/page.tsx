@@ -224,7 +224,7 @@ export default function CalendarDetailView() {
                     
                     <div className="flex-shrink-0 bg-gray-50 p-4 rounded-xl border border-gray-100 w-full md:w-72">
                         <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-3">Goal Focus</h3>
-                        <p className="text-sm text-gray-600 mb-4 italic">"{calendar.engagementGoal}"</p>
+                        <p className="text-sm text-gray-600 mb-4 italic">&quot;{calendar.engagementGoal}&quot;</p>
                         <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-2">Pillars</h3>
                         <ul className="text-sm text-gray-600 list-disc list-inside">
                             {calendar.contentPillars.map(pillar => <li key={pillar}>{pillar}</li>)}

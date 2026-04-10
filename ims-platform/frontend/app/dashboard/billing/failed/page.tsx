@@ -21,7 +21,7 @@ export default function PaymentFailedPage() {
 
             <h1 className="text-4xl font-black text-slate-900 mb-4 tracking-tight">Payment Failed</h1>
             <p className="text-lg text-slate-500 mb-10 max-w-md mx-auto leading-relaxed">
-                We couldn't process your payment. Don't worry, no funds were deducted from your account.
+                We couldn&apos;t process your payment. Don&apos;t worry, no funds were deducted from your account.
             </p>
 
             <div className="bg-white border-2 border-rose-50 rounded-3xl p-8 mb-10 text-left relative overflow-hidden">

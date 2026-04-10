@@ -342,7 +342,7 @@ function CheckoutContent() {
                             </button>
 
                             <p className="text-center text-[10px] text-white/30 font-medium">
-                                By clicking "Complete Purchase", you agree to our Terms of Service and Refund Policy.
+                                By clicking &quot;Complete Purchase&quot;, you agree to our Terms of Service and Refund Policy.
                             </p>
                         </div>
                     </div>
