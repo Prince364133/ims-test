@@ -161,21 +161,27 @@ function Sidebar({ isCollapsed, setIsCollapsed, isHovered, setIsHovered }: Sideb
         }
     }, [user, pathname, router]);
 
+    const fetchTimerRef = useRef<NodeJS.Timeout | null>(null);
+
     const fetchPreferences = async () => {
         if (!user) return;
-        // Debounce protection: don't fetch if already loading favs within a short window
-        // (Simple implementation: skip if isLoadingFavs is true and already has data)
-        if (isLoadingFavs && favorites.length > 0) return;
         
-        try {
-            const res = await api.get('/api/user-preferences');
-            setFavorites(res.data.favorites || []);
-            setRecentItems(res.data.recentItems || []);
-        } catch (error) {
-            console.error('Fetch preferences error:', error);
-        } finally {
-            setIsLoadingFavs(false);
+        // Debounce protection: Clear existing timer
+        if (fetchTimerRef.current) {
+            clearTimeout(fetchTimerRef.current);
         }
+
+        fetchTimerRef.current = setTimeout(async () => {
+            try {
+                const res = await api.get('/api/user-preferences');
+                setFavorites(res.data.favorites || []);
+                setRecentItems(res.data.recentItems || []);
+            } catch (error) {
+                console.error('Fetch preferences error:', error);
+            } finally {
+                setIsLoadingFavs(false);
+            }
+        }, 300); // 300ms debounce
     };
 
     const handleUnpin = async (recordId: string, type: string) => {

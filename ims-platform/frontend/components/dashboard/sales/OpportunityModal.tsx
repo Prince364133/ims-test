@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { X, DollarSign, Calendar, Briefcase, ChevronDown, CheckCircle, Info } from 'lucide-react';
 import api from '../../../lib/api';
 import toast from 'react-hot-toast';
-import moment from 'moment';
+import { format, addDays, parseISO } from 'date-fns';
 import clsx from 'clsx';
 
 interface OpportunityModalProps {
@@ -27,7 +27,7 @@ export default function OpportunityModal({ isOpen, onClose, onSuccess, editingOp
         value: 0,
         stage: 'Lead',
         probability: 10,
-        expectedCloseDate: moment().add(30, 'days').format('YYYY-MM-DD'),
+        expectedCloseDate: format(addDays(new Date(), 30), 'yyyy-MM-dd'),
         notes: '',
         priorityScore: 50,
         engagementScore: 50
@@ -43,7 +43,7 @@ export default function OpportunityModal({ isOpen, onClose, onSuccess, editingOp
                     value: editingOpportunity.value || 0,
                     stage: editingOpportunity.stage || 'Lead',
                     probability: editingOpportunity.probability || 10,
-                    expectedCloseDate: editingOpportunity.expectedCloseDate ? moment(editingOpportunity.expectedCloseDate).format('YYYY-MM-DD') : moment().add(30, 'days').format('YYYY-MM-DD'),
+                    expectedCloseDate: editingOpportunity.expectedCloseDate ? format(parseISO(editingOpportunity.expectedCloseDate), 'yyyy-MM-dd') : format(addDays(new Date(), 30), 'yyyy-MM-dd'),
                     notes: editingOpportunity.notes || '',
                     priorityScore: editingOpportunity.priorityScore || 50,
                     engagementScore: editingOpportunity.engagementScore || 50
@@ -55,7 +55,7 @@ export default function OpportunityModal({ isOpen, onClose, onSuccess, editingOp
                     value: 0,
                     stage: 'Lead',
                     probability: 10,
-                    expectedCloseDate: moment().add(30, 'days').format('YYYY-MM-DD'),
+                    expectedCloseDate: format(addDays(new Date(), 30), 'yyyy-MM-dd'),
                     notes: '',
                     priorityScore: 50,
                     engagementScore: 50

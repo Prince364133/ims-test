@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import api from '../../../../lib/api';
 import toast from 'react-hot-toast';
-import moment from 'moment';
+import { format, formatDistanceToNow, parseISO, addDays } from 'date-fns';
 import clsx from 'clsx';
 import { useAuth } from '../../../../lib/auth-context';
 
@@ -28,7 +28,7 @@ export default function QuotesPage() {
     const [clients, setClients] = useState<any[]>([]);
     const [opportunities, setOpportunities] = useState<any[]>([]);
     const [formData, setFormData] = useState({
-        validUntil: moment().add(30, 'days').format('YYYY-MM-DD'),
+        validUntil: format(addDays(new Date(), 30), 'yyyy-MM-dd'),
         notes: '',
         clientId: '',
         opportunityId: '',
@@ -123,7 +123,7 @@ export default function QuotesPage() {
         setFormData({
             clientId: quote.clientId?._id || '',
             opportunityId: quote.opportunityId?._id || '',
-            validUntil: moment(quote.validUntil).format('YYYY-MM-DD'),
+            validUntil: format(parseISO(quote.validUntil), 'yyyy-MM-dd'),
             notes: quote.notes || '',
             items: quote.items.map((i: any) => ({ ...i })),
             discount: quote.discount || 0
@@ -214,7 +214,7 @@ export default function QuotesPage() {
                     onClick={() => {
                         setEditingId(null);
                         setFormData({
-                            validUntil: moment().add(30, 'days').format('YYYY-MM-DD'),
+                            validUntil: format(addDays(new Date(), 30), 'yyyy-MM-dd'),
                             notes: '',
                             clientId: '',
                             opportunityId: '',
@@ -282,10 +282,10 @@ export default function QuotesPage() {
                                         <td className="p-4">
                                             <div className="flex items-center gap-2 text-sm text-gray-900">
                                                 <Calendar className="w-4 h-4 text-gray-400" />
-                                                {moment(quote.createdAt).format('MMM D, YYYY')}
+                                                {format(parseISO(quote.createdAt), 'MMM d, yyyy')}
                                             </div>
                                             <div className="text-xs text-gray-500 mt-1">
-                                                Valid until: {moment(quote.validUntil).format('MMM D, YYYY')}
+                                                Valid until: {format(parseISO(quote.validUntil), 'MMM d, yyyy')}
                                             </div>
                                         </td>
                                         <td className="p-4 text-sm text-gray-700">

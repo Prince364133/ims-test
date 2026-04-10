@@ -10,7 +10,7 @@ import {
 import api from '../../../../../lib/api';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
-import moment from 'moment';
+import { format, formatDistanceToNow, parseISO, isValid } from 'date-fns';
 
 export default function ContactDetailPage({ params }: { params: { id: string } }) {
     const router = useRouter();
@@ -122,7 +122,7 @@ export default function ContactDetailPage({ params }: { params: { id: string } }
                                 <Calendar className="w-5 h-5 text-gray-400 mt-0.5" />
                                 <div>
                                     <p className="text-sm font-medium text-gray-900">
-                                        {contact.lastContacted ? moment(contact.lastContacted).format('MMM Do YYYY') : 'Never'}
+                                        {contact.lastContacted ? format(parseISO(contact.lastContacted), 'MMM do yyyy') : 'Never'}
                                     </p>
                                     <p className="text-xs text-gray-500">Last Contacted</p>
                                 </div>
@@ -192,7 +192,7 @@ export default function ContactDetailPage({ params }: { params: { id: string } }
                                                     </span>
                                                     <span className="text-gray-300">•</span>
                                                     <span className="text-xs text-gray-500 flex items-center gap-1">
-                                                        <Clock className="w-3 h-3" /> {moment(opp.expectedCloseDate).format('MMM D, YYYY')}
+                                                        <div className="text-sm font-medium text-gray-900">{format(parseISO(opp.expectedCloseDate), 'MMM d, yyyy')}</div>
                                                     </span>
                                                 </div>
                                             </div>
@@ -229,7 +229,7 @@ export default function ContactDetailPage({ params }: { params: { id: string } }
                                                 {act.type}
                                                 <span className="text-gray-500 font-normal ml-2">by {act.owner?.name || 'Unknown'}</span>
                                             </p>
-                                            <span className="text-xs text-gray-400">{moment(act.timestamp).fromNow()}</span>
+                                            <span className="text-xs text-gray-400">{formatDistanceToNow(parseISO(act.timestamp), { addSuffix: true })}</span>
                                         </div>
                                         {act.notes && (
                                             <p className="text-sm text-gray-600 bg-gray-50 p-3 rounded-xl mt-2 border border-gray-100">

@@ -22,29 +22,43 @@ export interface SubscriptionStatus {
     refresh: () => void;
 }
 
-export function useSubscription(): SubscriptionStatus {
-    const [data, setData] = useState<Omit<SubscriptionStatus, 'loading' | 'refresh'>>({
-        subscription: null,
-        plan: null,
-        daysLeft: 999,
-        isExpired: false,
-        isWarning: false,
-        isTrialing: false,
-        status: 'trial',
-        paymentsEnabled: false,
-        currency: 'INR',
-        dataDeletionDate: null,
-        mandateStatus: 'pending',
-        autopayEnabled: false,
-        autopayFailCount: 0,
-        nextChargeDate: null,
-    });
-    const [loading, setLoading] = useState(true);
+let cachedSubscriptionData: any = null;
+let cacheTimestamp: number = 0;
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
-    const fetchStatus = useCallback(async () => {
+export function useSubscription(): SubscriptionStatus {
+    const [data, setData] = useState<Omit<SubscriptionStatus, 'loading' | 'refresh'>>(
+        cachedSubscriptionData || {
+            subscription: null,
+            plan: null,
+            daysLeft: 999,
+            isExpired: false,
+            isWarning: false,
+            isTrialing: false,
+            status: 'trial',
+            paymentsEnabled: false,
+            currency: 'INR',
+            dataDeletionDate: null,
+            mandateStatus: 'pending',
+            autopayEnabled: false,
+            autopayFailCount: 0,
+            nextChargeDate: null,
+        }
+    );
+    const [loading, setLoading] = useState(!cachedSubscriptionData);
+
+    const fetchStatus = useCallback(async (force = false) => {
+        const now = Date.now();
+        if (!force && cachedSubscriptionData && (now - cacheTimestamp < CACHE_TTL)) {
+            setLoading(false);
+            return;
+        }
+
         try {
             const { data: res } = await api.get('/api/billing');
             setData(res);
+            cachedSubscriptionData = res;
+            cacheTimestamp = now;
         } catch {
             // Network error or subscription expired — fail gracefully
         } finally {
@@ -52,7 +66,9 @@ export function useSubscription(): SubscriptionStatus {
         }
     }, []);
 
-    useEffect(() => { fetchStatus(); }, [fetchStatus]);
+    useEffect(() => { 
+        fetchStatus(); 
+    }, [fetchStatus]);
 
-    return { ...data, loading, refresh: fetchStatus };
+    return { ...data, loading, refresh: () => fetchStatus(true) };
 }

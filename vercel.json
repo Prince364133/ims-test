@@ -1,6 +1,6 @@
 {
-  "buildCommand": "next build",
-  "installCommand": "pnpm install",
+  "buildCommand": "pnpm run build",
+  "installCommand": "pnpm install --frozen-lockfile",
   "framework": "nextjs",
   "outputDirectory": ".next",
   "rootDirectory": "ims-platform/frontend"

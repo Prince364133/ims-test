@@ -1,4 +1,5 @@
 import axios from 'axios';
+import toast from 'react-hot-toast';
 import { updateSocketAuth } from './socket';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -125,25 +126,25 @@ api.interceptors.response.use(
             }
         }
 
-        // Handle Storage Isolation Block
         if (error.response?.status === 403 && error.response?.data?.error === 'STORAGE_NOT_CONFIGURED') {
-            const toast = require('react-hot-toast').default;
-            toast.error((t: any) => (
-                <div className="flex flex-col gap-2">
-                    <span className="font-semibold text-sm">{error.response.data.message || 'Storage Not Configured'}</span>
-                    <button 
-                        onClick={() => {
-                            toast.dismiss(t.id);
-                            window.location.href = '/dashboard/settings/global-configs'; // This is where storage is
-                        }}
-                        className="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold w-fit hover:bg-indigo-700 transition-colors"
-                    >
-                        Configure Storage Now
-                    </button>
-                </div>
-            ), { duration: 6000 });
+            if (typeof window !== 'undefined') {
+                toast.error((t: any) => (
+                    <div className="flex flex-col gap-2">
+                        <span className="font-semibold text-sm">{error.response.data.message || 'Storage Not Configured'}</span>
+                        <button 
+                            onClick={() => {
+                                toast.dismiss(t.id);
+                                window.location.href = '/dashboard/settings/global-configs'; // This is where storage is
+                            }}
+                            className="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold w-fit hover:bg-indigo-700 transition-colors"
+                        >
+                            Configure Storage
+                        </button>
+                    </div>
+                ), { duration: 10000 });
+            }
+            return Promise.reject(error);
         }
-
         return Promise.reject(error);
     }
 );
