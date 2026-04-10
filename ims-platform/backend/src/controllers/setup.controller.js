@@ -377,7 +377,7 @@ exports.configureTenant = async (req, res) => {
                 $set: {
                     name: company.adminName,
                     email: company.adminEmail.toLowerCase(),
-                    password: company.adminPasswordHash,
+                    password: undefined, // Admin credentials stored ONLY in System DB (IMS)
                     role: company.adminRole || 'admin',
                     roles: [company.adminRole || 'admin'],
                     isActive: true,

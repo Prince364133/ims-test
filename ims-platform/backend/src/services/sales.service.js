@@ -10,9 +10,16 @@ class SalesService {
     // ------------------------------------------------------------------------
 
     // [1] Lead Scoring: (CompanySize × W1) + (IndustryMatch × W2) + ...
-    static async calculateLeadScore(tenantDb, leadId, settings) {
+    static async calculateLeadScore(tenantDb, leadIdOrDoc, settings) {
+        let lead;
         const Lead = tenantDb.model('Lead');
-        const lead = await Lead.findById(leadId);
+
+        if (typeof leadIdOrDoc === 'string' || mongoose.Types.ObjectId.isValid(leadIdOrDoc)) {
+            lead = await Lead.findById(leadIdOrDoc);
+        } else {
+            lead = leadIdOrDoc;
+        }
+
         if (!lead) throw new Error('Lead not found');
 
         const config = settings?.salesConfig?.leadScoring || {
@@ -26,13 +33,18 @@ class SalesService {
         lead.leadScore = Math.round(
             (sizeScore * config.companySizeWeight) +
             (indScore * config.industryWeight) +
-            (lead.engagementScore * config.engagementWeight) +
+            ((lead.engagementScore || 0) * (config.engagementWeight || 0.25)) +
             (srcScore * config.sourceWeight)
-        );
+        ) || 0;
 
-        await lead.save();
+        // If we fetched it, we save it. If it was passed as doc, we just update the score field (caller saves)
+        if (typeof leadIdOrDoc === 'string' || mongoose.Types.ObjectId.isValid(leadIdOrDoc)) {
+            await lead.save();
+        }
+        
         return lead.leadScore;
     }
+
 
     // [2] Win Probability: StageWeight × EngagementScore
     static async calculateWinProbability(tenantDb, opportunityId, settings) {

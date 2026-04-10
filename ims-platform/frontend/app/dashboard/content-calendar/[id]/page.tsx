@@ -132,6 +132,13 @@ export default function CalendarDetailView() {
                 </button>
                 <div className="flex gap-2">
                     <button 
+                        onClick={() => router.push(`/dashboard/content-calendar/create?extendFrom=${calendar._id}`)}
+                        className="btn flex items-center gap-2 text-sm bg-white hover:bg-indigo-50 text-indigo-600 border-indigo-200"
+                    >
+                        <Sparkles className="w-4 h-4" />
+                        Extend for Next Month
+                    </button>
+                    <button 
                         onClick={handleSaveAsTemplate}
                         disabled={savingTemplate}
                         className="btn flex items-center gap-2 text-sm"
@@ -142,7 +149,7 @@ export default function CalendarDetailView() {
                     <button 
                         onClick={exportToCSV}
                         disabled={exporting}
-                        className="btn-primary flex items-center gap-2 text-sm"
+                        className="btn-primary flex items-center gap-2 text-sm shadow-sm"
                     >
                         {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                         Export CSV
@@ -161,7 +168,10 @@ export default function CalendarDetailView() {
                                 {calendar.status.toUpperCase()}
                             </span>
                         </div>
-                        <p className="text-gray-500 text-lg mb-4">{calendar.industry} &bull; {calendar.targetAudience}</p>
+                        <p className="text-gray-500 text-lg mb-4">
+                            {calendar.calendarType === 'company' ? calendar.industry : `${calendar.industry} (Expertise)`} &bull; 
+                            {calendar.calendarType === 'company' ? calendar.targetAudience : `Community: ${calendar.targetAudience}`}
+                        </p>
                         
                         <div className="flex flex-wrap gap-2 mb-6">
                             {calendar.platforms.map(p => (

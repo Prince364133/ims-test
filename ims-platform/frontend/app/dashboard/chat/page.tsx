@@ -742,7 +742,7 @@ function ChatPageContent({ platform }: { platform: any }) {
     const mentionSuggestions = allUsers.filter(u =>
         u._id !== user?.id &&
         (clientChatAllowed || u.role !== 'client') &&
-        u.name.toLowerCase().includes(mentionQuery.toLowerCase())
+        (u.name || '').toLowerCase().includes((mentionQuery || '').toLowerCase())
     ) || [];
 
     const filteredChats = chats.filter(c =>
@@ -1034,8 +1034,11 @@ function ChatPageContent({ platform }: { platform: any }) {
                                                 onKeyDown={e => e.key === 'Enter' && !e.shiftKey && sendMessage(e as any)}
                                             />
                                         </div>
-                                        <button type="submit" disabled={!text.trim()} className="w-9 h-9 flex items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white disabled:opacity-40 hover:from-indigo-600 hover:to-purple-700 transition-all active:scale-95">
-                                            <Send className="w-4 h-4" />
+                                        <button type="submit" disabled={!text.trim()} className={clsx(
+                                            "w-9 h-9 flex items-center justify-center rounded-xl transition-all active:scale-95",
+                                            text.trim() ? "bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-200 hover:from-indigo-600 hover:to-purple-700" : "bg-gray-100 text-gray-400"
+                                        )}>
+                                            <Send className={clsx("w-4 h-4", text.trim() && "ml-0.5")} />
                                         </button>
                                     </div>
                                 </form>

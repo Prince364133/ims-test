@@ -253,11 +253,13 @@ function baseLayout(title, content, company) {
             background-color: #ffffff; 
             border-radius: 16px; 
             overflow: hidden; 
-            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            border: 1px solid #e2e8f0;
             margin-top: 40px;
         }
 
         .header { 
+            background: #0f172a; 
             background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); 
             padding: 48px 32px; 
             text-align: center; 
@@ -266,10 +268,10 @@ function baseLayout(title, content, company) {
         .header p { 
             color: #94a3b8; 
             margin: 12px 0 0; 
-            font-size: 14px; 
+            font-size: 13px; 
             font-weight: 500;
             text-transform: uppercase;
-            letter-spacing: 0.05em;
+            letter-spacing: 0.1em;
         }
 
         .content { 
@@ -278,16 +280,17 @@ function baseLayout(title, content, company) {
 
         .content h2 { 
             color: #0f172a; 
-            font-size: 24px; 
-            font-weight: 700; 
-            margin: 0 0 20px; 
+            font-size: 26px; 
+            font-weight: 800; 
+            margin: 0 0 24px; 
             letter-spacing: -0.025em;
+            line-height: 1.2;
         }
 
         .content p { 
-            color: #475569; 
-            line-height: 1.6; 
-            margin: 0 0 20px; 
+            color: #334155; 
+            line-height: 1.7; 
+            margin: 0 0 24px; 
             font-size: 16px;
         }
 
@@ -295,20 +298,20 @@ function baseLayout(title, content, company) {
             display: inline-block; 
             background-color: ${brandColor}; 
             color: #ffffff !important; 
-            padding: 16px 32px; 
+            padding: 18px 36px; 
             border-radius: 12px; 
             text-decoration: none; 
-            font-weight: 600; 
+            font-weight: 700; 
             font-size: 15px; 
-            margin: 20px 0;
-            transition: all 0.2s ease;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            margin: 24px 0;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.3);
         }
 
         .credential-box { 
-            background-color: #f1f5f9; 
+            background-color: #f8fafc; 
             padding: 32px; 
-            border-radius: 12px; 
+            border-radius: 16px; 
             margin: 24px 0; 
             border: 1px solid #e2e8f0; 
         }
@@ -418,27 +421,63 @@ async function buildTemplate(templateId, data, tenantDb) {
             `;
             break;
         case 'project_assigned':
-            subject = `${company.companyName} — Project Assigned: ${data.projectName}`;
+            subject = `${company.companyName} — Project Access Granted: ${data.projectName}`;
             content = `
-                <h2>You've been assigned to a project</h2>
+                <div style="text-align: center; margin-bottom: 32px;">
+                    <div style="display: inline-block; padding: 12px; background: #f0fdf4; border-radius: 16px; margin-bottom: 16px;">
+                        <span style="font-size: 32px;">🏗️</span>
+                    </div>
+                    <h2 style="margin: 0; color: #1e293b;">Project Access Granted</h2>
+                    <p style="color: #64748b; margin-top: 4px;">You have been assigned to a new corporate project.</p>
+                </div>
+                
                 <p>Hi ${data.name},</p>
-                <p>You have been added as a member of the following project:</p>
-                <p><span class="badge">${data.projectName}</span></p>
-                <a href="${data.projectUrl}" class="button">View Project</a>
+                <p>This is to inform you that an administrator has granted you access to the following project in the system. You can now participate in discussions, track milestones, and manage associated documents.</p>
+                
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin: 24px 0;">
+                    <p style="margin: 0; font-size: 11px; text-transform: uppercase; color: #94a3b8; font-weight: 600; letter-spacing: 0.05em;">Project Name</p>
+                    <p style="margin: 4px 0 0 0; font-size: 18px; font-weight: 700; color: #1e293b;">${data.projectName}</p>
+                    
+                    <div style="margin-top: 16px; display: inline-block; background: #dcfce7; color: #166534; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.025em;">Active Status</div>
+                </div>
+                
+                <div style="text-align: center; margin-top: 32px;">
+                    <a href="${data.projectUrl}" class="button" style="padding: 14px 28px;">Open Project Dashboard →</a>
+                </div>
             `;
             break;
         case 'task_assigned':
-            subject = `${company.companyName} — Task Assigned: ${data.taskTitle}`;
+            subject = `${company.companyName} — New Task Assignment: ${data.taskTitle}`;
             content = `
-                <h2>New Task Assignment</h2>
-                <p>Hi ${data.name},</p>
-                <p>You have been assigned a new task on <strong>${data.projectName}</strong>.</p>
-                <div class="box">
-                    <p>Task Title<strong>${data.taskTitle}</strong></p>
+                <div style="text-align: center; margin-bottom: 32px;">
+                    <div style="display: inline-block; padding: 12px; background: #fff7ed; border-radius: 16px; margin-bottom: 16px;">
+                        <span style="font-size: 32px;">📋</span>
+                    </div>
+                    <h2 style="margin: 0; color: #1e293b;">New Task Assignment</h2>
+                    <p style="color: #64748b; margin-top: 4px;">A new task has been assigned for your completion.</p>
                 </div>
-                <a href="${data.taskUrl}" class="button">View Task</a>
+                
+                <p>Hi ${data.name},</p>
+                <p>You have been assigned a new task within the <strong>${data.projectName || 'Active Project'}</strong>. Please review the requirements and update the status as you progress.</p>
+                
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin: 24px 0;">
+                    <p style="margin: 0; font-size: 11px; text-transform: uppercase; color: #94a3b8; font-weight: 600; letter-spacing: 0.05em;">Task Description</p>
+                    <p style="margin: 4px 0 0 0; font-size: 16px; font-weight: 700; color: #1e293b;">${data.taskTitle}</p>
+                    
+                    ${data.dueDate ? `
+                    <div style="margin-top: 16px; padding-top: 16px; border-top: 1px dashed #cbd5e1;">
+                        <p style="margin: 0; font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Completion Deadline</p>
+                        <p style="margin: 4px 0 0 0; font-weight: 600; color: #cf1d29;">${data.dueDate}</p>
+                    </div>
+                    ` : ''}
+                </div>
+                
+                <div style="text-align: center; margin-top: 32px;">
+                    <a href="${data.taskUrl || data.ctaUrl}" class="button" style="padding: 14px 28px;">View Task Details</a>
+                </div>
             `;
             break;
+
         case 'salary_generated':
             subject = `${company.companyName} — Salary for ${data.month}`;
             const salaryCurrency = company.currency || 'USD';
@@ -467,13 +506,43 @@ async function buildTemplate(templateId, data, tenantDb) {
             `;
             break;
         case 'password_reset':
-            subject = `${company.companyName} — Password Reset`;
+            subject = `${company.companyName} — Password Reset Link`;
             content = `
                 <h2>Password Reset Request</h2>
                 <p>Hi ${data.name},</p>
                 <p>We received a request to reset your password. Click the button below to create a new password.</p>
                 <a href="${data.resetUrl}" class="button">Reset Password</a>
                 <p style="margin-top:24px;font-size:13px;color:#9ca3af;">This link expires in 1 hour. If you didn't request a password reset, please ignore this email.</p>
+            `;
+            break;
+        case 'forgot_password':
+            subject = `${company.companyName} — Temporary Password`;
+            content = `
+                <div style="text-align: center; margin-bottom: 32px;">
+                    <div style="display: inline-block; padding: 12px; background: #fee2e2; border-radius: 16px; margin-bottom: 16px;">
+                        <span style="font-size: 32px;">🔑</span>
+                    </div>
+                    <h2 style="margin: 0; color: #1e293b;">Temporary Password</h2>
+                    <p style="color: #64748b; margin-top: 4px;">A temporary password has been generated for your account.</p>
+                </div>
+                
+                <p>Hi ${data.name},</p>
+                <p>We've received a request for your account credentials at <strong>${company.companyName}</strong>. You can log in using the temporary password below:</p>
+                
+                <div class="credential-box" style="background: #fdf2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 24px; margin: 24px 0; text-align: center;">
+                    <p style="margin: 0; font-size: 11px; text-transform: uppercase; color: #991b1b; font-weight: 600; letter-spacing: 0.05em;">Temporary Password</p>
+                    <p style="margin: 8px 0 0 0; font-size: 24px; font-weight: 700; color: #dc2626; font-family: monospace;">${data.tempPassword}</p>
+                </div>
+                
+                <div style="text-align: center; margin-top: 32px;">
+                    <a href="${process.env.CLIENT_URL || '#'}/login" class="button" style="background-color: #dc2626; padding: 14px 28px;">Go to Login →</a>
+                </div>
+                
+                <div style="background-color: #fff7ed; border: 1px solid #ffedd5; border-radius: 12px; padding: 20px; margin-top: 32px;">
+                    <p style="color: #9a3412; font-size: 14px; margin: 0;">
+                        <strong>Security Reminder:</strong> For your protection, please change this temporary password immediately after logging in.
+                    </p>
+                </div>
             `;
             break;
         case 'document_tagged':
@@ -744,6 +813,54 @@ async function buildTemplate(templateId, data, tenantDb) {
             `;
             break;
 
+        case 'quotation':
+            subject = `${company.companyName} — Quotation #${data.quoteNumber}`;
+            content = `
+                <div style="text-align: center; margin-bottom: 32px;">
+                    <div style="display: inline-block; padding: 12px; background: #eef2ff; border-radius: 16px; margin-bottom: 16px;">
+                        <span style="font-size: 32px;">📄</span>
+                    </div>
+                    <h2 style="margin: 0; color: #1e293b;">Official Quotation Issued</h2>
+                    <p style="color: #64748b; margin-top: 4px;">Quote Reference: ${data.quoteNumber}</p>
+                </div>
+                
+                <p>Hello ${data.clientName || 'valued client'},</p>
+                <p>We are pleased to provide you with the formal quotation for the services/products requested. Our team has carefully prepared this proposal to meet your specific requirements.</p>
+                
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin: 24px 0;">
+                    <div style="margin-bottom: 16px;">
+                        <p style="margin: 0; font-size: 11px; text-transform: uppercase; color: #94a3b8; font-weight: 600; letter-spacing: 0.05em;">Total Amount</p>
+                        <p style="margin: 4px 0 0 0; font-size: 28px; font-weight: 800; color: ${company.brandColor || '#4f46e5'};">${data.currency || '$'}${Number(data.grandTotal).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding-top: 16px; border-top: 1px dashed #cbd5e1;">
+                        <div>
+                            <p style="margin: 0; font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Expiry Date</p>
+                            <p style="margin: 4px 0 0 0; font-weight: 600; color: #334155;">${data.validUntil}</p>
+                        </div>
+                        <div>
+                            <p style="margin: 0; font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em;">Prepared By</p>
+                            <p style="margin: 4px 0 0 0; font-weight: 600; color: #334155;">${data.userName}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <p>The detailed breakdown is available in the attached PDF document for your records. If you have any questions or would like to proceed, please don't hesitate to reach out.</p>
+                
+                <div style="text-align: center; margin-top: 40px;">
+                    <a href="${data.viewUrl || '#'}" class="button" style="padding: 14px 32px; font-size: 15px;">Review & Approve Quotation</a>
+                </div>
+
+                <div style="margin-top: 32px; padding: 16px; background: #fffbeb; border: 1px solid #fef3c7; border-radius: 12px;">
+                    <p style="margin: 0; font-size: 13px; color: #92400e; display: flex;">
+                        <span style="margin-right: 8px;">ℹ️</span>
+                        <span>This quotation is subject to our terms and conditions and remains valid until the expiry date shown above.</span>
+                    </p>
+                </div>
+            `;
+            break;
+
+
         default:
             throw new Error(`Template ${templateId} is not defined.`);
     }
@@ -781,6 +898,7 @@ function mapEventToTemplate(event) {
         'document_shared': 'document_shared',
         'document_tagged': 'document_shared',
         'document_attachment': 'document_attachment',
+        'forgot_password': 'forgot_password',
     };
     return map[event] || 'transitional';
 }
@@ -886,8 +1004,14 @@ module.exports = {
     sendSalarySlip: (employee, salary, tenantDb) => sendEmailTemplate(employee.email, 'salary_generated', { name: employee.name, month: salary.month, netSalary: salary.netSalary }, tenantDb, CATEGORIES.WORK),
     sendTaskOverdueEmail: (to, name, taskTitle, dueDate, ctaUrl, tenantDb) => sendEmailTemplate(to, 'task_overdue', { name, taskTitle, dueDate, ctaUrl }, tenantDb, CATEGORIES.WORK),
     sendCompanyWelcomeEmail: (to, name, loginUrl, tenantDb) => sendEmailTemplate(to, 'company_welcome', { name, loginUrl }, tenantDb, CATEGORIES.SYSTEM),
+    
+    sendQuotationEmail: async (to, data, attachments, tenantDb) => {
+        const { subject, html } = await buildTemplate('quotation', data, tenantDb);
+        return send({ to, subject, html, attachments, templateName: 'quotation', templateData: data }, tenantDb);
+    },
 
     sendTransitionalEmail: async (to, subject, data, tenantDb) => {
+
         const company = await getCompanyInfo(tenantDb);
         const html = baseLayout(subject, `
       <h2>${subject}</h2>

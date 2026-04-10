@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import Skeleton from '@/components/Skeleton';
 import Link from 'next/link';
+import LogActivityModal from '@/components/LogActivityModal';
+import toast from 'react-hot-toast';
 
 export default function ActivitiesPage() {
     const { user } = useAuth();
@@ -15,12 +17,18 @@ export default function ActivitiesPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
+    const [showLogModal, setShowLogModal] = useState(false);
 
-    useEffect(() => {
+    const fetchActivities = () => {
+        setLoading(true);
         api.get('/api/sales/activities')
             .then(({ data }) => setActivities(data.activities || data))
             .catch(() => setError('Failed to load activities'))
             .finally(() => setLoading(false));
+    };
+
+    useEffect(() => {
+        fetchActivities();
     }, []);
 
     const filteredActivities = activities.filter(a =>
@@ -50,7 +58,10 @@ export default function ActivitiesPage() {
                     </h1>
                     <p className="page-subtitle mt-1">Track all calls, emails, meetings, and tasks across your accounts and deals.</p>
                 </div>
-                <button className="btn-primary flex items-center gap-2">
+                <button 
+                    onClick={() => setShowLogModal(true)}
+                    className="btn-primary flex items-center gap-2"
+                >
                     <Plus className="w-4 h-4" /> Log Activity
                 </button>
             </div>
@@ -161,6 +172,13 @@ export default function ActivitiesPage() {
                     </table>
                 </div>
             </div>
+
+            {showLogModal && (
+                <LogActivityModal 
+                    onClose={() => setShowLogModal(false)}
+                    onSuccess={fetchActivities}
+                />
+            )}
         </div>
     );
 }

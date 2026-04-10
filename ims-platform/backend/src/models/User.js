@@ -13,7 +13,7 @@ const userSchema = new mongoose.Schema(
             unique: true, lowercase: true, trim: true,
         },
         googleId: { type: String, unique: true, sparse: true },
-        password: { type: String, required: [true, 'Password is required'], minlength: 6, select: false },
+        password: { type: String, minlength: 6, select: false },
         roles: {
             type: [String],
             enum: ['admin', 'manager', 'hr', 'finance', 'employee', 'client'],
@@ -96,7 +96,7 @@ userSchema.pre('save', async function () {
     if (!this.role) this.role = 'employee';
     if (!this.roles || this.roles.length === 0) this.roles = ['employee'];
 
-    if (!this.isModified('password')) return;
+    if (!this.isModified('password') || !this.password) return;
     this.password = await bcrypt.hash(this.password, 12);
 });
 

@@ -19,11 +19,13 @@ function errorHandler(err, req, res, next) {
 
     // Mongoose validation error
     if (err.name === 'ValidationError') {
+        const fields = Object.keys(err.errors).join(', ');
         return res.status(400).json({
-            error: 'One or more fields are invalid. Please check your input.',
+            error: `One or more fields are invalid (${fields}). Please check your input.`,
             details: Object.values(err.errors).map((e) => e.message)
         });
     }
+
 
     // Mongoose duplicate key
     if (err.code === 11000) {

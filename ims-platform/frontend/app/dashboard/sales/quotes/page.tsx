@@ -164,7 +164,8 @@ export default function QuotesPage() {
     };
 
     const handleDownload = (id: string, number: string) => {
-        const url = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/sales/quotes/${id}/pdf`;
+        const token = localStorage.getItem('platform_auth_token');
+        const url = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/api/sales/quotes/${id}/pdf${token ? `?token=${token}` : ''}`;
         window.open(url, '_blank');
     };
 

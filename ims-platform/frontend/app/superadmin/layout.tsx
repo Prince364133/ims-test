@@ -6,7 +6,7 @@ import Link from 'next/link';
 import {
     LayoutDashboard, Building2, Users, CreditCard, Tag, Receipt,
     Settings, FileText, Megaphone, LifeBuoy, Database,
-    LogOut, Bell, Shield, ChevronRight
+    LogOut, Bell, Shield, ChevronRight, Rocket, Globe
 } from 'lucide-react';
 import { SuperAdminProvider, useSuperAdmin } from '../../lib/superadmin-context';
 import { useSettings } from '../../lib/settings-context';
@@ -20,6 +20,8 @@ const NAV = [
     { href: '/superadmin/subscriptions', label: 'Subscriptions', icon: Receipt },
     { href: '/superadmin/payments', label: 'Payments', icon: CreditCard },
     { href: '/superadmin/announcements', label: 'Announcements', icon: Megaphone },
+    { href: '/superadmin/release-notes', label: 'Release Notes', icon: Rocket },
+    { href: '/superadmin/community', label: 'Community Forum', icon: Globe },
     { href: '/superadmin/tickets', label: 'Support Tickets', icon: LifeBuoy },
     { href: '/superadmin/logs', label: 'Logs', icon: FileText },
     { href: '/superadmin/databases', label: 'Databases', icon: Database },

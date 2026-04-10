@@ -56,7 +56,12 @@ router.get('/:id', protect, async (req, res, next) => {
 router.post('/', protect, async (req, res, next) => {
     try {
         const Invoice = req.tenantDb.model('Invoice');
-        const { lineItems = [], taxPercent = 0, discount = 0, ...rest } = req.body;
+        const { lineItems = [], taxPercent = 0, discount = 0, issueDate = new Date(), ...rest } = req.body;
+
+        // Calculate totals for Fraud Detection (since hooks haven't run yet)
+        const subtotal = lineItems.reduce((acc, item) => acc + ((item.quantity || 0) * (item.unitPrice || 0)), 0);
+        const totalTax = (subtotal * taxPercent) / 100;
+        const totalAmount = subtotal + totalTax - discount;
 
         const invoiceData = {
             ...rest,
@@ -64,10 +69,13 @@ router.post('/', protect, async (req, res, next) => {
             lineItems,
             taxPercent,
             discount,
+            issueDate,
+            subtotal,
+            totalAmount,
             createdBy: req.user._id,
         };
 
-        // Run Fraud Detection
+        // Run Fraud Detection with actual calculated data
         const { score, notes, fingerprint } = await FraudDetectionService.calculateRisk(invoiceData, req.tenantDb, 'invoice');
         invoiceData.riskScore = score;
         invoiceData.riskNotes = notes;

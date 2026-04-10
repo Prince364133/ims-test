@@ -35,6 +35,10 @@ const jobRoutes = require('./job.routes');
 const applicationRoutes = require('./application.routes');
 const salaryRoutes = require('./salary.routes');
 const webhookRoutes = require('./webhook.routes');
+const forumRoutes = require('./forum.routes');
+const releaseNotesRoutes = require('./release-notes.routes');
+
+const setupRoutes = require('./setup.routes');
 const healthRoutes = require('./health.routes');
 const aiRoutes = require('./ai.routes');
 const settingsRoutes = require('./settings.routes');
@@ -49,9 +53,11 @@ const analyticsRoutes = require('./analytics.routes');
 // ─── Public & Core ─────────────────────────────────────────────────────────
 router.use('/auth', authLimiter, authRoutes);
 router.use('/public', require('./public.routes'));
-router.use('/setup', require('./setup.routes'));
+router.use('/setup', setupRoutes);
 router.use('/branding', require('./branding.routes'));
 router.use('/webhooks', webhookRoutes);
+router.use('/community', forumRoutes);
+router.use('/release-notes', releaseNotesRoutes);
 router.use('/health', healthRoutes);
 
 // ─── Protected Routes (Tenant) ─────────────────────────────────────────────

@@ -13,7 +13,8 @@ import {
     LayoutDashboard,
     ChevronRight,
     Star,
-    CheckCircle2
+    CheckCircle2,
+    Loader2
 } from 'lucide-react';
 import { useSettings } from '../lib/settings-context';
 import { useAuth } from '../lib/auth-context';
@@ -21,7 +22,7 @@ import { useAuth } from '../lib/auth-context';
 export default function HomePage() {
     const router = useRouter();
     const { company, platform, settings } = useSettings();
-    const { user } = useAuth();
+    const { user, isLoading } = useAuth();
     const [scrolled, setScrolled] = useState(false);
 
     useEffect(() => {
@@ -42,16 +43,24 @@ export default function HomePage() {
 
     const activeSubdomain = subdomain && !['www', 'ims', 'api', 'admin', 'app', 'localhost'].includes(subdomain) ? subdomain : null;
 
-    // If on main domain, redirect to login as per policy (handled by middleware but safe fallback)
+    // ── Auto-login: send authenticated users straight to the dashboard ───────
     useEffect(() => {
         if (typeof window !== 'undefined' && !activeSubdomain && window.location.pathname === '/') {
-            router.push('/login');
+            if (!isLoading) {
+                // If auth resolved and user is already logged in, skip login page
+                router.replace(user ? '/dashboard' : '/login');
+            }
         }
-    }, [activeSubdomain, router]);
+    }, [activeSubdomain, router, user, isLoading]);
 
     if (!activeSubdomain) {
-        return <div className="min-h-screen bg-white" />;
+        return (
+            <div className="min-h-screen bg-white flex items-center justify-center">
+                <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            </div>
+        );
     }
+
 
     const branding = company || platform;
     const brandingName = company?.companyName || platform?.name || 'IMS';

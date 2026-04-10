@@ -4,10 +4,13 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../../../lib/auth-context';
 import api from '../../../../lib/api';
 import {
-    Building2, Search, Filter, ShieldCheck, HeartPulse, ChevronRight, AlertTriangle
+    Building2, Search, Filter, ShieldCheck, HeartPulse, ChevronRight, AlertTriangle, Plus, Trash2, Edit
 } from 'lucide-react';
 import Skeleton from '../../../../components/Skeleton';
 import clsx from 'clsx';
+import AddAccountModal from '../../../../components/dashboard/AddAccountModal';
+import ConfirmModal from '../../../../components/dashboard/ConfirmModal';
+import toast from 'react-hot-toast';
 
 export default function AccountsPage() {
     const { user } = useAuth();
@@ -15,13 +18,54 @@ export default function AccountsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [searchTerm, setSearchTerm] = useState('');
+    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [editingAccount, setEditingAccount] = useState<any>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
-    useEffect(() => {
+    const [confirmState, setConfirmState] = useState<{
+        open: boolean;
+        title: string;
+        message: string;
+        onConfirm: () => void;
+    }>({
+        open: false,
+        title: '',
+        message: '',
+        onConfirm: () => {}
+    });
+
+    const fetchAccounts = () => {
+        setLoading(true);
         api.get('/api/sales/accounts')
             .then(({ data }) => setAccounts(data.accounts || data))
             .catch(() => setError('Failed to load accounts'))
             .finally(() => setLoading(false));
+    };
+
+    useEffect(() => {
+        fetchAccounts();
     }, []);
+
+    const handleDeleteAccount = (id: string, name: string) => {
+        setConfirmState({
+            open: true,
+            title: 'Delete Account?',
+            message: `Are you sure you want to delete "${name}"? This will permanently remove all associated data.`,
+            onConfirm: async () => {
+                setIsDeleting(true);
+                try {
+                    await api.delete(`/api/sales/accounts/${id}`);
+                    toast.success('Account deleted successfully');
+                    fetchAccounts();
+                } catch (error) {
+                    toast.error('Failed to delete account');
+                } finally {
+                    setIsDeleting(false);
+                    setConfirmState(prev => ({ ...prev, open: false }));
+                }
+            }
+        });
+    };
 
     const filteredAccounts = accounts.filter(a =>
         (a.companyName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -30,6 +74,22 @@ export default function AccountsPage() {
 
     return (
         <div>
+            <AddAccountModal 
+                isOpen={isAddModalOpen || !!editingAccount} 
+                onClose={() => { setIsAddModalOpen(false); setEditingAccount(null); }} 
+                onSuccess={fetchAccounts} 
+                account={editingAccount}
+            />
+            
+            <ConfirmModal 
+                isOpen={confirmState.open}
+                title={confirmState.title}
+                message={confirmState.message}
+                variant="danger"
+                onConfirm={confirmState.onConfirm}
+                onCancel={() => setConfirmState(prev => ({ ...prev, open: false }))}
+                isLoading={isDeleting}
+            />
             <div className="page-header flex justify-between items-start">
                 <div>
                     <h1 className="page-title text-indigo-900 flex items-center gap-2">
@@ -38,6 +98,13 @@ export default function AccountsPage() {
                     </h1>
                     <p className="page-subtitle mt-1">Manage corporate clients, track Customer Lifetime Value, and monitor churn risk.</p>
                 </div>
+                <button 
+                    onClick={() => setIsAddModalOpen(true)}
+                    className="btn btn-primary flex items-center gap-2"
+                >
+                    <Plus className="w-4 h-4" />
+                    New Account
+                </button>
             </div>
 
             {error && (
@@ -131,10 +198,27 @@ export default function AccountsPage() {
                                             {account.employeeCount || '—'}
                                         </td>
                                         <td className="p-4 text-right">
-                                            <button className="text-indigo-600 hover:text-indigo-800 text-sm font-medium flex items-center justify-end gap-1 px-2 w-full">
-                                                <span>View</span>
-                                                <ChevronRight className="w-4 h-4 opacity-0 -ml-2 group-hover:opacity-100 group-hover:ml-0 transition-all" />
-                                            </button>
+                                            <div className="flex items-center justify-end gap-1 px-2 opacity-0 group-hover:opacity-100 transition-all">
+                                                <button 
+                                                    onClick={() => setEditingAccount(account)}
+                                                    className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-gray-100 rounded-lg transition-all"
+                                                    title="Edit Account"
+                                                >
+                                                    <Edit className="w-4 h-4" />
+                                                </button>
+                                                <button 
+                                                    onClick={() => handleDeleteAccount(account._id, account.companyName)}
+                                                    className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                                                    title="Delete Account"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                                <div className="w-px h-4 bg-gray-200 mx-1" />
+                                                <button className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all flex items-center gap-1">
+                                                    <span className="text-[10px] font-black uppercase tracking-widest">Detail</span>
+                                                    <ChevronRight className="w-3.5 h-3.5" />
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))

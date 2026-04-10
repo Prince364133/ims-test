@@ -1,6 +1,7 @@
 import api from '../api';
 
 export interface CalendarConfig {
+    calendarType: 'company' | 'personal';
     brand_name: string;
     industry: string;
     subdomain?: string;
@@ -15,6 +16,8 @@ export interface CalendarConfig {
     engagementGoal: string;
     hashtagStrategy: string;
     competitors: string[];
+    marketingBudget?: string;
+    personalGoals?: string;
     contentCategoryMix?: Record<string, number>;
 }
 
@@ -48,6 +51,7 @@ export interface ContentPiece {
 export interface ContentCalendar {
     _id: string;
     userId: string;
+    calendarType: 'company' | 'personal';
     brandName: string;
     industry: string;
     subdomain: string;

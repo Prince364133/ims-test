@@ -98,6 +98,40 @@ Answer the user strictly based on the provided context data. If the answer is no
             return { reply: 'Sorry, I am having trouble connecting to the AI provider.' };
         }
     }
+
+    /**
+     * Generate an advanced forecast analysis relying on historical and current pipeline data.
+     */
+    async generateAdvancedForecast(contextData, settings) {
+        try {
+            const prompt = `You are an expert Chief Revenue Officer and Data Scientist.
+Analyze the following sales pipeline and historical win/loss data to predict future revenue and provide actionable forecasting insights.
+
+Data Context:
+${JSON.stringify(contextData, null, 2)}
+
+Provide a highly realistic assessment. Respond in this EXACT JSON structure, do not include markdown \`\`\`json wrappers, just raw JSON:
+{
+  "aiPredictedQuarterlyRevenue": number, // Your realistic prediction for the quarter based on the data
+  "aiPredictedYearlyRevenue": number, // Your realistic prediction for the year
+  "growthTrajectory": "Accelerating" | "Stable" | "Declining",
+  "confidenceScore": number, // A score out of 100 on how confident you are in this forecast
+  "keyInsights": [ "insight 1", "insight 2" ],
+  "riskFactors": [ "risk 1", "risk 2" ],
+  "recommendedActions": [ "action 1", "action 2" ]
+}
+Make sure revenue numbers are realistic given the current pipeline and historical win rates.`;
+
+            const reply = await AIService.getInsights(prompt, settings);
+            // Parse JSON block
+            let jsonString = reply.replace(/```json/g, '').replace(/```/g, '').trim();
+            const result = JSON.parse(jsonString);
+            return result;
+        } catch (err) {
+            console.error('[AIAutomationService] Forecast generation failed:', err.message);
+            return null;
+        }
+    }
 }
 
 module.exports = new AIAutomationService();

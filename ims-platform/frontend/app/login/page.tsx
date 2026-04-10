@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, FormEvent, Suspense } from 'react';
+import { useState, FormEvent, Suspense, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Eye, EyeOff, Lock, Mail, Loader2, Key, Globe, X, CheckCircle2, Zap, ShieldCheck, BarChart3, ArrowRight } from 'lucide-react';
@@ -11,11 +11,12 @@ import { GoogleLogin } from '@react-oauth/google';
 import { motion, AnimatePresence } from 'framer-motion';
 
 function LoginForm() {
-    const { login, loginWithGoogle } = useAuth();
+    const { login, loginWithGoogle, user, isLoading } = useAuth();
     const router = useRouter();
     const searchParams = useSearchParams();
     const { platform } = useSettings();
 
+    // ── All hooks declared unconditionally at the top (Rules of Hooks) ───────
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -32,6 +33,29 @@ function LoginForm() {
     const [forgotLoading, setForgotLoading] = useState(false);
     const [forgotSent, setForgotSent] = useState(false);
     const [forgotNotEligible, setForgotNotEligible] = useState<boolean | null>(null);
+    // ─────────────────────────────────────────────────────────────────────────
+
+    // ── Auto-login: redirect already-authenticated users ─────────────────────
+    useEffect(() => {
+        if (!isLoading && user) {
+            const returnUrl = searchParams.get('returnUrl');
+            router.replace(returnUrl ? decodeURIComponent(returnUrl) : '/dashboard');
+        }
+    }, [isLoading, user, router, searchParams]);
+
+    // While the auth context is resolving the stored token, show a spinner
+    // so the login form never flickers on screen for logged-in users.
+    if (isLoading || user) {
+        return (
+            <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4">
+                <Loader2 className="w-10 h-10 animate-spin text-primary" />
+                <p className="text-sm font-semibold text-gray-400 tracking-wide">
+                    {user ? 'Redirecting to your dashboard…' : 'Checking session…'}
+                </p>
+            </div>
+        );
+    }
+    // ─────────────────────────────────────────────────────────────────────────
 
     const handleGoogleSuccess = async (credentialResponse: any) => {
         if (!credentialResponse.credential) return;

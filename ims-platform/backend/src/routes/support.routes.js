@@ -82,4 +82,45 @@ router.post('/:id/reply', async (req, res) => {
     } catch { res.status(500).json({ error: 'Failed to add reply' }); }
 });
 
+// ── Edit ticket ───────────────────────────────────────────────────────────────
+router.put('/:id', async (req, res) => {
+    try {
+        const { subject, description, category, priority } = req.body;
+        const ticket = await SupportTicket.findById(req.params.id);
+        
+        if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+        // Make sure the ticket belongs to the user or their company
+        const company = await Company.findOne({ adminEmail: req.user.email });
+        const companyId = company?._id || req.user._id;
+        if (ticket.companyId.toString() !== companyId.toString()) {
+            return res.status(403).json({ error: 'Not authorized to edit this ticket' });
+        }
+
+        if (subject) ticket.subject = subject;
+        if (description) ticket.description = description;
+        if (category) ticket.category = category;
+        if (priority) ticket.priority = priority;
+
+        await ticket.save();
+        res.json({ ticket });
+    } catch { res.status(500).json({ error: 'Failed to update ticket' }); }
+});
+
+// ── Delete ticket ─────────────────────────────────────────────────────────────
+router.delete('/:id', async (req, res) => {
+    try {
+        const ticket = await SupportTicket.findById(req.params.id);
+        if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+        
+        const company = await Company.findOne({ adminEmail: req.user.email });
+        const companyId = company?._id || req.user._id;
+        if (ticket.companyId.toString() !== companyId.toString()) {
+            return res.status(403).json({ error: 'Not authorized to delete this ticket' });
+        }
+
+        await SupportTicket.findByIdAndDelete(req.params.id);
+        res.json({ message: 'Ticket deleted successfully' });
+    } catch { res.status(500).json({ error: 'Failed to delete ticket' }); }
+});
+
 module.exports = router;

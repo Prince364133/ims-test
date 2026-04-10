@@ -45,9 +45,21 @@ router.route('/opportunities/:id')
 router.post('/opportunities/:id/convert', salesController.createProjectFromOpportunity);
 
 // Accounts & Contacts
-router.get('/accounts', salesController.getAccounts);
-router.get('/contacts', salesController.getContacts);
-router.get('/contacts/:id', salesController.getContact);
+router.route('/accounts')
+    .get(salesController.getAccounts)
+    .post(salesController.createAccount);
+
+router.route('/accounts/:id')
+    .put(salesController.updateAccount)
+    .delete(salesController.deleteAccount);
+router.route('/contacts')
+    .get(salesController.getContacts)
+    .post(salesController.createContact);
+
+router.route('/contacts/:id')
+    .get(salesController.getContact)
+    .put(salesController.updateContact)
+    .delete(salesController.deleteContact);
 
 // Activities
 router.route('/activities')
@@ -56,6 +68,10 @@ router.route('/activities')
 
 // Contracts / AI Analysis
 router.post('/contracts/analyze', salesController.analyzeContract);
+router.post('/contracts/propose-updates', salesController.proposeContractUpdates);
+router.post('/contracts/create', salesController.createContractWithAI);
+router.post('/contracts/pdf', salesController.downloadContractPDF);
+router.post('/contracts/send-pdf', salesController.emailContract);
 
 // Quotations
 router.route('/quotes')

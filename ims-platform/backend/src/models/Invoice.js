@@ -9,7 +9,7 @@ const lineItemSchema = new mongoose.Schema({
 }, { _id: false });
 
 const invoiceSchema = new mongoose.Schema({
-    invoiceNumber: { type: String, unique: true },
+    invoiceNumber: { type: String },
     companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'CompanyConfig', required: true, index: true },
     projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', index: true },
     clientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Client' },
@@ -40,7 +40,7 @@ const invoiceSchema = new mongoose.Schema({
         sentAt: { type: Date, default: Date.now },
         daysFromDue: Number
     }],
-    fingerprint: { type: String, unique: true, sparse: true },
+    fingerprint: { type: String, sparse: true },
     riskScore: { type: Number, default: 0 },
     riskNotes: [String],
 }, { 
@@ -49,14 +49,20 @@ const invoiceSchema = new mongoose.Schema({
     toObject: { virtuals: true, getters: true }
 });
 
+// Compound Unique Indexes to support Multi-Tenant shared DBs
+invoiceSchema.index({ invoiceNumber: 1, companyId: 1 }, { unique: true });
+invoiceSchema.index({ fingerprint: 1, companyId: 1 }, { unique: true, sparse: true });
+
 // Auto-calculation logic before save
-invoiceSchema.pre('save', function (next) {
+invoiceSchema.pre('save', async function () {
     // 1. Calculate line item amounts
     let computedSubtotal = 0;
-    this.lineItems.forEach(item => {
-        item.amount = (item.quantity || 0) * (item.unitPrice || 0);
-        computedSubtotal += item.amount;
-    });
+    if (this.lineItems && Array.isArray(this.lineItems)) {
+        this.lineItems.forEach(item => {
+            item.amount = (item.quantity || 0) * (item.unitPrice || 0);
+            computedSubtotal += item.amount;
+        });
+    }
     this.subtotal = computedSubtotal;
 
     // 2. Calculate Tax (global tax for now, can be expanded to per-item)
@@ -69,8 +75,6 @@ invoiceSchema.pre('save', function (next) {
 
     // 4. Calculate Final Total
     this.totalAmount = this.subtotal + this.totalTax - (this.discount || 0);
-
-    next();
 });
 
 // Auto-generate invoice number before validate

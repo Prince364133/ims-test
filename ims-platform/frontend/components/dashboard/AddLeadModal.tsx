@@ -1,7 +1,7 @@
 'use client';
 
-import { X, Target, Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { X, Target, Loader2, Save } from 'lucide-react';
+import { useState, useEffect } from 'react';
 import api from '../../lib/api';
 import toast from 'react-hot-toast';
 
@@ -9,9 +9,10 @@ interface Props {
     isOpen: boolean;
     onClose: () => void;
     onSuccess: () => void;
+    lead?: any; // If provided, we are in edit mode
 }
 
-export default function AddLeadModal({ isOpen, onClose, onSuccess }: Props) {
+export default function AddLeadModal({ isOpen, onClose, onSuccess, lead }: Props) {
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
@@ -20,19 +21,23 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess }: Props) {
         phone: '',
         source: 'outbound',
         industry: '',
-        status: 'new'
+        status: 'new',
+        value: 0
     });
 
-    if (!isOpen) return null;
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setLoading(true);
-        try {
-            await api.post('/api/sales/leads', formData);
-            toast.success('Lead created successfully');
-            onSuccess();
-            onClose();
+    useEffect(() => {
+        if (lead) {
+            setFormData({
+                name: lead.name || '',
+                company: lead.company || '',
+                email: lead.email || '',
+                phone: lead.phone || '',
+                source: lead.source || 'outbound',
+                industry: lead.industry || '',
+                status: lead.status || 'new',
+                value: lead.value || 0
+            });
+        } else {
             setFormData({
                 name: '',
                 company: '',
@@ -40,10 +45,30 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess }: Props) {
                 phone: '',
                 source: 'outbound',
                 industry: '',
-                status: 'new'
+                status: 'new',
+                value: 0
             });
+        }
+    }, [lead, isOpen]);
+
+    if (!isOpen) return null;
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+        try {
+            if (lead) {
+                await api.put(`/api/sales/leads/${lead._id || lead.id}`, formData);
+                toast.success('Lead updated successfully');
+            } else {
+                await api.post('/api/sales/leads', formData);
+                toast.success('Lead created successfully');
+            }
+            onSuccess();
+            onClose();
         } catch (err: any) {
-            toast.error(err.response?.data?.error || 'Failed to create lead');
+            const message = err.response?.data?.error || 'Failed to save lead';
+            toast.error(message);
         } finally {
             setLoading(false);
         }
@@ -57,7 +82,7 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess }: Props) {
                         <div className="p-2 bg-indigo-100 rounded-lg text-indigo-600">
                             <Target className="w-5 h-5" />
                         </div>
-                        <h2 className="text-xl font-bold text-gray-900">Add New Lead</h2>
+                        <h2 className="text-xl font-bold text-gray-900">{lead ? 'Edit Lead' : 'Add New Lead'}</h2>
                     </div>
                     <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
                         <X className="w-5 h-5 text-gray-400" />
@@ -67,7 +92,7 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess }: Props) {
                 <form onSubmit={handleSubmit}>
                     <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1.5 md:col-span-2">
-                            <label className="text-sm font-semibold text-gray-700">Full Name *</label>
+                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Full Name *</label>
                             <input
                                 required
                                 type="text"
@@ -79,7 +104,7 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess }: Props) {
                         </div>
 
                         <div className="space-y-1.5 md:col-span-2">
-                            <label className="text-sm font-semibold text-gray-700">Company Name *</label>
+                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Company Name *</label>
                             <input
                                 required
                                 type="text"
@@ -91,7 +116,7 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess }: Props) {
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-semibold text-gray-700">Email Address</label>
+                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Email Address</label>
                             <input
                                 type="email"
                                 className="input w-full"
@@ -102,7 +127,7 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess }: Props) {
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-semibold text-gray-700">Phone Number</label>
+                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Phone Number</label>
                             <input
                                 type="text"
                                 className="input w-full"
@@ -113,7 +138,7 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess }: Props) {
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-semibold text-gray-700">Source</label>
+                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Source</label>
                             <select
                                 className="input w-full"
                                 value={formData.source}
@@ -128,13 +153,39 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess }: Props) {
                         </div>
 
                         <div className="space-y-1.5">
-                            <label className="text-sm font-semibold text-gray-700">Industry</label>
+                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Industry</label>
                             <input
                                 type="text"
                                 className="input w-full"
                                 placeholder="e.g. Technology"
                                 value={formData.industry}
                                 onChange={e => setFormData({ ...formData, industry: e.target.value })}
+                            />
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Status</label>
+                            <select
+                                className="input w-full"
+                                value={formData.status}
+                                onChange={e => setFormData({ ...formData, status: e.target.value })}
+                            >
+                                <option value="new">New Lead</option>
+                                <option value="contacted">Contacted</option>
+                                <option value="qualified">Qualified</option>
+                                <option value="converted">Converted</option>
+                                <option value="lost">Lost</option>
+                            </select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <label className="text-sm font-semibold text-gray-700 font-mono uppercase tracking-tighter">Estimated Value ($)</label>
+                            <input
+                                type="number"
+                                className="input w-full"
+                                placeholder="0.00"
+                                value={formData.value}
+                                onChange={e => setFormData({ ...formData, value: parseFloat(e.target.value) || 0 })}
                             />
                         </div>
                     </div>
@@ -150,10 +201,10 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess }: Props) {
                         <button
                             type="submit"
                             disabled={loading}
-                            className="btn-primary flex items-center gap-2 min-w-[120px] justify-center"
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-all shadow-md hover:shadow-lg disabled:opacity-50"
                         >
-                            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                            Create Lead
+                            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                            {lead ? 'Update Lead' : 'Create Lead'}
                         </button>
                     </div>
                 </form>
@@ -161,3 +212,4 @@ export default function AddLeadModal({ isOpen, onClose, onSuccess }: Props) {
         </div>
     );
 }
+

@@ -185,8 +185,8 @@ export default function OpportunitiesKanbanPage() {
     }, {} as Record<string, any[]>);
 
     return (
-        <div className="h-[calc(100vh-140px)] flex flex-col">
-            <div className="page-header flex justify-between items-start shrink-0">
+        <div className="h-[calc(100vh-100px)] flex flex-col gap-4">
+            <div className="page-header flex justify-between items-start shrink-0 mb-0">
                 <div>
                     <h1 className="page-title text-indigo-900 flex items-center gap-2">
                         <PieChart className="w-6 h-6 text-indigo-600" />
@@ -211,7 +211,7 @@ export default function OpportunitiesKanbanPage() {
                             setEditingOpportunity(null);
                             setIsModalOpen(true);
                         }}
-                        className="btn btn-primary flex items-center gap-2 px-6 py-2.5 rounded-xl shadow-lg shadow-indigo-100 border-2 border-transparent hover:scale-105 transition-all"
+                        className="btn btn-primary flex items-center gap-2 px-5 py-2 rounded-xl shadow-lg shadow-indigo-100 border-2 border-transparent hover:scale-105 transition-all text-sm"
                     >
                         <Plus className="w-4 h-4" />
                         New Deal
@@ -305,8 +305,8 @@ function Column({ id, title, opportunities, onEdit, onDelete, onConvert }: Colum
     const { setNodeRef } = useSortable({ id });
 
     return (
-        <div className="min-w-[320px] w-[320px] flex flex-col max-h-full">
-            <div className="flex items-center justify-between mb-4 px-1">
+        <div className="min-w-[320px] w-[320px] flex flex-col h-full overflow-hidden">
+            <div className="flex items-center justify-between mb-3 px-1 shrink-0">
                 <div className="flex items-center gap-2">
                     <h3 className="font-bold text-indigo-900 tracking-tight">{title}</h3>
                     <span className="bg-indigo-50 text-indigo-600 text-[10px] font-black px-2 py-0.5 rounded-full border border-indigo-100">
@@ -318,7 +318,7 @@ function Column({ id, title, opportunities, onEdit, onDelete, onConvert }: Colum
                 </div>
             </div>
 
-            <div ref={setNodeRef} className="flex flex-col gap-4 overflow-y-auto hidden-scrollbar pb-10 flex-1 min-h-[200px]">
+            <div ref={setNodeRef} className="flex flex-col gap-2.5 overflow-y-auto hidden-scrollbar pb-20 flex-1 min-h-[200px]">
                 <SortableContext items={opportunities.map(o => o._id)} strategy={verticalListSortingStrategy}>
                     {opportunities.map(opp => (
                         <SortableDealCard 
@@ -383,7 +383,7 @@ function DealCard({ opp, dragHandleProps, isDragging, onEdit, onDelete, onConver
 
     return (
         <div className={clsx(
-            "bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-xl hover:border-indigo-100 transition-all cursor-default relative group flex flex-col",
+            "bg-white rounded-xl border border-gray-100 p-3.5 shadow-sm hover:shadow-xl hover:border-indigo-100 transition-all cursor-default relative group flex flex-col gap-2",
             isDragging && "shadow-2xl border-indigo-200 ring-2 ring-indigo-500/10 cursor-grabbing rotate-2"
         )}>
             {/* Color Strip */}
@@ -399,16 +399,16 @@ function DealCard({ opp, dragHandleProps, isDragging, onEdit, onDelete, onConver
                         aria-label="Edit Deal"
                         className="p-1.5 hover:bg-indigo-50 text-gray-400 hover:text-indigo-600 rounded-lg transition-colors border border-transparent hover:border-indigo-100"
                     >
-                        <Edit2 className="w-3.5 h-3.5" />
+                        <Edit2 className="w-3 h-3" />
                     </button>
                 </div>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-gray-500 mb-4 bg-gray-50/50 w-fit px-2 py-1 rounded-lg border border-gray-100/50">
+            <div className="flex items-center gap-2 text-[10px] text-gray-500 mb-2 bg-gray-50/50 w-fit px-2 py-0.5 rounded-lg border border-gray-100/50">
                 <span className="font-semibold text-gray-700">{opp.accountId?.companyName || opp.accountId?.name || 'Private Account'}</span>
             </div>
 
-            <div className="mt-auto space-y-4">
+            <div className="mt-auto space-y-2">
                 <div className="flex items-center justify-between">
                     <div className="flex flex-col">
                         <span className="text-[10px] font-bold text-gray-400 uppercase tracking-tighter">Value</span>
@@ -429,7 +429,7 @@ function DealCard({ opp, dragHandleProps, isDragging, onEdit, onDelete, onConver
                     </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 border-t border-gray-50">
+                <div className="flex items-center justify-between pt-2 border-t border-gray-50">
                     <div className="flex -space-x-2">
                         {opp.owner && (
                             <div className="w-7 h-7 rounded-full border-2 border-white bg-indigo-500 text-white flex items-center justify-center text-[10px] font-bold shadow-sm" title={opp.owner.name}>

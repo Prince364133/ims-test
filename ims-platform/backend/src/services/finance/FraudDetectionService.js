@@ -8,9 +8,20 @@ class FraudDetectionService {
      */
     static generateFingerprint(data) {
         const { partyId, date, amount, refNumber } = data;
-        // Normalize date to YYYY-MM-DD
-        const dateStr = new Date(date).toISOString().split('T')[0];
-        const raw = `${partyId}|${dateStr}|${amount.toFixed(2)}|${refNumber ? refNumber.trim().toLowerCase() : ''}`;
+        
+        // Safe Date Handling
+        let dateStr = 'no-date';
+        try {
+            const d = date ? new Date(date) : new Date();
+            if (!isNaN(d.getTime())) {
+                dateStr = d.toISOString().split('T')[0];
+            }
+        } catch (e) {
+            console.warn('[FraudDetection] Invalid date during fingerprinting:', date);
+        }
+
+        const amt = typeof amount === 'number' ? amount : 0;
+        const raw = `${partyId || 'no-party'}|${dateStr}|${amt.toFixed(2)}|${refNumber ? refNumber.trim().toLowerCase() : ''}`;
         return crypto.createHash('md5').update(raw).digest('hex');
     }
 

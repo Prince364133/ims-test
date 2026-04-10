@@ -63,9 +63,15 @@ async function tenantDbMiddleware(req, res, next) {
         // Resolve companyId from header or JWT first, even for public routes
         let companyId = req.headers['x-tenant-id'];
         const authHeader = req.headers.authorization;
-        if (!companyId && authHeader && authHeader.startsWith('Bearer ')) {
+        let token = null;
+        if (authHeader && authHeader.startsWith('Bearer ')) {
+            token = authHeader.substring(7);
+        } else if (req.query.token) {
+            token = req.query.token;
+        }
+
+        if (!companyId && token) {
             try {
-                const token = authHeader.substring(7);
                 const decoded = jwt.decode(token);
                 if (decoded && decoded.companyId) companyId = decoded.companyId;
             } catch (e) {}
@@ -110,23 +116,23 @@ async function tenantDbMiddleware(req, res, next) {
         // If no explicit subdomain or header, try to extract from JWT token
         if (!companyId) {
             const authHeader = req.headers.authorization;
+            let token = null;
             if (authHeader && authHeader.startsWith('Bearer ')) {
-                const token = authHeader.substring(7);
+                token = authHeader.substring(7);
+            } else if (req.query.token) {
+                token = req.query.token;
+            }
+
+            if (token) {
                 try {
                     const decoded = jwt.decode(token);
                     if (decoded && decoded.companyId) {
                         companyId = decoded.companyId;
                         if (process.env.DEBUG_TENANT === 'true') {
-                            console.log(`[Tenant DB] Resolved companyId from Authorization JWT: ${companyId}`);
+                            console.log(`[Tenant DB] Resolved companyId from JWT (query/header): ${companyId}`);
                         }
-                    } else if (process.env.DEBUG_TENANT === 'true') {
-                        console.log(`[Tenant DB] JWT present but no companyId in payload.`);
                     }
-                } catch (e) {
-                    if (process.env.DEBUG_TENANT === 'true') {
-                        console.log(`[Tenant DB] JWT decode error: ${e.message}`);
-                    }
-                }
+                } catch (e) {}
             }
         }
 

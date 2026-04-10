@@ -2,14 +2,15 @@ const PDFDocument = require('pdfkit');
 
 class PDFService {
     /**
-     * Generates a professional branded invoice PDF.
-     * @param {Object} invoice - The invoice document from MongoDB.
-     * @param {Object} company - The company configuration for branding.
-     * @returns {Promise<Buffer>} - The generated PDF as a buffer.
+     * Generates a premium branded invoice PDF.
      */
     static async generateInvoicePDF(invoice, company) {
         return new Promise((resolve, reject) => {
-            const doc = new PDFDocument({ margin: 50 });
+            const doc = new PDFDocument({ 
+                margin: 50,
+                size: 'A4',
+                bufferPages: true 
+            });
             let buffers = [];
             doc.on('data', buffers.push.bind(buffers));
             doc.on('end', () => {
@@ -18,104 +19,126 @@ class PDFService {
             });
             doc.on('error', reject);
 
-            // --- Header & Branding ---
-            if (company.companyLogo) {
-                // Note: In a real app, you'd fetch the image from URL or local path
-                // doc.image(company.companyLogo, 50, 45, { width: 50 });
+            const indigo = '#4f46e5';
+            const darkText = '#1f2937';
+            const lightText = '#6b7280';
+            const borderColor = '#e5e7eb';
+            const lightBg = '#f9fafb';
+
+            // --- Header: Branded Identity ---
+            doc.fillColor(indigo)
+                .font('Helvetica-Bold')
+                .fontSize(28)
+                .text(company.companyName, 50, 45);
+
+            doc.fillColor(lightText)
+                .font('Helvetica')
+                .fontSize(10)
+                .text(company.address || '', 50, 80)
+                .text(`Email: ${company.companyEmail}`, 50, 95)
+                .text(`Phone: ${company.phoneNumber || ''}`, 50, 110);
+
+            // --- Top Right: Invoice Metadata ---
+            doc.fillColor('#e5e7eb')
+                .font('Helvetica-Bold')
+                .fontSize(40)
+                .text('INVOICE', 350, 45, { align: 'right', width: 200 });
+
+            doc.fillColor(darkText)
+                .font('Helvetica-Bold')
+                .fontSize(14)
+                .text(`#${invoice.invoiceNumber}`, 350, 95, { align: 'right', width: 200 });
+
+            doc.fillColor(lightText)
+                .font('Helvetica')
+                .fontSize(10)
+                .text(`Issue Date: ${new Date(invoice.issueDate).toLocaleDateString()}`, 350, 115, { align: 'right', width: 200 })
+                .text(`Due Date: ${invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : 'Upon Receipt'}`, 350, 130, { align: 'right', width: 200 });
+
+            // Paid Badge
+            if (invoice.status === 'paid') {
+                doc.rect(500, 150, 50, 18).fill('#ecfdf5');
+                doc.fillColor('#059669').font('Helvetica-Bold').fontSize(8).text('PAID', 500, 155, { align: 'center', width: 50 });
             }
 
-            doc.fillColor('#444444')
-                .fontSize(20)
-                .text(company.companyName, 110, 57)
-                .fontSize(10)
-                .text(company.companyEmail, 200, 65, { align: 'right' })
-                .text(company.phoneNumber, 200, 80, { align: 'right' })
-                .moveDown();
+            // --- Bill To Section in a Box ---
+            doc.roundedRect(50, 180, 250, 100, 8).fill(lightBg);
+            doc.fillColor(lightText).font('Helvetica-Bold').fontSize(8).text('BILL TO', 65, 195);
+            doc.fillColor(darkText).font('Helvetica-Bold').fontSize(16).text(invoice.clientName || 'N/A', 65, 210);
+            doc.fillColor(lightText).font('Helvetica').fontSize(10).text(invoice.clientEmail || '', 65, 235);
 
-            // --- Invoice Title & Basic Details ---
-            doc.fillColor('#000000')
-                .fontSize(25)
-                .text('INVOICE', 50, 160);
+            // --- Items Table ---
+            const tableTop = 320;
+            
+            // Table Header Background
+            doc.rect(50, tableTop, 500, 25).fill(lightBg);
+            
+            doc.fillColor(lightText).font('Helvetica-Bold').fontSize(9);
+            doc.text('DESCRIPTION', 65, tableTop + 8);
+            doc.text('QUANTITY', 300, tableTop + 8, { width: 60, align: 'center' });
+            doc.text('UNIT PRICE', 380, tableTop + 8, { width: 80, align: 'right' });
+            doc.text('TOTAL', 480, tableTop + 8, { width: 60, align: 'right' });
 
-            doc.fontSize(10)
-                .text(`Invoice Number: ${invoice.invoiceNumber}`, 50, 200)
-                .text(`Date Issued: ${new Date(invoice.issueDate).toLocaleDateString()}`, 50, 215)
-                .text(`Due Date: ${invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : 'Upon Receipt'}`, 50, 230)
-                .moveDown();
+            // Line Items
+            let currentY = tableTop + 35;
+            doc.font('Helvetica').fontSize(10).fillColor(darkText);
 
-            // --- Bill To ---
-            doc.fontSize(12)
-                .text('BILL TO:', 50, 260)
-                .fontSize(10)
-                .text(invoice.clientName || 'N/A', 50, 275)
-                .moveDown();
+            invoice.lineItems.forEach((item, index) => {
+                // Background for alternating rows? (Optional)
+                
+                doc.text(item.description, 65, currentY, { width: 230 });
+                doc.text(item.quantity.toString(), 300, currentY, { width: 60, align: 'center' });
+                doc.text(`₹${item.unitPrice.toLocaleString()}`, 380, currentY, { width: 80, align: 'right' });
+                doc.text(`₹${item.amount.toLocaleString()}`, 480, currentY, { width: 60, align: 'right' });
 
-            // --- Table Header ---
-            const tableTop = 330;
-            doc.font('Helvetica-Bold');
-            this.generateTableRow(doc, tableTop, 'Description', 'Qty', 'Unit Price', 'Amount');
-            this.generateHr(doc, tableTop + 20);
-            doc.font('Helvetica');
-
-            // --- Line Items ---
-            let i = 0;
-            invoice.lineItems.forEach(item => {
-                const position = tableTop + 30 + (i * 30);
-                this.generateTableRow(
-                    doc,
-                    position,
-                    item.description,
-                    item.quantity.toString(),
-                    `₹${item.unitPrice.toLocaleString()}`,
-                    `₹${item.amount.toLocaleString()}`
-                );
-                this.generateHr(doc, position + 20);
-                i++;
+                currentY += 25;
+                // Border line
+                doc.strokeColor(borderColor).lineWidth(1).moveTo(50, currentY - 5).lineTo(550, currentY - 5).stroke();
+                currentY += 10;
             });
 
-            // --- Totals ---
-            const subtotalPosition = tableTop + 30 + (i * 30) + 10;
-            const taxPosition = subtotalPosition + 20;
-            const totalPosition = taxPosition + 25;
+            // --- Totals Area ---
+            const totalsLeft = 350;
+            const subtotalY = currentY > 600 ? 50 : currentY;
+            if (currentY > 600) doc.addPage();
+            
+            doc.fontSize(10).fillColor(lightText).font('Helvetica');
+            doc.text('Subtotal', totalsLeft, subtotalY);
+            doc.fillColor(darkText).font('Helvetica-Bold').text(`₹${invoice.subtotal.toLocaleString()}`, 480, subtotalY, { width: 60, align: 'right' });
 
-            doc.fontSize(10).font('Helvetica-Bold');
-            doc.text('Subtotal', 400, subtotalPosition);
-            doc.font('Helvetica').text(`₹${invoice.subtotal.toLocaleString()}`, 0, subtotalPosition, { align: 'right' });
+            currentY = subtotalY + 25;
+            doc.rect(totalsLeft - 10, currentY - 10, 210, 40).fill(lightBg);
+            doc.fillColor(darkText).font('Helvetica-Bold').fontSize(14).text('TOTAL AMOUNT', totalsLeft, currentY);
+            doc.fillColor(indigo).fontSize(18).text(`₹${invoice.totalAmount.toLocaleString()}`, 480, currentY - 2, { width: 60, align: 'right' });
 
-            doc.font('Helvetica-Bold');
-            doc.text(`Tax (${invoice.taxPercent}%)`, 400, taxPosition);
-            doc.font('Helvetica').text(`₹${invoice.totalTax.toLocaleString()}`, 0, taxPosition, { align: 'right' });
+            // --- Bottom Footer Section ---
+            const bottomY = currentY + 80;
+            
+            // Thank You on the Left
+            doc.fillColor('#e5e7eb').font('Helvetica-Bold').fontSize(10)
+                .text('THANK YOU FOR YOUR BUSINESS!', 50, bottomY);
 
-            doc.fontSize(15).font('Helvetica-Bold');
-            doc.text('Total', 400, totalPosition);
-            doc.text(`₹${invoice.totalAmount.toLocaleString()}`, 0, totalPosition, { align: 'right' });
+            // Signature on the Right
+            const sigX = 350;
+            const sigWidth = 200;
+            
+            doc.strokeColor(borderColor).dash(2, { space: 2 }).lineWidth(0.5)
+                .moveTo(sigX, bottomY + 30)
+                .lineTo(sigX + sigWidth, bottomY + 30)
+                .stroke()
+                .undash();
 
-            // --- Footer ---
-            doc.fontSize(10).font('Helvetica')
-                .text('Thank you for your business!', 50, 700, { align: 'center', width: 500 });
+            doc.fillColor(darkText).font('Helvetica-Bold').fontSize(10)
+                .text(company.authorizedSignatory || 'Authorized Signatory', sigX, bottomY + 35, { align: 'center', width: sigWidth });
+            doc.fillColor(lightText).font('Helvetica-Bold').fontSize(8)
+                .text(company.designation || 'OWNER / PARTNER', sigX, bottomY + 48, { align: 'center', width: sigWidth });
 
             if (company.gstNumber) {
-                doc.fontSize(8).text(`GSTIN: ${company.gstNumber}`, 50, 715, { align: 'center', width: 500 });
+                doc.fillColor(lightText).fontSize(7).text(`GSTIN: ${company.gstNumber}`, 50, 780, { align: 'center', width: 500 });
             }
 
             doc.end();
         });
-    }
-
-    static generateTableRow(doc, y, description, quantity, unitPrice, amount) {
-        doc.fontSize(10)
-            .text(description, 50, y, { width: 250 })
-            .text(quantity, 320, y, { width: 50, align: 'right' })
-            .text(unitPrice, 390, y, { width: 90, align: 'right' })
-            .text(amount, 0, y, { align: 'right' });
-    }
-
-    static generateHr(doc, y) {
-        doc.strokeColor('#aaaaaa')
-            .lineWidth(1)
-            .moveTo(50, y)
-            .lineTo(550, y)
-            .stroke();
     }
 }
 

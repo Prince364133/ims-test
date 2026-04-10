@@ -12,21 +12,22 @@ interface HelpIconProps {
     helpText?: string;
 }
 
-export default function HelpIcon({ slug, className, helpText = "Need help with this module? View the documentation." }: HelpIconProps) {
+export default function HelpIcon({ slug, className, helpText = "Help & Docs" }: HelpIconProps) {
     const [showTooltip, setShowTooltip] = useState(false);
 
     return (
         <div className="relative inline-flex items-center">
-            <div
+            <Link
+                href="/dashboard/help-support"
                 onMouseEnter={() => setShowTooltip(true)}
                 onMouseLeave={() => setShowTooltip(false)}
                 className={clsx(
-                    "inline-flex items-center justify-center rounded-xl text-gray-500 hover:bg-gray-100 hover:text-indigo-600 transition-all duration-300 group cursor-help",
+                    "inline-flex items-center justify-center rounded-xl text-gray-500 hover:bg-gray-100 hover:text-indigo-600 transition-all duration-300 group cursor-pointer",
                     className
                 )}
             >
                 <HelpCircle className="w-5 h-5 group-hover:scale-110 transition-transform" />
-            </div>
+            </Link>
 
             <AnimatePresence>
                 {showTooltip && (

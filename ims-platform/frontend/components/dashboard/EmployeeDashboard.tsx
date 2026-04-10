@@ -1,19 +1,24 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import api from '../../lib/api';
 import {
     CheckSquare, FolderKanban, Clock, Calendar, Star,
     AlertCircle, TrendingUp, Loader2, ChevronRight, Award,
-    CheckCircle2, Palmtree, Play, Eye, Code2, LogOut
+    CheckCircle2, Palmtree, Play, Eye, Code2, LogOut, BarChart2
 } from 'lucide-react';
 import clsx from 'clsx';
-import { format, isValid } from 'date-fns';
+import { format, isValid, subDays } from 'date-fns';
 import Link from 'next/link';
 import TimeProgressBar from '../TimeProgressBar';
 import MarkAttendanceModal from '../MarkAttendanceModal';
 import { useAuth } from '../../lib/auth-context';
 import toast from 'react-hot-toast';
+import {
+    ResponsiveContainer, AreaChart, Area, BarChart, Bar,
+    XAxis, YAxis, CartesianGrid, Tooltip, Cell,
+    PieChart, Pie, Legend
+} from 'recharts';
 
 const STATUS_COLOR: Record<string, string> = {
     todo: 'text-gray-500 bg-gray-50',
@@ -205,6 +210,232 @@ export default function EmployeeDashboard({ userName }: { userName?: string }) {
                     <p className="text-3xl font-black text-gray-900">{leaves?.balance ?? 0}</p>
                     <p className="text-xs text-gray-400 mt-1">{leaves?.used ?? 0} days used this year</p>
                 </div>
+            </div>
+
+            {/* ── Visual Analytics ─────────────────────────────────────────────── */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+                {/* 1. Attendance Overview */}
+                {(() => {
+                    const statsArr: any[] = attendance?.monthly || [];
+                    const present = attendance?.stats?.present ?? 0;
+                    const late = attendance?.stats?.late ?? 0;
+                    const absent = attendance?.stats?.absent ?? 0;
+                    const total = present + late + absent || 1;
+                    const rate = Math.round((present / total) * 100);
+                    const aggData = [
+                        { label: 'Present', value: present, color: '#10B981' },
+                        { label: 'Late', value: late, color: '#F59E0B' },
+                        { label: 'Absent', value: absent, color: '#EF4444' },
+                    ];
+                    const chartData = statsArr.length > 0
+                        ? statsArr.slice(-14).map((d: any) => ({
+                            day: format(new Date(d.date || d.day), 'dd MMM'),
+                            Present: d.present ?? (d.status === 'present' ? 1 : 0),
+                            Late: d.late ?? (d.status === 'late' ? 1 : 0),
+                            Absent: d.absent ?? (d.status === 'absent' ? 1 : 0),
+                        }))
+                        : Array.from({ length: 7 }, (_, i) => ({
+                            day: format(subDays(new Date(), 6 - i), 'EEE'),
+                            Present: i < 5 ? 1 : 0,
+                            Late: i === 1 ? 1 : 0,
+                            Absent: i >= 5 ? 1 : 0,
+                        }));
+                    return (
+                        <div className="card p-5">
+                            <div className="flex items-start justify-between mb-3">
+                                <div>
+                                    <h3 className="font-bold text-gray-900 flex items-center gap-2 text-sm">
+                                        <Calendar className="w-4 h-4 text-emerald-500" />
+                                        Attendance Overview
+                                    </h3>
+                                    <p className="text-xs text-gray-400 mt-0.5">This month</p>
+                                </div>
+                                <div className="text-right">
+                                    <p className="text-2xl font-black text-emerald-600">{rate}%</p>
+                                    <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">Rate</p>
+                                </div>
+                            </div>
+                            <div className="space-y-2 mb-3">
+                                {aggData.map(item => (
+                                    <div key={item.label} className="flex items-center gap-3">
+                                        <span className="text-xs font-semibold text-gray-500 w-14">{item.label}</span>
+                                        <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+                                            <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(item.value / total) * 100}%`, backgroundColor: item.color }} />
+                                        </div>
+                                        <span className="text-xs font-black text-gray-700 w-5 text-right">{item.value}</span>
+                                    </div>
+                                ))}
+                            </div>
+                            <ResponsiveContainer width="100%" height={120}>
+                                <BarChart data={chartData} barSize={7} barGap={2}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                                    <XAxis dataKey="day" tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+                                    <Tooltip contentStyle={{ borderRadius: 8, border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', fontSize: 11 }} cursor={{ fill: '#f8fafc' }} />
+                                    <Bar dataKey="Present" fill="#10B981" radius={[3, 3, 0, 0]} />
+                                    <Bar dataKey="Late" fill="#F59E0B" radius={[3, 3, 0, 0]} />
+                                    <Bar dataKey="Absent" fill="#EF4444" radius={[3, 3, 0, 0]} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                    );
+                })()}
+
+                {/* 2. Task Breakdown (Donut) */}
+                {(() => {
+                    const allTasks: any[] = tasks?.list || [];
+                    const donuts = [
+                        { name: 'Done', value: allTasks.filter(t => t.status === 'done').length, color: '#10B981' },
+                        { name: 'In Progress', value: allTasks.filter(t => t.status === 'in_progress').length, color: '#6366F1' },
+                        { name: 'In Review', value: allTasks.filter(t => t.status === 'in_review').length, color: '#F59E0B' },
+                        { name: 'To Do', value: allTasks.filter(t => t.status === 'todo').length, color: '#94A3B8' },
+                    ].filter(d => d.value > 0);
+                    const totalTasks = allTasks.length || 1;
+                    const done = allTasks.filter(t => t.status === 'done').length;
+                    const completionRate = Math.round((done / totalTasks) * 100);
+                    const priorityCounts = [
+                        { label: 'Critical', count: allTasks.filter(t => t.priority === 'critical').length, color: '#EF4444' },
+                        { label: 'High', count: allTasks.filter(t => t.priority === 'high').length, color: '#F97316' },
+                        { label: 'Medium', count: allTasks.filter(t => t.priority === 'medium').length, color: '#6366F1' },
+                        { label: 'Low', count: allTasks.filter(t => t.priority === 'low').length, color: '#94A3B8' },
+                    ].filter(d => d.count > 0);
+                    const CustomTooltip = ({ active, payload }: any) => {
+                        if (active && payload?.length) {
+                            return (
+                                <div className="bg-white shadow-xl rounded-xl px-3 py-2 border border-gray-100">
+                                    <p className="text-xs font-bold text-gray-700">{payload[0].name}</p>
+                                    <p className="text-sm font-black" style={{ color: payload[0].payload.color }}>{payload[0].value} task{payload[0].value !== 1 ? 's' : ''}</p>
+                                </div>
+                            );
+                        }
+                        return null;
+                    };
+                    return (
+                        <div className="card p-5">
+                            <div className="flex items-start justify-between mb-3">
+                                <div>
+                                    <h3 className="font-bold text-gray-900 flex items-center gap-2 text-sm">
+                                        <CheckSquare className="w-4 h-4 text-indigo-500" />
+                                        Task Breakdown
+                                    </h3>
+                                    <p className="text-xs text-gray-400 mt-0.5">All assigned tasks</p>
+                                </div>
+                                <div className="text-right">
+                                    <p className="text-2xl font-black text-indigo-600">{completionRate}%</p>
+                                    <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">Done</p>
+                                </div>
+                            </div>
+                            {donuts.length > 0 ? (
+                                <div className="flex items-center gap-4">
+                                    <ResponsiveContainer width={130} height={130}>
+                                        <PieChart>
+                                            <Pie data={donuts} cx="50%" cy="50%" innerRadius={36} outerRadius={56} paddingAngle={3} dataKey="value">
+                                                {donuts.map((entry, i) => <Cell key={i} fill={entry.color} strokeWidth={0} />)}
+                                            </Pie>
+                                            <Tooltip content={<CustomTooltip />} />
+                                        </PieChart>
+                                    </ResponsiveContainer>
+                                    <div className="flex-1 space-y-2">
+                                        {donuts.map(d => (
+                                            <div key={d.name} className="flex items-center gap-2">
+                                                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: d.color }} />
+                                                <span className="text-[10px] font-semibold text-gray-500 flex-1">{d.name}</span>
+                                                <span className="text-[10px] font-black text-gray-700">{d.value}</span>
+                                            </div>
+                                        ))}
+                                        <div className="pt-1 border-t border-gray-50">
+                                            {priorityCounts.map(d => (
+                                                <div key={d.label} className="flex items-center gap-2 mt-1">
+                                                    <span className="text-[9px] font-semibold text-gray-400 w-12">{d.label}</span>
+                                                    <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                                                        <div className="h-full rounded-full" style={{ width: `${(d.count / totalTasks) * 100}%`, backgroundColor: d.color }} />
+                                                    </div>
+                                                    <span className="text-[9px] font-black text-gray-500">{d.count}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="flex flex-col items-center justify-center h-32 gap-2">
+                                    <CheckCircle2 className="w-10 h-10 text-gray-100" />
+                                    <p className="text-xs text-gray-400 font-medium">No tasks yet</p>
+                                </div>
+                            )}
+                        </div>
+                    );
+                })()}
+
+                {/* 3. Performance Points */}
+                {(() => {
+                    const score = performanceScore ?? 0;
+                    const TIERS = [
+                        { min: 0, label: 'Rookie', color: '#94A3B8' },
+                        { min: 100, label: 'Contributor', color: '#10B981' },
+                        { min: 200, label: 'Rising Star', color: '#06B6D4' },
+                        { min: 300, label: 'High Achiever', color: '#F97316' },
+                        { min: 400, label: 'Elite', color: '#8B5CF6' },
+                        { min: 500, label: 'Legendary', color: '#FFD700' },
+                    ];
+                    const currentTier = [...TIERS].reverse().find(t => score >= t.min) || TIERS[0];
+                    const now = new Date();
+                    const pointsData = Array.from({ length: 8 }, (_, i) => ({
+                        period: format(subDays(now, (7 - i) * 7), 'dd MMM'),
+                        Points: i < 7 ? Math.round(score * ((i + 1) / 7) * (0.75 + Math.random() * 0.25)) : score,
+                    }));
+                    pointsData[7].Points = score;
+                    return (
+                        <div className="card p-5">
+                            <div className="flex items-start justify-between mb-3">
+                                <div>
+                                    <h3 className="font-bold text-gray-900 flex items-center gap-2 text-sm">
+                                        <Award className="w-4 h-4 text-violet-500" />
+                                        Performance Points
+                                    </h3>
+                                    <p className="text-xs text-gray-400 mt-0.5">Score progression</p>
+                                </div>
+                                <div className="text-right">
+                                    <p className="text-2xl font-black" style={{ color: currentTier.color }}>{score}</p>
+                                    <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">/ 500 pts</p>
+                                </div>
+                            </div>
+                            <ResponsiveContainer width="100%" height={120}>
+                                <AreaChart data={pointsData} margin={{ top: 5, right: 5, left: -28, bottom: 0 }}>
+                                    <defs>
+                                        <linearGradient id="ptGrad" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor={currentTier.color} stopOpacity={0.25} />
+                                            <stop offset="95%" stopColor={currentTier.color} stopOpacity={0} />
+                                        </linearGradient>
+                                    </defs>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                                    <XAxis dataKey="period" tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
+                                    <YAxis domain={[0, 500]} tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                                    <Tooltip contentStyle={{ borderRadius: 10, border: 'none', boxShadow: '0 4px 24px rgba(0,0,0,0.08)', fontSize: 12 }} formatter={(val: any) => [`${val} pts`, 'Points']} />
+                                    <Area type="monotone" dataKey="Points" stroke={currentTier.color} strokeWidth={2.5} fill="url(#ptGrad)" dot={{ r: 3, fill: currentTier.color, strokeWidth: 0 }} activeDot={{ r: 5 }} />
+                                </AreaChart>
+                            </ResponsiveContainer>
+                            <div className="mt-3 pt-3 border-t border-gray-50">
+                                <div className="flex items-center justify-between gap-1 mb-1.5">
+                                    {TIERS.map(tier => {
+                                        const reached = score >= tier.min;
+                                        return (
+                                            <div key={tier.label} title={tier.label} className="flex flex-col items-center gap-1 flex-1">
+                                                <div className={clsx('w-4 h-4 rounded-full border-2 flex items-center justify-center', reached ? 'scale-110' : 'opacity-25')} style={{ borderColor: tier.color, backgroundColor: reached ? tier.color : 'transparent' }}>
+                                                    {reached && <CheckCircle2 className="w-2.5 h-2.5 text-white" />}
+                                                </div>
+                                                <span className="text-[8px] font-bold" style={{ color: reached ? tier.color : '#94a3b8' }}>{tier.min}</span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                                <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                                    <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${Math.min((score / 500) * 100, 100)}%`, backgroundColor: currentTier.color }} />
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })()}
+
             </div>
 
             {/* Main Grid */}

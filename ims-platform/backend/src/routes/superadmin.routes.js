@@ -18,6 +18,8 @@ const settingsCtrl = require('../controllers/superadmin/settings.controller');
 const featureFlagCtrl = require('../controllers/superadmin/featureflag.controller');
 const announcementCtrl = require('../controllers/superadmin/announcement.controller');
 const ticketCtrl = require('../controllers/superadmin/supportticket.controller');
+const releaseNoteCtrl = require('../controllers/superadmin/releasenote.controller');
+const forumCtrl = require('../controllers/forum.controller');
 const logCtrl = require('../controllers/superadmin/log.controller');
 const databaseCtrl = require('../controllers/superadmin/database.controller');
 
@@ -101,11 +103,21 @@ router.post('/announcements', announcementCtrl.create);
 router.put('/announcements/:id', announcementCtrl.update);
 router.delete('/announcements/:id', announcementCtrl.remove);
 
-// Support Tickets
 router.get('/tickets', ticketCtrl.list);
 router.get('/tickets/:id', ticketCtrl.getOne);
 router.post('/tickets/:id/reply', ticketCtrl.reply);
 router.put('/tickets/:id/status', ticketCtrl.updateStatus);
+
+// Release Notes
+router.get('/release-notes', releaseNoteCtrl.list);
+router.post('/release-notes', releaseNoteCtrl.create);
+router.put('/release-notes/:id', releaseNoteCtrl.update);
+router.delete('/release-notes/:id', releaseNoteCtrl.remove);
+
+// Community Management
+router.get('/forum/posts', forumCtrl.listPosts);
+router.delete('/forum/posts/:id', forumCtrl.deletePost);
+router.delete('/forum/replies/:id', forumCtrl.deleteReply);
 
 // Logs
 router.get('/logs/activity', logCtrl.activityLogs);

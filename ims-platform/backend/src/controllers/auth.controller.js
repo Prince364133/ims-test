@@ -75,7 +75,18 @@ exports.register = async (req, res, next) => {
             }
         }
 
-        const user = await TenantUser.create({ name, email, password, roles: safeRoles, employeeId, department, position });
+        // If this is the primary admin, don't store password in tenant DB
+        const isSelfAdmin = req.company?.adminEmail === email.toLowerCase();
+        
+        const user = await TenantUser.create({ 
+            name, 
+            email: email.toLowerCase(), 
+            password: isSelfAdmin ? undefined : password, 
+            roles: safeRoles, 
+            employeeId, 
+            department, 
+            position 
+        });
 
         // Map User in the System Database for Central Login
         const TenantUserMapping = require('../models/superadmin/TenantUserMapping');
@@ -170,10 +181,9 @@ exports.register = async (req, res, next) => {
             }
         }
 
-        // Send Welcome Email (Proactive)
+        // Send Welcome Email (Proactive) via system SMTP
         try {
-            // Note: password is the plaintext password from req.body
-            await EmailService.notify(user, 'welcome', { password }, req.tenantDb);
+            await EmailService.sendWelcomeEmail(user, password, req.tenantDb);
         } catch (emailErr) {
             console.error('[Auth] Failed to send welcome email:', emailErr.message);
         }
@@ -235,7 +245,8 @@ exports.login = async (req, res, next) => {
             const unconfiguredCompany = await Company.findOne({ adminEmail: email.toLowerCase() }).select('+adminPasswordHash');
 
             if (unconfiguredCompany) {
-                const isMatch = await bcrypt.compare(password, unconfiguredCompany.adminPasswordHash);
+                // BUGFIX: Safety guard for bcrypt.compare
+                const isMatch = await bcrypt.compare(password, unconfiguredCompany.adminPasswordHash || '');
                 if (isMatch) {
                     if (!unconfiguredCompany.databaseConfigured) {
                         return res.status(403).json({
@@ -266,18 +277,28 @@ exports.login = async (req, res, next) => {
         if (!company.isOnboardingComplete) {
             let onboardingToken = company.metadata?.onboardingToken;
 
-            // Auto-generate token if missing
-            if (!onboardingToken) {
-                const crypto = require('crypto');
-                onboardingToken = crypto.randomBytes(32).toString('hex');
+            // CVE-8 Fix: If company was from Redis cache, it's a plain object and lacks .save()
+            if (typeof company.save !== 'function') {
+                const CompanyRegistry = require('../models/superadmin/Company');
+                const freshCompany = await CompanyRegistry.findById(company._id);
+                if (freshCompany) {
+                    freshCompany.metadata = {
+                        ...(freshCompany.metadata || {}),
+                        onboardingToken
+                    };
+                    freshCompany.markModified('metadata');
+                    await freshCompany.save();
+                    company = freshCompany; // Update local reference
+                }
+            } else {
                 company.metadata = {
                     ...(company.metadata || {}),
                     onboardingToken
                 };
                 company.markModified('metadata');
                 await company.save();
-                console.log(`[Auth] Generated missing onboardingToken for ${company.companyName}`);
             }
+            console.log(`[Auth] Generated/Verified onboardingToken for ${company.companyName}`);
 
             return res.status(403).json({
                 error: 'Your workspace requires setup. Redirecting to onboarding...',
@@ -303,51 +324,71 @@ exports.login = async (req, res, next) => {
             });
         }
 
-        // 3. Authenticate User against their Isolated Database
-        const TenantUser = tenantDb.model('User');
-        const user = await TenantUser.findOne({ email: email.toLowerCase() })
-            .select('+password +mfaSecret +mfaEnabled +refreshTokens');
-
+        // 3. Authenticate User against the appropriate source of truth
+        const isPrimaryAdmin = company.adminEmail && 
+                              company.adminEmail.toLowerCase() === email.toLowerCase();
         let isMatch = false;
-        if (user && user.password) {
-            try {
-                isMatch = await bcrypt.compare(password, user.password);
-            } catch (err) {
-                console.error(`[Auth] bcrypt.compare error for ${email}:`, err.message);
-                isMatch = false;
-            }
-        }
+        let user;
 
-        if (!user || !isMatch) {
-            // AUTO-REPAIR: If this is the primary admin and password matches system DB hash but doesn't match/exist in tenant DB
-            if (company.adminEmail === email.toLowerCase()) {
-                // Ensure we have the adminPasswordHash (it might be deselected by default)
-                if (!company.adminPasswordHash) {
-                    const Company = require('../models/superadmin/Company');
-                    const fullCompany = await Company.findById(company._id).select('+adminPasswordHash');
-                    if (fullCompany) company.adminPasswordHash = fullCompany.adminPasswordHash;
-                }
+        console.log(`[Auth Debug] Attempting login for ${email}. isPrimaryAdmin: ${isPrimaryAdmin}`);
 
-                const isMatchSuper = await bcrypt.compare(password, company.adminPasswordHash || '');
-
-                if (isMatchSuper) {
-                    if (user) {
-                        // Repair existing user
-                        user.password = company.adminPasswordHash;
-                        await user.save({ validateBeforeSave: false });
-                        console.log(`[Auth] Auto-repaired admin password in tenant DB for ${email}`);
-                        // Proceed since we confirmed the password matches the system DB
-                    } else {
-                        // Admin found in system but MISSING in tenant DB
-                        console.warn(`[Auth] Admin found in system DB but missing in tenant DB for ${email}`);
-                        return next({ status: 500, message: 'Your user record is missing from your workspace. Please contact support.' });
-                    }
+        if (isPrimaryAdmin) {
+            // ADMIN LOGIN: Validate against System DB
+            // Ensure we have the hash (it's select: false)
+            if (!company.adminPasswordHash) {
+                const CompanyRegistry = require('../models/superadmin/Company');
+                const fullCompany = await CompanyRegistry.findById(company._id).select('+adminPasswordHash');
+                if (fullCompany) {
+                    company.adminPasswordHash = fullCompany.adminPasswordHash;
                 } else {
-                    return next({ status: 401, message: 'Incorrect email or password. Please try again.' });
+                    console.error(`[Auth] Failed to fetch full company record for admin auth: ${company._id}`);
+                    return next({ status: 500, message: 'Authentication error. Please contact support.' });
                 }
-            } else {
+            }
+
+            isMatch = await bcrypt.compare(password, company.adminPasswordHash || '');
+            console.log(`[Auth Debug] Primary Admin bcrypt match: ${isMatch}`);
+            
+            if (!isMatch) {
                 return next({ status: 401, message: 'Incorrect email or password. Please try again.' });
             }
+
+            // Fetch the user record from Tenant DB for role/isActive/MFA info
+            const TenantUser = tenantDb.model('User');
+            user = await TenantUser.findOne({ email: email.toLowerCase() })
+                .select('+mfaSecret +mfaEnabled +refreshTokens');
+            
+            if (!user) {
+                console.warn(`[Auth] Admin verified in system DB but missing in tenant DB: ${email}. Creating shadow record...`);
+                // Auto-fix: if they exist in System DB as owner but were purged from Tenant DB
+                user = await TenantUser.create({
+                    name: company.adminName,
+                    email: email.toLowerCase(),
+                    role: 'admin',
+                    roles: ['admin'],
+                    isActive: true
+                });
+            }
+        } else {
+            // EMPLOYEE LOGIN: Validate against Tenant DB
+            const TenantUser = tenantDb.model('User');
+            user = await TenantUser.findOne({ email: email.toLowerCase() })
+                .select('+password +mfaSecret +mfaEnabled +refreshTokens');
+            
+            if (!user) {
+                console.log(`[Auth Debug] User not found in Tenant DB: ${email}`);
+                return next({ status: 401, message: 'Incorrect email or password. Please try again.' });
+            }
+
+            try {
+                isMatch = await bcrypt.compare(password, user.password || '');
+                console.log(`[Auth Debug] Employee bcrypt match for ${email}: ${isMatch}`);
+            } catch (bcryptErr) {
+                console.error(`[Auth] bcrypt.compare error for ${email}:`, bcryptErr.message);
+                isMatch = false;
+            }
+
+            if (!isMatch) return next({ status: 401, message: 'Incorrect email or password. Please try again.' });
         }
 
         // Set temporary role hint for error handler if we found the user
@@ -408,13 +449,14 @@ exports.logout = async (req, res, next) => {
     try {
         const { refreshToken } = req.body;
         if (refreshToken && req.user && req.tenantDb) {
-            const User = req.tenantDb.model('User');
-            const user = await User.findById(req.user._id).select('+refreshTokens');
+            const UserModel = req.tenantDb.model('User');
+            const user = await UserModel.findById(req.user._id).select('+refreshTokens');
             if (user) {
                 // Remove matching refresh token
                 const checked = await Promise.all(
                     (user.refreshTokens || []).map(async (h) => {
-                        const match = await bcrypt.compare(refreshToken, h);
+                        if (!h) return null; // Skip nulls
+                        const match = await bcrypt.compare(refreshToken, h).catch(() => false);
                         return match ? null : h;
                     })
                 );
@@ -495,13 +537,40 @@ exports.changePassword = async (req, res, next) => {
             return res.status(400).json({ error: 'Both current and new password are required' });
         }
 
+        const isPrimaryAdmin = req.company?.adminEmail === req.user.email;
         const User = req.tenantDb.model('User');
         const user = await User.findById(req.user._id).select('+password');
-        const ok = await bcrypt.compare(currentPassword, user.password);
-        if (!ok) return next({ status: 401, message: 'Current password is incorrect' });
+        
+        if (isPrimaryAdmin) {
+            // ADMIN CHANGE: Use System DB as source of truth
+            const Company = require('../models/superadmin/Company');
+            const company = await Company.findById(req.company._id).select('+adminPasswordHash');
+            
+            const ok = await bcrypt.compare(currentPassword, company.adminPasswordHash || '');
+            if (!ok) return next({ status: 401, message: 'Current password is incorrect' });
 
-        user.password = newPassword;
-        await user.save();
+            // Generate new hash
+            const salt = await bcrypt.genSalt(12);
+            const newPasswordHash = await bcrypt.hash(newPassword, salt);
+            
+            // Save ONLY to System DB
+            await Company.findByIdAndUpdate(req.company._id, { adminPasswordHash: newPasswordHash });
+            
+            // Optional: Ensure tenant DB record has no password
+            if (user.password) {
+                user.password = undefined;
+                await user.save({ validateBeforeSave: false });
+            }
+            console.log(`[Auth] Updated admin password in System DB for: ${user.email}`);
+        } else {
+            // EMPLOYEE CHANGE: Use Tenant DB as source of truth
+            const ok = await bcrypt.compare(currentPassword, user.password || '');
+            if (!ok) return next({ status: 401, message: 'Current password is incorrect' });
+
+            user.password = newPassword;
+            await user.save();
+            console.log(`[Auth] Updated employee password in Tenant DB for: ${user.email}`);
+        }
 
         await logAction(user._id, 'CHANGE_PASSWORD', 'user', user._id, {}, req);
         res.json({ message: 'Password updated successfully' });
@@ -707,20 +776,40 @@ exports.forgotPassword = async (req, res, next) => {
         // Generate a temporary password
         const crypto = require('crypto');
         const tempPassword = crypto.randomBytes(5).toString('hex'); // 10 chars
+        
+        const isPrimaryAdmin = company.adminEmail && company.adminEmail.toLowerCase() === email.toLowerCase();
+        
+        if (isPrimaryAdmin) {
+            // PRIMARY ADMIN: Update System DB (Company record)
+            const bcrypt = require('bcryptjs');
+            const salt = await bcrypt.genSalt(12);
+            const hashedTemp = await bcrypt.hash(tempPassword, salt);
+            
+            const CompanyRegistry = require('../models/superadmin/Company');
+            await CompanyRegistry.findByIdAndUpdate(company._id, { adminPasswordHash: hashedTemp });
+            
+            // Wipe from Tenant DB to ensure no redundant storage
+            user.password = undefined;
+            await user.save({ validateBeforeSave: false });
+            console.log(`[Forgot Password] System DB updated for Primary Admin: ${email}`);
+        } else {
+            // REGULAR EMPLOYEE: Update Tenant DB
+            user.password = tempPassword;
+            await user.save();
+            console.log(`[Forgot Password] Tenant DB updated for Employee: ${email}`);
+        }
 
-        // Save the new password (hashed via pre-save hook)
-        user.password = tempPassword;
-        await user.save();
-
-        // Send email with new password via system SMTP
+        // Send email with new password via system SMTP (IMS SMTP)
         try {
             const companyName = company.companyName || 'Your Company';
-            const result = await EmailService.notify(user, 'forgot_password', { tempPassword, companyName }, tenantDb);
+            // sendForgotPasswordEmail forces CATEGORIES.SYSTEM
+            const result = await EmailService.sendForgotPasswordEmail(user, tempPassword, companyName, tenantDb);
+            
             if (!result || !result.success) {
-                console.warn('[Auth] Forgot password email not sent:', result?.error);
+                console.error('[Forgot Password] Email delivery failed:', result?.error);
             }
         } catch (emailErr) {
-            console.error('[Auth] Failed to send forgot password email:', emailErr.message);
+            console.error('[Forgot Password] Email service error:', emailErr.message);
         }
 
         await logAction(user._id, 'FORGOT_PASSWORD', 'user', user._id, {}, req);

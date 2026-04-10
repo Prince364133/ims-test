@@ -9,7 +9,9 @@ const leadSchema = new mongoose.Schema({
     industry: { type: String, trim: true },
     companySize: { type: Number, default: 0 },
     source: { type: String, trim: true },
+    value: { type: Number, default: 0 },
     leadScore: { type: Number, default: 0 },
+
     engagementScore: { type: Number, default: 0 },
     status: {
         type: String,

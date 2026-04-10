@@ -2,14 +2,16 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { AuthProvider, useAuth } from '../../lib/auth-context';
 import { useSettings } from '../../lib/settings-context';
 import {
-    Loader2, ChevronDown, ChevronLeft, Menu, Star, Clock, LogOut
+    Loader2, ChevronDown, ChevronLeft, Menu, Star, Clock, LogOut,
+    Wrench, Bot, FileSignature, BarChart3, MessageSquare, FolderOpen,
+    CalendarDays, Video, Sparkles, X
 } from 'lucide-react';
 import { navigation } from '../../lib/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -28,6 +30,99 @@ import { MODULE_MAP, APP_DEPENDENCIES } from '../../lib/module-map';
 
 
 // navigation moved to ../../lib/navigation.ts
+
+const TOOLS = [
+    { name: 'AI Assistant', desc: 'Chat with your AI', href: '/dashboard/ai', icon: Bot, color: 'from-violet-500 to-purple-600', bg: 'bg-violet-50', text: 'text-violet-700' },
+    { name: 'Contract Analyzer', desc: 'Analyze legal docs with AI', href: '/dashboard/sales/contracts', icon: FileSignature, color: 'from-indigo-500 to-blue-600', bg: 'bg-indigo-50', text: 'text-indigo-700' },
+    { name: 'Analytics', desc: 'Reports & insights', href: '/dashboard/analytics', icon: BarChart3, color: 'from-emerald-500 to-teal-600', bg: 'bg-emerald-50', text: 'text-emerald-700' },
+    { name: 'Chat', desc: 'Team messaging', href: '/dashboard/chat', icon: MessageSquare, color: 'from-sky-500 to-cyan-600', bg: 'bg-sky-50', text: 'text-sky-700' },
+    { name: 'Documents', desc: 'Files & documents', href: '/dashboard/documents', icon: FolderOpen, color: 'from-amber-500 to-orange-500', bg: 'bg-amber-50', text: 'text-amber-700' },
+    { name: 'Content Calendar', desc: 'Plan your content', href: '/dashboard/content-calendar', icon: CalendarDays, color: 'from-rose-500 to-pink-600', bg: 'bg-rose-50', text: 'text-rose-700' },
+    { name: 'Meetings', desc: 'Schedule & join calls', href: '/dashboard/meeting', icon: Video, color: 'from-cyan-500 to-blue-500', bg: 'bg-cyan-50', text: 'text-cyan-700' },
+];
+
+function ToolsDropdown() {
+    const [open, setOpen] = useState(false);
+    const ref = useRef<HTMLDivElement>(null);
+    const router = useRouter();
+
+    useEffect(() => {
+        function handleClick(e: MouseEvent) {
+            if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+        }
+        document.addEventListener('mousedown', handleClick);
+        return () => document.removeEventListener('mousedown', handleClick);
+    }, []);
+
+    return (
+        <div ref={ref} className="relative">
+            <button
+                onClick={() => setOpen(v => !v)}
+                className={clsx(
+                    'w-9 h-9 flex items-center justify-center rounded-xl transition-all',
+                    open
+                        ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200'
+                        : 'bg-gray-100 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600'
+                )}
+                title="Tools"
+                aria-label="Open Tools"
+            >
+                <Wrench className="w-4 h-4" />
+            </button>
+
+            {open && (
+                <div className="absolute right-0 top-12 w-[340px] bg-white rounded-2xl shadow-2xl shadow-gray-200/80 border border-gray-100 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                    {/* Header */}
+                    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 bg-gradient-to-r from-indigo-50 to-violet-50">
+                        <div className="flex items-center gap-2">
+                            <Sparkles className="w-4 h-4 text-indigo-500" />
+                            <span className="font-bold text-sm text-gray-900">Quick Tools</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-600 px-1.5 py-0.5 rounded-full">AI Powered</span>
+                        </div>
+                        <button onClick={() => setOpen(false)} className="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition-colors">
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    </div>
+
+                    {/* Tools Grid */}
+                    <div className="grid grid-cols-2 gap-2 p-3">
+                        {TOOLS.map(tool => {
+                            const Icon = tool.icon;
+                            return (
+                                <Link
+                                    key={tool.name}
+                                    href={tool.href}
+                                    onClick={() => setOpen(false)}
+                                    className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 border border-transparent hover:border-gray-100 transition-all group"
+                                >
+                                    <div className={clsx('w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 bg-gradient-to-br', tool.color, 'shadow-sm')}>
+                                        <Icon className="w-4 h-4 text-white" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-bold text-gray-900 truncate group-hover:text-indigo-700 transition-colors">{tool.name}</p>
+                                        <p className="text-[10px] text-gray-400 truncate leading-tight mt-0.5">{tool.desc}</p>
+                                    </div>
+                                </Link>
+                            );
+                        })}
+                    </div>
+
+                    {/* Footer */}
+                    <div className="px-3 pb-3">
+                        <Link
+                            href="/dashboard/ai"
+                            onClick={() => setOpen(false)}
+                            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold hover:opacity-90 transition-opacity shadow-md shadow-indigo-200"
+                        >
+                            <Bot className="w-3.5 h-3.5" />
+                            Open AI Assistant
+                        </Link>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
 
 
 interface SidebarProps {
@@ -164,8 +259,9 @@ function Sidebar({ isCollapsed, setIsCollapsed, isHovered, setIsHovered }: Sideb
             <div className="p-5 border-b border-gray-200/50 bg-gray-50/30">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3 min-w-0">
-                        {(company?.logoUrl || settings?.logoUrl) ? (
-                            <img src={company?.logoUrl || settings?.logoUrl} alt="Company Logo" className="w-10 h-10 rounded-xl min-w-[40px] object-contain bg-white shadow-sm border border-gray-100" />
+                        {(company?.companyLogo || settings?.logoUrl) ? (
+                            <img src={company?.companyLogo || settings?.logoUrl} alt="Company Logo" className="w-10 h-10 rounded-xl min-w-[40px] object-contain bg-white shadow-sm border border-gray-100" />
+
                         ) : (
                             <div className="w-10 h-10 rounded-xl min-w-[40px] bg-gradient-to-br from-indigo-600 to-violet-700 flex items-center justify-center shadow-md">
                                 <span className="text-white font-black text-lg">{(company?.companyName || settings?.companyName)?.[0]?.toUpperCase() || platform?.platformName?.[0]?.toUpperCase() || 'P'}</span>
@@ -361,8 +457,9 @@ function Sidebar({ isCollapsed, setIsCollapsed, isHovered, setIsHovered }: Sideb
                 <Link href="/dashboard/profile/me" className="flex items-center gap-3 p-2.5 rounded-2xl hover:bg-white/60 hover:backdrop-blur-md hover:shadow-sm transition-all cursor-pointer group border border-transparent hover:border-gray-200/50">
                     <div className="relative">
                         <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform shadow-md overflow-hidden bg-white">
-                            {(user?.photoUrl || company?.logoUrl) ? (
-                                <img src={user?.photoUrl || company?.logoUrl} alt={user?.name} className="w-full h-full rounded-xl object-cover" />
+                            {(user?.photoUrl || company?.companyLogo) ? (
+                                <img src={user?.photoUrl || company?.companyLogo} alt={user?.name} className="w-full h-full rounded-xl object-cover" />
+
                             ) : (
                                 <span className="text-white text-sm font-black">{user?.name?.[0]?.toUpperCase()}</span>
                             )}
@@ -495,6 +592,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
                 <header className="h-16 bg-white border-b border-gray-100 flex items-center justify-between px-6 sticky top-0 z-20">
                     <GlobalSearch />
                     <div className="flex items-center gap-3">
+                        <ToolsDropdown />
                         <HelpIcon slug={getHelpSlug()} className="w-9 h-9" />
                         <NotificationsPanel />
                         <Link href="/dashboard/profile/me" className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-gray-100 transition-colors cursor-pointer group">

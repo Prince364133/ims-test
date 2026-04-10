@@ -86,5 +86,5 @@ async function triggerN8nWebhook(path, data) {
     }
 }
 
+router.triggerN8nWebhook = triggerN8nWebhook;
 module.exports = router;
-module.exports.triggerN8nWebhook = triggerN8nWebhook;

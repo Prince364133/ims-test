@@ -31,6 +31,7 @@ class AiContentService {
             durationWords = '1 month',
             startDate,
             endDate,
+            frequency = 'Weekly',
             industry = config.industry || config.brand_industry,
             brandVoice = config.brandVoice || config.brand_voice,
             targetAudience = config.targetAudience || config.target_audience,
@@ -38,6 +39,20 @@ class AiContentService {
             contentTypeMix = config.contentTypeMix || config.content_type_mix || {},
             engagementGoal = config.engagementGoal || config.engagement_goal || 'Growth'
         } = config;
+
+        // Calculate expected number of pieces
+        let weeks = 4;
+        if (durationWords.includes('1 week')) weeks = 1;
+        if (durationWords.includes('2 weeks')) weeks = 2;
+        if (durationWords.includes('month')) weeks = 4.3; // Approx for month
+
+        let postsPerWeek = 3;
+        if (frequency.toLowerCase() === 'daily') postsPerWeek = 7;
+        else if (frequency.includes('1x')) postsPerWeek = 1;
+        else if (frequency.includes('3x')) postsPerWeek = 3;
+        else if (frequency.includes('5x')) postsPerWeek = 5;
+
+        const targetCount = Math.floor(weeks * postsPerWeek);
 
         // Calculate distribution
         let mixInstructions = '';
@@ -57,6 +72,8 @@ YOUR GOAL: Generate a high-quality, perfectly structured social media content ca
 
 PARAMETERS SET BY USER:
 - Duration: ${durationWords} (From ${startDate} to ${endDate})
+- Posting Frequency: ${frequency}
+- REQUIRED TOTAL CONTENT PIECES: ${targetCount}
 - Industry/Niche: ${industry || 'General Business'}
 - Brand Voice: ${brandVoice}
 - Target Audience: ${targetAudience || 'General Audience'}
@@ -66,15 +83,16 @@ PARAMETERS SET BY USER:
 ${mixInstructions}
 
 CRITICAL INSTRUCTIONS (MUST FOLLOW):
-1. **Hooks ONLY on Reels/Videos**: Detailed scripts and "hooks" should only be provided for Video/Reel content types. For static Posts or Carousels, focus on the Headline and Caption.
-2. **Full Ad Copy**: Provide COMPLETE, ready-to-publish captions and ad copy. Do NOT use summaries, placeholders, or bullet points.
-3. **Researched Hashtags**: Provide high-performance, niche-relevant hashtags. Avoid generic sets like #marketing #business.
-4. **Realistic Engagement**: Target realistic reach and engagement percentages based on the platform and industry benchmarks. Do NOT use inflated or impossible metrics.
-5. **No Generic Content**: Avoid clichés, overused marketing angles, and generic "Happy Monday" style posts unless specifically relevant. Focus on value-driven pillars.
+1. **QUANTITY IS MANDATORY**: You MUST generate exactly ${targetCount} content pieces. Failure to provide all ${targetCount} pieces is a failure of the task. Do NOT truncate, do NOT use "..." or examples.
+2. **Hooks ONLY on Reels/Videos**: Detailed scripts and "hooks" should only be provided for Video/Reel content types. For static Posts or Carousels, focus on the Headline and Caption.
+3. **Full Ad Copy**: Provide COMPLETE, ready-to-publish captions and ad copy. Do NOT use summaries, placeholders, or bullet points.
+4. **Researched Hashtags**: Provide high-performance, niche-relevant hashtags. Avoid generic sets like #marketing #business.
+5. **Realistic Engagement**: Target realistic reach and engagement percentages based on the platform and industry benchmarks.
+6. **No Generic Content**: Avoid clichés. Focus on value-driven pillars.
 
 INSTRUCTIONS:
 1. Generate a comprehensive content calendar covering the requested duration.
-2. For EACH post, provide the following details:
+2. For EACH of the ${targetCount} posts, provide the following details:
    - Date & Time (ISO format, suggested posting time based on best practices)
    - Platform (Mapped from selected platforms)
    - Content Type (Post, Reel, or Carousel)

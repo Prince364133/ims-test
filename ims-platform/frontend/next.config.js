@@ -1,10 +1,9 @@
 const nextConfig = {
     reactStrictMode: true,
-    typescript: { ignoreBuildErrors: true },
-    eslint: { ignoreDuringBuilds: true },
-    experimental: {
-        outputFileTracingRoot: require('path').join(__dirname, '../../'),
-    },
+    output: 'standalone',
+    typescript: { ignoreBuildErrors: true }, // Optimization: Resolve hangs
+    eslint: { ignoreDuringBuilds: true },      // Optimization: Resolve hangs
+
 
     images: {
         remotePatterns: [
