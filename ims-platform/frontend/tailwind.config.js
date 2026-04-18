@@ -8,7 +8,7 @@ module.exports = {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['var(--font-inter)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                sans: ['Satoshi', 'ui-sans-serif', 'system-ui', 'sans-serif'],
             },
             colors: {
                 primary: 'rgb(var(--primary-rgb) / <alpha-value>)',

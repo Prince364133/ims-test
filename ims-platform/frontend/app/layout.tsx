@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
-import '@fontsource/inter/600.css';
-import '@fontsource/inter/700.css';
 import { Toaster } from 'react-hot-toast';
 import { Providers } from './providers';
+
+export const viewport = {
+    width: 'device-width',
+    initialScale: 1,
+    maximumScale: 1,
+};
 
 export const metadata: Metadata = {
     title: {
@@ -15,15 +17,20 @@ export const metadata: Metadata = {
     description: 'Enterprise-grade Intelligent Management System for seamless HR, operations, and scalable business growth.',
     keywords: ['HRMS', 'ERP', 'Project Management', 'Business Intelligence', 'Operations Management'],
     authors: [{ name: 'IMS Core Team' }],
-    viewport: 'width=device-width, initial-scale=1, maximum-scale=1',
     robots: 'index, follow',
 };
 
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
     return (
-        <html lang="en">
-            <body className="font-sans">
+        <html lang="en" suppressHydrationWarning>
+            <head>
+                <link
+                    href="https://api.fontshare.com/v2/css?f[]=satoshi@900,700,500,300,400&display=swap"
+                    rel="stylesheet"
+                />
+            </head>
+            <body className="font-sans antialiased" suppressHydrationWarning>
                 <Providers>
                     {children}
                     <Toaster

@@ -7,6 +7,7 @@ import {
     Calendar, Loader2, CheckCheck, X, Clock, Home,
     Plus, FileText, CheckCircle, XCircle, Palmtree, Pencil, Trash2, Eye
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import clsx from 'clsx';
 import MarkAttendanceModal from '../../../components/MarkAttendanceModal';
 import { useAuth } from '../../../lib/auth-context';
@@ -281,6 +282,8 @@ function AttendancePageInner() {
     // Trend state
     const [trendData, setTrendData] = useState<any[]>([]);
     const [trendLoading, setTrendLoading] = useState(true);
+    const [trendRange, setTrendRange] = useState('7');
+    const [trendGrouping, setTrendGrouping] = useState('weekly');
 
     const [selectedLeave, setSelectedLeave] = useState<any>(null);
 
@@ -313,7 +316,7 @@ function AttendancePageInner() {
 
     function loadTrend() {
         setTrendLoading(true);
-        api.get('/api/hrms/attendance-trend')
+        api.get(`/api/hrms/attendance-trend?range=${trendRange}&grouping=${trendGrouping}`)
             .then(({ data }) => setTrendData(data || []))
             .catch(() => setTrendData([]))
             .finally(() => setTrendLoading(false));
@@ -322,7 +325,7 @@ function AttendancePageInner() {
     useEffect(() => { loadAttendance(); }, [month]);
     useEffect(() => { loadLeaves(); }, [month]);
     useEffect(() => { loadHolidays(); }, [year]);
-    useEffect(() => { loadTrend(); }, []);
+    useEffect(() => { loadTrend(); }, [trendRange, trendGrouping]);
 
     // Sync tab if URL param changes externally (e.g. sidebar link)
     useEffect(() => {
@@ -436,20 +439,64 @@ function AttendancePageInner() {
             {tab === 'attendance' && (
                 <>
                     {/* Attendance Trend Chart */}
-                    <div className="card p-5 mb-6">
+                    <motion.div 
+                        initial={{ opacity: 0, y: 20 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.6 }}
+                        className="card p-5 mb-6"
+                    >
                         <div className="flex items-center justify-between mb-6">
                             <div>
                                 <h3 className="font-bold text-gray-900">Attendance Trend</h3>
-                                <p className="text-xs text-gray-500">Daily breakdown for the last 15 days</p>
+                                <p className="text-xs text-gray-500">
+                                    {trendGrouping === 'monthly' ? 'Monthly' : trendGrouping === 'weekly' ? 'Weekly' : 'Daily'} breakdown for selected range
+                                </p>
                             </div>
-                            <div className="flex items-center gap-4 text-xs font-medium">
-                                <div className="flex items-center gap-1.5">
-                                    <div className="w-2.5 h-2.5 rounded-full bg-indigo-500"></div>
-                                    <span className="text-gray-600">Present</span>
+                            <div className="flex items-center gap-3">
+                                <div className="flex items-center gap-2 bg-gray-50 p-1 rounded-lg border border-gray-200">
+                                    <select 
+                                        value={trendRange}
+                                        onChange={(e) => setTrendRange(e.target.value)}
+                                        className="text-[10px] font-bold bg-transparent border-none focus:ring-0 text-gray-500 px-2 cursor-pointer"
+                                    >
+                                        <option value="7">7D</option>
+                                        <option value="30">30D</option>
+                                        <option value="90">90D</option>
+                                        <option value="all">ALL</option>
+                                    </select>
+                                    <div className="w-px h-3 bg-gray-200" />
+                                    <div className="flex items-center gap-1">
+                                        <button 
+                                            onClick={() => setTrendGrouping('daily')}
+                                            className={`px-2 py-0.5 text-[10px] font-bold rounded transition-all ${trendGrouping === 'daily' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                                        >
+                                            D
+                                        </button>
+                                        <button 
+                                            onClick={() => setTrendGrouping('weekly')}
+                                            className={`px-2 py-0.5 text-[10px] font-bold rounded transition-all ${trendGrouping === 'weekly' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                                        >
+                                            W
+                                        </button>
+                                        <button 
+                                            onClick={() => setTrendGrouping('monthly')}
+                                            className={`px-2 py-0.5 text-[10px] font-bold rounded transition-all ${trendGrouping === 'monthly' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                                        >
+                                            M
+                                        </button>
+                                    </div>
                                 </div>
-                                <div className="flex items-center gap-1.5">
-                                    <div className="w-2.5 h-2.5 rounded-full bg-rose-400"></div>
-                                    <span className="text-gray-600">Absent</span>
+                                <div className="w-px h-4 bg-gray-200" />
+                                <div className="flex items-center gap-4 text-xs font-medium">
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="w-2.5 h-2.5 rounded-full bg-indigo-500"></div>
+                                        <span className="text-gray-600">Present</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <div className="w-2.5 h-2.5 rounded-full bg-rose-400"></div>
+                                        <span className="text-gray-600">Absent</span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -515,7 +562,7 @@ function AttendancePageInner() {
                                 </ResponsiveContainer>
                             </div>
                         )}
-                    </div>
+                    </motion.div>
 
                     <div className="flex gap-3 mb-5">
                         <input type="month" value={month} onChange={e => setMonth(e.target.value)} className="input w-48" title="Filter by Month" aria-label="Select month and year" />

@@ -1,5 +1,4 @@
-// 1. Removed direct model imports to enforce strict tenant isolation
-const { format, startOfMonth, endOfMonth } = require('../utils/dateHelpers');
+const { format, startOfMonth, endOfMonth, getWeekNumber, getMonthName } = require('../utils/dateHelpers');
 
 exports.getDashboard = async (req, res, next) => {
     try {
@@ -101,28 +100,43 @@ exports.getSalaryReport = async (req, res, next) => {
 
 exports.getWeeklyTrends = async (req, res, next) => {
     try {
+        const range = req.query.range || '7';
+        const grouping = (req.query.grouping || 'weekly').toLowerCase();
+        
+        console.log(`[Trends] Fetching with range: ${range}, grouping: ${grouping}`);
+        
+        let limitDays = range === 'all' ? 3650 : (parseInt(range) || 7);
+        
+        // If grouping is monthly/weekly but range is too small, expand it to provide context
+        if (grouping === 'monthly' && limitDays < 180) limitDays = 180;
+        if (grouping === 'weekly' && limitDays < 30) limitDays = 30;
+
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - limitDays);
+        startDate.setHours(0, 0, 0, 0);
+
         const Project = req.tenantDb.model('Project');
         const Task = req.tenantDb.model('Task');
 
-        const sevenDaysAgo = new Date();
-        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
-        sevenDaysAgo.setHours(0, 0, 0, 0);
+        let groupFormat = '%Y-%m-%d';
+        if (grouping === 'weekly') groupFormat = '%Y-W%V';
+        if (grouping === 'monthly') groupFormat = '%Y-%m';
 
         const [projectResults, taskResults] = await Promise.all([
             Project.aggregate([
-                { $match: { updatedAt: { $gte: sevenDaysAgo } } },
+                { $match: { createdAt: { $gte: startDate } } },
                 {
                     $group: {
-                        _id: { $dateToString: { format: "%Y-%m-%d", date: "$updatedAt" } },
+                        _id: { $dateToString: { format: groupFormat, date: "$createdAt" } },
                         count: { $sum: 1 }
                     }
                 }
             ]),
             Task.aggregate([
-                { $match: { updatedAt: { $gte: sevenDaysAgo } } },
+                { $match: { createdAt: { $gte: startDate } } },
                 {
                     $group: {
-                        _id: { $dateToString: { format: "%Y-%m-%d", date: "$updatedAt" } },
+                        _id: { $dateToString: { format: groupFormat, date: "$createdAt" } },
                         count: { $sum: 1 }
                     }
                 }
@@ -132,24 +146,57 @@ exports.getWeeklyTrends = async (req, res, next) => {
         const projectMap = Object.fromEntries(projectResults.map(r => [r._id, r.count]));
         const taskMap = Object.fromEntries(taskResults.map(r => [r._id, r.count]));
 
-        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
         const chartData = [];
+        const daysShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        
+        if (grouping === 'weekly') {
+            const limitWeeks = Math.ceil(limitDays / 7);
+            for (let i = limitWeeks; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - (i * 7));
+                const weekNum = getWeekNumber(date);
+                const weekKey = `${date.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+                
+                chartData.push({
+                    name: limitWeeks <= 1 ? `Week ${weekNum}` : `W${weekNum}`,
+                    projects: projectMap[weekKey] || 0,
+                    tasks: taskMap[weekKey] || 0,
+                    key: weekKey
+                });
+            }
+        } else if (grouping === 'monthly') {
+            const limitMonths = Math.min(Math.ceil(limitDays / 30), 24); // Cap for sanity
+            for (let i = limitMonths; i >= 0; i--) {
+                const date = new Date();
+                date.setMonth(date.getMonth() - i);
+                const monthKey = `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}`;
+                
+                chartData.push({
+                    name: getMonthName(date),
+                    projects: projectMap[monthKey] || 0,
+                    tasks: taskMap[monthKey] || 0,
+                    key: monthKey
+                });
+            }
+        } else {
+            for (let i = limitDays - 1; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - i);
+                const dateStr = date.toISOString().split('T')[0];
 
-        for (let i = 6; i >= 0; i--) {
-            const date = new Date();
-            date.setDate(date.getDate() - i);
-            const dateStr = date.toISOString().split('T')[0];
-
-            chartData.push({
-                name: days[date.getDay()],
-                projects: projectMap[dateStr] || 0,
-                tasks: taskMap[dateStr] || 0
-            });
+                chartData.push({
+                    name: limitDays <= 7 ? daysShort[date.getDay()] : format(date, 'MMM dd'),
+                    projects: projectMap[dateStr] || 0,
+                    tasks: taskMap[dateStr] || 0,
+                    key: dateStr
+                });
+            }
         }
 
         res.json(chartData);
     } catch (err) { next(err); }
 };
+
 
 exports.getCEOInsights = async (req, res, next) => {
     try {
@@ -257,24 +304,38 @@ exports.getCEOInsights = async (req, res, next) => {
 exports.getAttendanceTrend = async (req, res, next) => {
     try {
         const Attendance = req.tenantDb.model('Attendance');
-        
-        // Last 15 days
-        const startDate = new Date();
-        startDate.setDate(startDate.getDate() - 14);
-        startDate.setHours(0, 0, 0, 0);
-
         const User = req.tenantDb.model('User');
+        const range = req.query.range || '7';
+        const grouping = (req.query.grouping || 'weekly').toLowerCase();
+
+        console.log(`[AttendanceTrend] Fetching with range: ${range}, grouping: ${grouping}`);
+
+        let limitDays = range === 'all' ? 3650 : (parseInt(range) || 7);
+        
+        // If grouping is monthly but range is too small, expand range to see context
+        if (grouping === 'monthly' && limitDays < 180) limitDays = 180;
+        if (grouping === 'weekly' && limitDays < 30) limitDays = 30;
+
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - limitDays);
+        startDate.setHours(0, 0, 0, 0);
+        
+        const startDateStr = startDate.toISOString().split('T')[0];
         const activeEmployees = await User.countDocuments({ role: 'employee', isActive: true });
 
+        let groupFormat = '%Y-%m-%d';
+        if (grouping === 'weekly') groupFormat = '%Y-W%V';
+        if (grouping === 'monthly') groupFormat = '%Y-%m';
+
+        const idExpr = ['weekly', 'monthly'].includes(grouping)
+            ? { $dateToString: { format: groupFormat, date: { $toDate: "$date" } } }
+            : '$date';
+
         const results = await Attendance.aggregate([
-            { 
-                $match: { 
-                    createdAt: { $gte: startDate }
-                } 
-            },
+            { $match: { date: { $gte: startDateStr } } },
             {
                 $group: {
-                    _id: '$date', // YYYY-MM-DD
+                    _id: idExpr,
                     present: {
                         $sum: {
                             $cond: [{ $in: ['$status', ['present', 'late', 'work_from_home', 'half_day']] }, 1, 0]
@@ -290,21 +351,57 @@ exports.getAttendanceTrend = async (req, res, next) => {
             { $sort: { _id: 1 } }
         ]);
 
-        // Fill gaps
+        const presentMap = Object.fromEntries(results.map(r => [r._id, r.present]));
+        const absentMap = Object.fromEntries(results.map(r => [r._id, r.absent]));
+
         const trendData = [];
-        for (let i = 14; i >= 0; i--) {
-            const date = new Date();
-            date.setDate(date.getDate() - i);
-            const dateStr = date.toISOString().split('T')[0];
-            const existing = results.find(r => r._id === dateStr);
-            
-            trendData.push({
-                date: dateStr,
-                display: date.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }),
-                present: existing ? existing.present : 0,
-                absent: existing ? existing.absent : 0,
-                total: activeEmployees
-            });
+        const daysShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+        if (grouping === 'weekly') {
+            const limitWeeks = Math.ceil(limitDays / 7);
+            for (let i = limitWeeks; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - (i * 7));
+                const weekNum = getWeekNumber(date);
+                const weekKey = `${date.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+                
+                trendData.push({
+                    date: weekKey,
+                    display: limitWeeks <= 1 ? `Week ${weekNum}` : `W${weekNum}`,
+                    present: presentMap[weekKey] || 0,
+                    absent: absentMap[weekKey] || 0,
+                    total: activeEmployees * 7
+                });
+            }
+        } else if (grouping === 'monthly') {
+            const limitMonths = Math.min(Math.ceil(limitDays / 30), 24);
+            for (let i = limitMonths; i >= 0; i--) {
+                const date = new Date();
+                date.setMonth(date.getMonth() - i);
+                const monthKey = `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}`;
+                
+                trendData.push({
+                    date: monthKey,
+                    display: getMonthName(date),
+                    present: presentMap[monthKey] || 0,
+                    absent: absentMap[monthKey] || 0,
+                    total: activeEmployees * 30
+                });
+            }
+        } else {
+            for (let i = limitDays - 1; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - i);
+                const dateStr = date.toISOString().split('T')[0];
+                
+                trendData.push({
+                    date: dateStr,
+                    display: limitDays <= 7 ? daysShort[date.getDay()] : format(date, 'MMM dd'),
+                    present: presentMap[dateStr] || 0,
+                    absent: absentMap[dateStr] || 0,
+                    total: activeEmployees
+                });
+            }
         }
 
         res.json(trendData);

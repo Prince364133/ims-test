@@ -180,10 +180,10 @@ export const STARTER_SET = {
     modules: [
         'sales', 'leads', 'pipeline', 'accounts', 'contacts', 'clients',
         'projects', 'tasks',
-        'employees', 'attendance',
+        'employees', 'attendance', 'leaves', 'holidays',
         'finance-overview', 'invoices', 'expenses',
         'analytics', 'reports',
-        'chat', 'calendar', 'ai-assistant'
+        'chat', 'calendar', 'emails', 'documents', 'ai-assistant'
     ]
 };
 

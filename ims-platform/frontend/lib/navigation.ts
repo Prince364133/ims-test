@@ -65,6 +65,8 @@ export const navigation = [
         items: [
             { id: 'employees', name: 'Employee Directory', href: '/dashboard/employees', icon: Users, roles: ['admin', 'hr'] },
             { id: 'attendance', name: 'Attendance', href: '/dashboard/attendance', icon: Calendar, roles: ['admin', 'hr'] },
+            { id: 'leaves', name: 'Leaves', href: '/dashboard/leaves', icon: Palmtree, roles: ['admin', 'hr', 'employee'] },
+            { id: 'holidays', name: 'Holidays', href: '/dashboard/holidays', icon: CalendarDays, roles: ['admin', 'hr', 'employee'] },
             { id: 'hrms', name: 'HR Operations', href: '/dashboard/hr', icon: DollarSign, roles: ['admin', 'hr'] },
             { id: 'recruitment', name: 'Recruitment', href: '/dashboard/recruitment', icon: Briefcase, roles: ['admin', 'hr'] },
             { id: 'reviews', name: 'Performance', href: '/dashboard/reviews', icon: Star, roles: ['admin', 'hr', 'manager'] },

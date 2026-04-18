@@ -13,8 +13,8 @@ const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 50,
     skip: (req) => {
-        const host = req.headers.host || '';
-        return host.includes('localhost') || host.includes('127.0.0.1');
+        const ip = req.ip || req.socket?.remoteAddress || '';
+        return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
     },
     message: { error: 'Too many auth attempts, please try again later.' },
 });
@@ -60,6 +60,9 @@ router.use('/community', forumRoutes);
 router.use('/release-notes', releaseNotesRoutes);
 router.use('/health', healthRoutes);
 
+// ─── Subscription Guard (Protect business routes) ──────────────────────────
+router.use(subscriptionGuard);
+
 // ─── Protected Routes (Tenant) ─────────────────────────────────────────────
 router.use('/users', protect, userRoutes);
 router.use('/projects', protect, moduleGuard('projects'), projectRoutes);
@@ -100,11 +103,6 @@ router.use('/user-preferences', protect, require('./user-preference.routes'));
 router.use('/docs', protect, require('./doc.routes'));
 router.use('/employee', protect, require('./employee.routes'));
 router.use('/apikey', require('./apikey.routes'));
-
-// ─── Subscription-Protected Areas ──────────────────────────────────────────
-// Apply guard to sensitive business modules if needed
-// For now, mirroring server.js structure which applies to all following
-router.use(subscriptionGuard);
 
 // ─── Super Admin (isolated) ────────────────────────────────────────────────
 router.use('/superadmin', superAdminRoutes);

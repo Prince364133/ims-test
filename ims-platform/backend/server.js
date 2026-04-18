@@ -28,37 +28,16 @@ const { initQueues } = require('./src/services/queue.service');
 const CronService = require('./src/services/cron.service');
 const errorHandler = require('./src/middleware/error');
 
-// ─── Route imports ────────────────────────────────────────────────────────────
-const authRoutes = require('./src/routes/auth.routes');
-const userRoutes = require('./src/routes/user.routes');
-const projectRoutes = require('./src/routes/project.routes');
-const taskRoutes = require('./src/routes/task.routes');
-const clientRoutes = require('./src/routes/client.routes');
-const attendanceRoutes = require('./src/routes/attendance.routes');
-const hrmsRoutes = require('./src/routes/hrms.routes');
-const chatRoutes = require('./src/routes/chat.routes');
-const notificationRoutes = require('./src/routes/notification.routes');
-const fileRoutes = require('./src/routes/file.routes');
-const goalRoutes = require('./src/routes/goal.routes');
-const jobRoutes = require('./src/routes/job.routes');
-const applicationRoutes = require('./src/routes/application.routes');
-const salaryRoutes = require('./src/routes/salary.routes');
-const webhookRoutes = require('./src/routes/webhook.routes');
-const healthRoutes = require('./src/routes/health.routes');
-const aiRoutes = require('./src/routes/ai.routes');
-const settingsRoutes = require('./src/routes/settings.routes');
-const leaveRoutes = require('./src/routes/leave.routes');
-const superAdminRoutes = require('./src/routes/superadmin.routes');
-const supportRoutes = require('./src/routes/support.routes');
-const billingRoutes = require('./src/routes/billing.routes');
-const salesRoutes = require('./src/routes/sales.routes');
-const analyticsRoutes = require('./src/routes/analytics.routes');
-const subscriptionGuard = require('./src/middleware/subscription-guard');
+// Routes are managed in src/routes/index.routes.js
 const SubscriptionCronService = require('./src/services/subscriptionCron.service');
+
 
 // ─── App setup ────────────────────────────────────────────────────────────────
 const app = express();
 const server = http.createServer(app);
+
+// Trust proxy is required for rate-limiting behind load balancers/proxies
+app.set('trust proxy', 1);
 
 // ─── JWT Hardening ──────────────────────────────────────────────────────────
 const JWT_SECRET = process.env.JWT_SECRET || process.env.JWT_ACCESS_SECRET;
@@ -122,8 +101,8 @@ const globalLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     skip: (req) => {
-        const host = req.headers.host || '';
-        return host.includes('localhost') || host.includes('127.0.0.1');
+        const ip = req.ip || req.socket?.remoteAddress || '';
+        return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
     },
     message: { error: 'Too many requests, please try again later.' },
 });

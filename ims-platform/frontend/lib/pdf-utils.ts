@@ -1,11 +1,16 @@
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
-
 /**
  * Converts HTML content to a PDF Blob.
  * Uses a hidden container to render the HTML before capturing with html2canvas.
  */
 export async function generatePDF(html: string): Promise<Blob> {
+    if (typeof window === 'undefined') {
+        throw new Error('generatePDF can only be called in the browser.');
+    }
+
+    // Dynamic imports to prevent build-time reference to window/document
+    const { default: jsPDF } = await import('jspdf');
+    const { default: html2canvas } = await import('html2canvas');
+
     const container = document.createElement('div');
     container.style.position = 'absolute';
     container.style.left = '-9999px';
@@ -36,6 +41,8 @@ export async function generatePDF(html: string): Promise<Blob> {
         pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
         return pdf.output('blob');
     } finally {
-        document.body.removeChild(container);
+        if (document.body.contains(container)) {
+            document.body.removeChild(container);
+        }
     }
 }

@@ -518,6 +518,7 @@ function ChatPageContent({ platform }: { platform: any }) {
 
     // Socket events
     useEffect(() => {
+        if (!socket) return;
         socket.on('chat:message', (msg: Message) => {
             console.log('[Socket] Received message:', msg);
             setChats(prev => prev.map(c => c._id === msg.chatId ? { ...c, lastMessage: msg, lastActivity: msg.createdAt } : c));

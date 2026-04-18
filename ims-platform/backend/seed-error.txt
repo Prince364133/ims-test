@@ -1,3 +1,0 @@
-TypeError: DocumentPage.countDocuments is not a function
-    at seed (C:\Users\saavi\OneDrive\Desktop\IMS\IMS-SYSTEM\ims-platform\backend\seed-docs.js:70:42)
-    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)

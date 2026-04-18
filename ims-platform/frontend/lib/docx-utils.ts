@@ -1,12 +1,16 @@
-import { Document, Packer, Paragraph, TextRun, AlignmentType, HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle } from 'docx';
-
 /**
  * Generates a DOCX Blob from basic document data.
  * Since we don't have a direct HTML->DOCX converter, we map the known structures.
  */
 export async function generateDOCX(title: string, html: string): Promise<Blob> {
+    if (typeof window === 'undefined') {
+        throw new Error('generateDOCX can only be called in the browser.');
+    }
+
+    // Dynamic imports to prevent build-time reference to browser APIs
+    const { Document, Packer, Paragraph, HeadingLevel, AlignmentType, Table, TableRow, TableCell, WidthType } = await import('docx');
+
     // Simple HTML to text extraction for basic content
-    // In a real scenario, we'd use a more complex parser if needed.
     const tempDiv = document.createElement('div');
     tempDiv.innerHTML = html;
 

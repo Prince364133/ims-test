@@ -13,6 +13,7 @@ import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar,
     PieChart, Pie, Cell, Legend
 } from 'recharts';
+import { motion, AnimatePresence } from 'framer-motion';
 import clsx from 'clsx';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -120,25 +121,76 @@ export default function CEODashboard() {
 
     return (
         <div className="space-y-6">
-            <div className="page-header flex items-center justify-between bg-gradient-to-r from-gray-900 to-indigo-900 p-8 rounded-2xl text-white shadow-xl mb-6 relative overflow-hidden">
-                <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-white opacity-5 blur-3xl"></div>
-                <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-64 h-64 rounded-full bg-indigo-500 opacity-20 blur-3xl"></div>
+            <motion.div 
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, ease: "easeOut" }}
+                className="page-header flex items-center justify-between p-8 rounded-3xl text-white shadow-2xl mb-8 relative overflow-hidden group hover:shadow-indigo-500/20 transition-all duration-500"
+                style={{ 
+                    background: 'radial-gradient(circle at top right, #4f46e5, #312e81), radial-gradient(circle at bottom left, #1e1b4b, #000000)',
+                    backgroundBlendMode: 'screen'
+                }}
+            >
+                {/* Animated background elements */}
+                <motion.div 
+                    animate={{ 
+                        scale: [1, 1.2, 1],
+                        opacity: [0.05, 0.1, 0.05],
+                        rotate: [0, 90, 0]
+                    }}
+                    transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
+                    className="absolute top-0 right-0 -mr-16 -mt-16 w-96 h-96 rounded-full bg-white blur-3xl"
+                />
+                <motion.div 
+                    animate={{ 
+                        scale: [1, 1.3, 1],
+                        opacity: [0.1, 0.2, 0.1]
+                    }}
+                    transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }}
+                    className="absolute bottom-0 left-0 -ml-16 -mb-16 w-80 h-80 rounded-full bg-indigo-500 blur-3xl"
+                />
 
                 <div className="relative z-10">
-                    <h1 className="text-3xl font-black mb-2 tracking-tight">CEO Overview</h1>
-                    <p className="text-indigo-200 font-medium">Enterprise Snapshot & Performance Matrix</p>
+                    <motion.div
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: 0.2, duration: 0.5 }}
+                    >
+                        <h1 className="text-4xl font-black mb-2 tracking-tight bg-clip-text text-transparent bg-gradient-to-b from-white to-indigo-100">
+                            CEO Overview
+                        </h1>
+                        <p className="text-indigo-200 font-medium flex items-center gap-2">
+                            <span className="w-8 h-[1px] bg-indigo-400/50"></span>
+                            Enterprise Snapshot & Performance Matrix
+                        </p>
+                    </motion.div>
                 </div>
+
                 <div className="relative z-10 hidden sm:flex items-center gap-4">
-                    <div className="bg-white/10 px-4 py-2 rounded-xl backdrop-blur-md border border-white/10">
-                        <p className="text-xs text-indigo-200 uppercase font-bold tracking-wider mb-1">YTD Revenue</p>
-                        <p className="text-xl font-black">₹ {(ceoInsights?.financialTrajectory?.reduce((acc: number, curr: any) => acc + curr.rev, 0) || 0).toLocaleString()}</p>
-                    </div>
+                    <motion.div 
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: 0.4, duration: 0.5 }}
+                        className="bg-white/10 px-6 py-4 rounded-2xl backdrop-blur-xl border border-white/10 shadow-inner group-hover:border-white/20 transition-all duration-300"
+                    >
+                        <p className="text-[10px] text-indigo-300 uppercase font-black tracking-widest mb-1 opacity-80">YTD Revenue</p>
+                        <div className="flex items-center gap-2">
+                            <TrendingUp className="w-4 h-4 text-emerald-400" />
+                            <p className="text-2xl font-black tracking-tight">₹ {(ceoInsights?.financialTrajectory?.reduce((acc: number, curr: any) => acc + curr.rev, 0) || 0).toLocaleString()}</p>
+                        </div>
+                    </motion.div>
                 </div>
-            </div>
+            </motion.div>
 
             {/* High Level KPI Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="card p-5 border-l-4 border-l-blue-500">
+                <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.1, duration: 0.5 }}
+                    whileHover={{ y: -5, transition: { duration: 0.2 } }}
+                    className="card p-5 border-l-4 border-l-blue-500 hover:shadow-lg transition-all"
+                >
                     <div className="flex justify-between items-start">
                         <div>
                             <p className="text-sm font-semibold text-gray-500">Total Workforce</p>
@@ -154,9 +206,15 @@ export default function CEODashboard() {
                         </span>
                         <span className="text-gray-400 ml-2">Retention Rate</span>
                     </div>
-                </div>
+                </motion.div>
 
-                <div className="card p-5 border-l-4 border-l-indigo-500">
+                <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.2, duration: 0.5 }}
+                    whileHover={{ y: -5, transition: { duration: 0.2 } }}
+                    className="card p-5 border-l-4 border-l-indigo-500 hover:shadow-lg transition-all"
+                >
                     <div className="flex justify-between items-start">
                         <div>
                             <p className="text-sm font-semibold text-gray-500">Active Projects</p>
@@ -172,9 +230,15 @@ export default function CEODashboard() {
                         </span>
                         <span className="text-gray-400 ml-2">from last month</span>
                     </div>
-                </div>
+                </motion.div>
 
-                <div className="card p-5 border-l-4 border-l-emerald-500">
+                <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.3, duration: 0.5 }}
+                    whileHover={{ y: -5, transition: { duration: 0.2 } }}
+                    className="card p-5 border-l-4 border-l-emerald-500 hover:shadow-lg transition-all"
+                >
                     <div className="flex justify-between items-start">
                         <div>
                             <p className="text-sm font-semibold text-gray-500">Client Portfolio</p>
@@ -190,9 +254,15 @@ export default function CEODashboard() {
                         </span>
                         <span className="text-gray-400 ml-2">Satisfaction Score</span>
                     </div>
-                </div>
+                </motion.div>
 
-                <div className="card p-5 border-l-4 border-l-amber-500">
+                <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.4, duration: 0.5 }}
+                    whileHover={{ y: -5, transition: { duration: 0.2 } }}
+                    className="card p-5 border-l-4 border-l-amber-500 hover:shadow-lg transition-all"
+                >
                     <div className="flex justify-between items-start">
                         <div>
                             <p className="text-sm font-semibold text-gray-500">Pending Tasks</p>
@@ -208,7 +278,7 @@ export default function CEODashboard() {
                         </span>
                         <span className="text-gray-400 ml-2">across pipeline</span>
                     </div>
-                </div>
+                </motion.div>
             </div>
 
             {/* Charts Section */}

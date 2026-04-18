@@ -61,8 +61,10 @@ function initSocket(httpServer) {
             socket.join(`company:${companyId}`);
         }
 
-        // Broadcast online status
-        io.emit('user:online', { userId, isOnline: true });
+        // Broadcast online status to company room
+        if (companyId) {
+            io.to(`company:${companyId}`).emit('user:online', { userId, isOnline: true });
+        }
 
         // ── Join chat room ───────────────────────────────────────────────────────
         socket.on('chat:join', ({ chatId }) => {
@@ -192,7 +194,9 @@ function initSocket(httpServer) {
                 sockets.delete(socket.id);
                 if (sockets.size === 0) {
                     onlineUsers.delete(userId);
-                    io.emit('user:offline', { userId, isOnline: false });
+                    if (companyId) {
+                        io.to(`company:${companyId}`).emit('user:offline', { userId, isOnline: false });
+                    }
                 }
             }
             console.log(`[Socket] ${socket.user.name} disconnected`);

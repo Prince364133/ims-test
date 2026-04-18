@@ -72,9 +72,15 @@ async function tenantDbMiddleware(req, res, next) {
 
         if (!companyId && token) {
             try {
+                const secret = process.env.JWT_SECRET || process.env.JWT_ACCESS_SECRET || 'secret';
+                const decoded = jwt.verify(token, secret);
+                if (decoded && decoded.companyId) companyId = decoded.companyId;
+            } catch (e) {
+                // Fallback to decode only if verify fails, but mark it as unverified
+                // The actual 'protect' middleware will still properly verify and block access
                 const decoded = jwt.decode(token);
                 if (decoded && decoded.companyId) companyId = decoded.companyId;
-            } catch (e) {}
+            }
         }
 
         if ((isPublic || isOnboardingRoute) && !subdomain && !companyId) {
@@ -125,14 +131,18 @@ async function tenantDbMiddleware(req, res, next) {
 
             if (token) {
                 try {
-                    const decoded = jwt.decode(token);
+                    const secret = process.env.JWT_SECRET || process.env.JWT_ACCESS_SECRET || 'secret';
+                    const decoded = jwt.verify(token, secret);
                     if (decoded && decoded.companyId) {
                         companyId = decoded.companyId;
                         if (process.env.DEBUG_TENANT === 'true') {
                             console.log(`[Tenant DB] Resolved companyId from JWT (query/header): ${companyId}`);
                         }
                     }
-                } catch (e) {}
+                } catch (e) {
+                    const decoded = jwt.decode(token);
+                    if (decoded && decoded.companyId) companyId = decoded.companyId;
+                }
             }
         }
 

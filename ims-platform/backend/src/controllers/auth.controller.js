@@ -437,9 +437,8 @@ exports.login = async (req, res, next) => {
             }
         });
     } catch (err) {
-        const fs = require('fs');
-        fs.appendFileSync('auth_error.log', `[${new Date().toISOString()}] Login Error: ${err.stack}\n`);
         console.error(`[Auth] Login Error:`, err);
+        // Using console.error is non-blocking and safer than appendFileSync in a hot path
         next(err);
     }
 };

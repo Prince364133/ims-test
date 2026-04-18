@@ -225,6 +225,7 @@ export default function ActivityFeedPage() {
         fetchActivities();
 
         const socket = getSocket();
+        if (!socket) return;
 
         socket.on('activity:new', (newActivity: ActivityLog) => {
             if (filter === 'all' || newActivity.eventType === filter) {

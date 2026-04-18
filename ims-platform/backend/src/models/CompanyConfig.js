@@ -109,6 +109,18 @@ const companyConfigSchema = new mongoose.Schema(
         standardStartTime: { type: String, default: '09:00' }, // HH:MM
         standardEndTime: { type: String, default: '18:00' },   // HH:MM
         gracePeriod: { type: Number, default: 15 }, // in minutes
+
+        // Website Branding & Dynamic Config (for Pureveda / Landing Pages)
+        websiteBrandName: { type: String, default: 'Pureveda' },
+        websiteOfferPrice: { type: Number, default: 1499 },
+        websiteOriginalPrice: { type: Number, default: 2999 },
+        websiteWhatsAppNumber: { type: String, default: '' },
+        websiteHeroImageUrl: { type: String, default: '' },
+        websitePixels: [{
+            name: { type: String, default: '' },
+            pixelCode: { type: String, default: '' }, // The HTML/JS to inject
+            active: { type: Boolean, default: true }
+        }]
     },
     {
         timestamps: true,

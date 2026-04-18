@@ -9,7 +9,20 @@ const crypto = require('crypto');
  */
 function verifyWebhookSecret(req, res, next) {
     const secret = req.headers['x-webhook-secret'];
-    if (!process.env.N8N_WEBHOOK_SECRET || secret !== process.env.N8N_WEBHOOK_SECRET) {
+    const expectedSecret = process.env.N8N_WEBHOOK_SECRET;
+
+    if (!expectedSecret || !secret) {
+        return res.status(401).json({ error: 'Invalid webhook secret' });
+    }
+
+    try {
+        const secretBuf = Buffer.from(secret);
+        const expectedBuf = Buffer.from(expectedSecret);
+
+        if (secretBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(secretBuf, expectedBuf)) {
+            return res.status(401).json({ error: 'Invalid webhook secret' });
+        }
+    } catch (e) {
         return res.status(401).json({ error: 'Invalid webhook secret' });
     }
     next();
@@ -19,11 +32,22 @@ const webhookCtrl = require('../controllers/webhooks/universal.controller');
 const tenantWebhookCtrl = require('../controllers/webhooks/tenantUniversal.controller');
 
 // ── Payment Gateway Webhooks ──────────────────────────────────────────────────
-// Note: We expect the payload natively as raw if req.rawBody is configured, otherwise fallback appropriately inside the controller
-router.post('/:provider', webhookCtrl.handleWebhook);
+const ALLOWED_PROVIDERS = ['stripe', 'razorpay', 'paypal', 'lemonsqueezy'];
+
+router.post('/:provider', (req, res, next) => {
+    if (!ALLOWED_PROVIDERS.includes(req.params.provider)) {
+        return res.status(400).json({ error: 'Invalid provider' });
+    }
+    webhookCtrl.handleWebhook(req, res, next);
+});
 
 // ── Tenant Specific Payment Webhooks ──────────────────────────────────────────
-router.post('/tenant/:provider', tenantWebhookCtrl.handleWebhook);
+router.post('/tenant/:provider', (req, res, next) => {
+    if (!ALLOWED_PROVIDERS.includes(req.params.provider)) {
+        return res.status(400).json({ error: 'Invalid provider' });
+    }
+    tenantWebhookCtrl.handleWebhook(req, res, next);
+});
 
 
 // ── Incoming webhooks FROM n8n ─────────────────────────────────────────────────

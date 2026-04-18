@@ -3,7 +3,16 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { motion } from 'framer-motion';
+// import { motion } from 'framer-motion';
+const motion = {
+    h1: 'h1',
+    p: 'p',
+    div: 'div',
+    button: 'button',
+    nav: 'nav',
+    section: 'section',
+    span: 'span'
+} as any;
 import {
     Globe,
     ArrowRight,

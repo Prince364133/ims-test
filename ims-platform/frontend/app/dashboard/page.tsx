@@ -9,6 +9,7 @@ import {
     Users, FolderKanban, CheckSquare, Calendar,
     TrendingUp, DollarSign, AlertCircle, Zap, Settings as SettingsIcon
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import Skeleton, { SkeletonStatsCard, SkeletonChart } from '../../components/Skeleton';
 import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar
@@ -70,8 +71,11 @@ export default function DashboardPage() {
     const [chartData, setChartData] = useState<any[]>([]);
     const [recentProjects, setRecentProjects] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [fetchingTrends, setFetchingTrends] = useState(false);
     const [fetchingProjects, setFetchingProjects] = useState(true);
     const [error, setError] = useState('');
+    const [range, setRange] = useState('7');
+    const [grouping, setGrouping] = useState('weekly');
 
     const isAdmin = user?.role === 'admin' || user?.roles?.includes('admin');
 
@@ -86,24 +90,30 @@ export default function DashboardPage() {
     ].filter(s => !s.isConfigured);
 
     useEffect(() => {
-        // Only fetch if admin to avoid unnecessary calls for employees
         if (!isAdmin) return;
+        setFetchingProjects(true);
+        api.get('/api/projects?limit=5')
+            .then((res) => setRecentProjects(res.data.projects || []))
+            .catch(() => {})
+            .finally(() => setFetchingProjects(false));
+    }, [isAdmin]);
 
-        Promise.all([
-            api.get('/api/hrms/dashboard'),
-            api.get('/api/hrms/weekly-trends'),
-            api.get('/api/projects?limit=5')
-        ])
-            .then(([dashRes, trendsRes, projectsRes]) => {
-                setStats(dashRes.data);
-                setChartData(trendsRes.data);
-                setRecentProjects(projectsRes.data.projects || []);
-            })
+    useEffect(() => {
+        if (!isAdmin) return;
+        setFetchingTrends(true);
+        api.get(`/api/hrms/weekly-trends?range=${range}&grouping=${grouping}`)
+            .then((res) => setChartData(res.data))
+            .catch(() => setError('Failed to load chart data'))
+            .finally(() => setFetchingTrends(false));
+    }, [range, grouping, isAdmin]);
+
+    useEffect(() => {
+        if (!isAdmin) return;
+        setLoading(true);
+        api.get('/api/hrms/dashboard')
+            .then((res) => setStats(res.data))
             .catch(() => setError('Failed to load dashboard stats'))
-            .finally(() => {
-                setLoading(false);
-                setFetchingProjects(false);
-            });
+            .finally(() => setLoading(false));
     }, [isAdmin]);
 
     if (!isAdmin) {
@@ -216,17 +226,68 @@ export default function DashboardPage() {
                 </div>
             )}
 
+            {/* Filter Bar */}
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4 mt-8">
+                <div>
+                    <h3 className="text-lg font-bold text-gray-900">Activity Analytics</h3>
+                    <p className="text-sm text-gray-500">Track project and task velocity</p>
+                </div>
+                <div className="flex items-center gap-2 bg-white p-1.5 rounded-xl border border-gray-200 shadow-sm">
+                    <select 
+                        value={range}
+                        onChange={(e) => setRange(e.target.value)}
+                        className="text-xs font-semibold bg-transparent border-none focus:ring-0 text-gray-600 px-2 cursor-pointer"
+                    >
+                        <option value="7">Last 7 Days</option>
+                        <option value="30">Last 30 Days</option>
+                        <option value="90">Last 90 Days</option>
+                        <option value="all">All Time</option>
+                    </select>
+                    <div className="w-px h-4 bg-gray-200" />
+                    <div className="flex items-center gap-1 p-0.5 bg-gray-50 rounded-lg">
+                        <button 
+                            onClick={() => setGrouping('daily')}
+                            className={`px-3 py-1 text-[11px] font-bold rounded-md transition-all ${grouping === 'daily' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                        >
+                            Daily
+                        </button>
+                        <button 
+                            onClick={() => setGrouping('weekly')}
+                            className={`px-3 py-1 text-[11px] font-bold rounded-md transition-all ${grouping === 'weekly' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                        >
+                            Weekly
+                        </button>
+                        <button 
+                            onClick={() => setGrouping('monthly')}
+                            className={`px-3 py-1 text-[11px] font-bold rounded-md transition-all ${grouping === 'monthly' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}
+                        >
+                            Monthly
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             {/* Charts */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {loading ? (
+            <motion.div 
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.2 }}
+                className="grid grid-cols-1 lg:grid-cols-2 gap-4"
+            >
+                {loading || fetchingTrends ? (
                     <>
                         <SkeletonChart />
                         <SkeletonChart />
                     </>
                 ) : (
                     <>
-                        <div className="card p-5">
-                            <h3 className="font-semibold text-gray-900 mb-4">Weekly Activity</h3>
+                        <motion.div 
+                            initial={{ opacity: 0, scale: 0.98 }}
+                            whileInView={{ opacity: 1, scale: 1 }}
+                            viewport={{ once: true }}
+                            className="card p-5"
+                        >
+                            <h3 className="font-semibold text-gray-900 mb-4 capitalize">{grouping} Activity</h3>
                             <ResponsiveContainer width="100%" height={220}>
                                 <AreaChart data={chartData}>
                                     <defs>
@@ -247,10 +308,16 @@ export default function DashboardPage() {
                                     <Area type="monotone" dataKey="tasks" stroke="#8b5cf6" strokeWidth={2} fill="url(#colorTasks)" name="Tasks" />
                                 </AreaChart>
                             </ResponsiveContainer>
-                        </div>
+                        </motion.div>
 
-                        <div className="card p-5">
-                            <h3 className="font-semibold text-gray-900 mb-4">Tasks by Day</h3>
+                        <motion.div 
+                            initial={{ opacity: 0, scale: 0.98 }}
+                            whileInView={{ opacity: 1, scale: 1 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.1 }}
+                            className="card p-5"
+                        >
+                            <h3 className="font-semibold text-gray-900 mb-4 capitalize">Tasks by {grouping === 'weekly' ? 'Week' : 'Day'}</h3>
                             <ResponsiveContainer width="100%" height={220}>
                                 <BarChart data={chartData} barSize={28}>
                                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
@@ -260,10 +327,10 @@ export default function DashboardPage() {
                                     <Bar dataKey="tasks" fill="#6366f1" radius={[6, 6, 0, 0]} name="Tasks" />
                                 </BarChart>
                             </ResponsiveContainer>
-                        </div>
+                        </motion.div>
                     </>
                 )}
-            </div>
+            </motion.div>
 
             {/* Recent Projects */}
             {!loading && (
